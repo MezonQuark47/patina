@@ -1,0 +1,475 @@
+abi:
+  package: "patina.market"
+  name: "Patina Market"
+  abi-version: 1
+  package-version: "1.0.0"
+  description: "Fixed-price NFT listings settled in THRU or THRUSD. Listed NFTs are held by their listing account until they sell or the seller cancels."
+  imports: []
+  options:
+    program-metadata:
+      root-types:
+        instruction-root: "MarketInstruction"
+        account-root: "MarketProgramAccount"
+        errors: "MarketError"
+        events: "MarketEvent"
+
+types:
+  - name: "Pubkey"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "bytes"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 32
+                element-type:
+                  primitive: u8
+
+  - name: "MarketInstruction"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "tag"
+            field-type:
+              primitive: u8
+          - name: "payload"
+            field-type:
+              enum:
+                packed: true
+                tag-ref:
+                  field-ref:
+                    path: ["tag"]
+                variants:
+                  - name: "configure"
+                    tag-value: 0
+                    variant-type:
+                      type-ref:
+                        name: "ConfigureArgs"
+                  - name: "list"
+                    tag-value: 1
+                    variant-type:
+                      type-ref:
+                        name: "ListArgs"
+                  - name: "cancel"
+                    tag-value: 2
+                    variant-type:
+                      type-ref:
+                        name: "CancelArgs"
+                  - name: "buy"
+                    tag-value: 3
+                    variant-type:
+                      type-ref:
+                        name: "BuyArgs"
+                  - name: "reprice"
+                    tag-value: 4
+                    variant-type:
+                      type-ref:
+                        name: "RepriceArgs"
+
+  - name: "ConfigureArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "fee_bps"
+            field-type:
+              primitive: u16
+          - name: "treasury"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "treasury_usd"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "usd_mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  - name: "ListArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "listing_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_program_idx"
+            field-type:
+              primitive: u16
+          - name: "payout_idx"
+            field-type:
+              primitive: u16
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  - name: "CancelArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "listing_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_program_idx"
+            field-type:
+              primitive: u16
+          - name: "seller_idx"
+            field-type:
+              primitive: u16
+
+  - name: "BuyArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "listing_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_program_idx"
+            field-type:
+              primitive: u16
+          - name: "buyer_idx"
+            field-type:
+              primitive: u16
+          - name: "pay_from_idx"
+            field-type:
+              primitive: u16
+          - name: "payout_idx"
+            field-type:
+              primitive: u16
+          - name: "treasury_idx"
+            field-type:
+              primitive: u16
+          - name: "pay_program_idx"
+            field-type:
+              primitive: u16
+          - name: "price"
+            field-type:
+              primitive: u64
+
+  - name: "RepriceArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "listing_idx"
+            field-type:
+              primitive: u16
+          - name: "payout_idx"
+            field-type:
+              primitive: u16
+          - name: "price"
+            field-type:
+              primitive: u64
+
+  # Payload of config_v1: the bytes after account_type.
+  - name: "MarketConfig"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "fee_bps"
+            field-type:
+              primitive: u16
+          - name: "admin"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "treasury"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "treasury_usd"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "usd_mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+
+  # Payload of listing_v1. state: 0 closed, 1 open. currency: 0 THRU, 1 THRUSD.
+  - name: "Listing"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "state"
+            field-type:
+              primitive: u8
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "nft"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "seller"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "payout"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "listed_slot"
+            field-type:
+              primitive: u64
+          - name: "last_buyer"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "last_price"
+            field-type:
+              primitive: u64
+          - name: "last_currency"
+            field-type:
+              primitive: u8
+          - name: "sale_count"
+            field-type:
+              primitive: u64
+
+  # Account values are never reused. A new layout takes the next unused value.
+  - name: "MarketProgramAccount"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "account_type"
+            field-type:
+              primitive: u8
+          - name: "payload"
+            field-type:
+              enum:
+                packed: true
+                tag-ref:
+                  field-ref:
+                    path: ["account_type"]
+                variants:
+                  - name: "config_v1"
+                    tag-value: 1
+                    variant-type:
+                      type-ref:
+                        name: "MarketConfig"
+                  - name: "listing_v1"
+                    tag-value: 2
+                    variant-type:
+                      type-ref:
+                        name: "Listing"
+
+  - name: "MarketEventData"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "nft"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "actor"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "price"
+            field-type:
+              primitive: u64
+
+  - name: "MarketEvent"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "kind"
+            field-type:
+              primitive: u8
+          - name: "payload"
+            field-type:
+              enum:
+                packed: true
+                tag-ref:
+                  field-ref:
+                    path: ["kind"]
+                variants:
+                  - name: "listed"
+                    tag-value: 1
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "repriced"
+                    tag-value: 2
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "cancelled"
+                    tag-value: 3
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "sold"
+                    tag-value: 4
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+
+  - name: "MarketError"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "code"
+            field-type:
+              primitive: u64
+          - name: "error"
+            field-type:
+              enum:
+                packed: false
+                tag-ref:
+                  field-ref:
+                    path: ["code"]
+                variants:
+                  - name: "bad_instruction"
+                    tag-value: 28673
+                    comment: "Instruction bytes are malformed or the wrong size."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_account_index"
+                    tag-value: 28674
+                    comment: "An account index points outside the transaction."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_config"
+                    tag-value: 28675
+                    comment: "The config account is missing, foreign, or the treasury does not match it."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_listing"
+                    tag-value: 28676
+                    comment: "The listing account is not a Patina listing for this NFT."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_nft"
+                    tag-value: 28677
+                    comment: "The NFT or mint account does not match."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_program"
+                    tag-value: 28678
+                    comment: "A program index does not point at the expected core program."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "unauthorized"
+                    tag-value: 28679
+                    comment: "The seller, buyer, or admin did not authorize this transaction."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_currency"
+                    tag-value: 28680
+                    comment: "Unknown currency, or a token account on the wrong mint."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_payout"
+                    tag-value: 28681
+                    comment: "The payout or payment account does not belong to the right party."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_price"
+                    tag-value: 28682
+                    comment: "Price must be above zero."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "listing_closed"
+                    tag-value: 28683
+                    comment: "The listing has already sold or been cancelled."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "listing_open"
+                    tag-value: 28684
+                    comment: "The NFT is already listed."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "price_changed"
+                    tag-value: 28685
+                    comment: "The listing price or currency changed before the purchase landed."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "self_trade"
+                    tag-value: 28686
+                    comment: "Sellers cannot buy their own listing."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_fee"
+                    tag-value: 28687
+                    comment: "Fee is above the 10% ceiling."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "account_create"
+                    tag-value: 28688
+                    comment: "Creating the config or listing account failed, usually a stale state proof."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "account_write"
+                    tag-value: 28689
+                    comment: "An account could not be made writable or resized."
+                    variant-type: { struct: { fields: [] } }

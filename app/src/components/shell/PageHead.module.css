@@ -1,0 +1,48 @@
+.head {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 40ch);
+  align-items: end;
+  gap: 1.5rem 4vw;
+  padding: 150px var(--gutter) 44px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.kicker {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-dim);
+}
+
+.kicker span {
+  color: var(--copper);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display), serif;
+  font-weight: 400;
+  font-size: clamp(64px, 8.6vw, 156px);
+  line-height: 0.84;
+  letter-spacing: -0.045em;
+}
+
+.title em {
+  font-family: var(--font-caslon), serif;
+  color: var(--copper-hot);
+}
+
+.aside {
+  color: var(--bone-dim);
+  font-size: 15px;
+  padding-bottom: 10px;
+}
+
+.aside p {
+  margin: 0;
+}

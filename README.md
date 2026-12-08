@@ -1,0 +1,71 @@
+# Patina
+
+A fixed-price NFT market on [Thru](https://thru.org). Pieces are listed in THRU or THRUSD, held by a per-piece listing account while on sale, and settled in one transaction: payment to the seller, a 2.5% fee to the treasury, and the piece to the buyer.
+
+Runs on **betanet**.
+
+| | Address |
+| --- | --- |
+| Market program | `tag4KEg5EFpjiRDJ_QVCAu9EuY6scpvOHsUbxr-c8AkXCp` |
+| Market config | `taNcMcFqNruuIKBHNS31w5S9jw0cxagrXBqWs0BiHrBJkU` |
+| NFT program (Thru core) | `taNFTjOaeDBSPHNf0LVRWAkF4raUFQgrz0EQIgJd60ENb5` |
+
+## Layout
+
+```
+programs/market     C program for the Thru VM, plus its ABI
+programs/abi/vendor ABIs of the core programs we call (nft, token, wallet, eoa)
+app                 Next.js site: landing, market, piece pages, studio, vault
+app/src/chain       addresses, instruction encoders, account decoders, server reads
+app/scripts         betanet scripts: e2e run, demo seeding, config changes
+```
+
+## How a listing works
+
+- `list` creates (or reuses) the listing account at `pda(market, nft)` and moves the NFT's ownership to it.
+- `buy` checks the exact price and currency the buyer signed for, pays the seller and the treasury through the EOA, wallet or token program, then has the listing release the NFT to the buyer.
+- `cancel` and `reprice` are seller-only. The listing keeps the last buyer, last price and sale count.
+
+The program reads its instruction bytes from the entry registers rather than the transaction body, so it behaves the same when the hosted wallet invokes it on a user's behalf.
+
+## Running
+
+```bash
+cd app
+npm install
+npm run dev            # http://localhost:3000
+npm run dev:https      # passkeys stay inside the wallet iframe; asks to trust a local CA once
+```
+
+`app/.env.local` holds `THRU_API_KEY` for server-side reads. It is only used by route handlers and server components and never shipped to the browser.
+
+## Program
+
+Build in WSL or Linux (the Thru toolchain is x86_64 Linux only):
+
+```bash
+cd programs/market
+RISCV_TOOLCHAIN_ROOT=$HOME/.thru/sdk/toolchain make
+thru program upgrade patina_market build/thruvm/bin/patina_market_c.bin --abi patina_market.abi.yaml
+```
+
+After changing the ABI, regenerate the TypeScript bindings:
+
+```bash
+thru abi codegen --files programs/market/patina_market.abi.yaml --language typescript --output app/src/chain/generated
+```
+
+## Scripts
+
+```bash
+npm run e2e                     # full list / reprice / buy / cancel run against betanet
+npm run seed                    # adds two demo collections to the shelf
+npm run configure -- <mint> 250 # switch the THRUSD mint or the fee (admin key only)
+```
+
+Script keys live in `app/.keys` and are betanet-only.
+
+## Known gaps
+
+- The market currently settles THRUSD on a test mint (`PUSD`). Once the wallet's THRUSD mint is confirmed, run `npm run configure -- <mint>`.
+- Paying in THRU from a passkey wallet goes through the wallet program's `transfer`; it has not been exercised end to end yet. EOA payments are covered by `npm run e2e`.

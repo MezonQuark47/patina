@@ -1,0 +1,417 @@
+abi:
+  package: thru.program.eoa
+  name: EOA
+  abi-version: 1
+  package-version: '1.0.0'
+  description: Externally owned account program. CreateAccount creates an EOA from its Ed25519 signature and a creation state proof, Transfer moves native balance from an authorized signer, and DeleteAccount deletes an EOA with its keyholder's signature. EOA accounts carry no program data.
+  imports: []
+  options:
+    program-metadata:
+      root-types:
+        instruction-root: EoaInstruction
+        account-root: null
+        errors: EoaError
+        events: null
+types:
+- name: Bool
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: value
+        field-type:
+          primitive: u8
+- name: Date
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: year
+        field-type:
+          primitive: i32
+      - name: month
+        field-type:
+          primitive: u8
+      - name: day
+        field-type:
+          primitive: u8
+- name: Duration
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: seconds
+        field-type:
+          primitive: i64
+      - name: nanos
+        field-type:
+          primitive: i32
+- name: FixedPoint
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: mantissa
+        field-type:
+          primitive: i64
+      - name: scale
+        field-type:
+          primitive: u8
+- name: Hash
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+- name: InstructionData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: program_idx
+        field-type:
+          primitive: u16
+      - name: data_size
+        field-type:
+          primitive: u64
+      - name: data
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - data_size
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Pubkey
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Signature
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 64
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Text
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: len
+        field-type:
+          primitive: u16
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - len
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Timestamp
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: seconds
+        field-type:
+          primitive: i64
+- name: CreateAccountArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Create account
+      fields:
+      - name: proof_size
+        user-display: false
+        field-type:
+          primitive: u64
+      - name: eoa_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: eoa_account
+        display-name: Account
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(eoa_account_idx)
+      - name: signature
+        user-display: false
+        field-type:
+          type-ref:
+            name: Signature
+            comment: null
+      - name: proof
+        user-display: false
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - proof_size
+            element-type:
+              primitive: u8
+            jagged: false
+- name: DeleteAccountArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Delete account
+      fields:
+      - name: eoa_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: eoa_account
+        display-name: Account
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(eoa_account_idx)
+      - name: signature
+        user-display: false
+        field-type:
+          type-ref:
+            name: Signature
+            comment: null
+- name: EoaError
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: '1 invalid instruction data size, 2 invalid instruction, 3 invalid account index, 4 unauthorized operation, 5 account create failed. Transfer and DeleteAccount return runtime syscall errors unchanged.'
+      fields:
+      - name: code
+        field-type:
+          primitive: u64
+      - name: error
+        field-type:
+          enum:
+            packed: false
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - code
+            variants:
+            - name: invalid_instruction_data_size
+              tag-value: 1
+              comment: Instruction data is too short or the wrong size for this instruction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_instruction
+              tag-value: 2
+              comment: Instruction is not a known EOA instruction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_account_idx
+              tag-value: 3
+              comment: An account index in the instruction is outside the account list of the transaction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: unauthorized_operation
+              tag-value: 4
+              comment: The sending account did not authorize this transfer.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: account_create_failed
+              tag-value: 5
+              comment: The account could not be created.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+- name: EoaInstruction
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: tag
+        user-display: false
+        field-type:
+          primitive: u32
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - tag
+            variants:
+            - name: create_account
+              tag-value: 0
+              variant-type:
+                type-ref:
+                  name: CreateAccountArgs
+                  comment: null
+            - name: transfer
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: TransferArgs
+                  comment: null
+            - name: delete_account
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: DeleteAccountArgs
+                  comment: null
+- name: TransferArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Transfer native balance
+      fields:
+      - name: from_account
+        display-name: Source account
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(from_account_idx)
+      - name: to_account
+        display-name: Destination account
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(to_account_idx)
+      - name: amount
+        display-name: Amount (base units)
+        field-type:
+          primitive: u64
+      - name: amount_thru
+        display-name: Amount
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Decimal
+            comment: null
+        expression: toDecimal(amount, 9)
+      - name: summary
+        display-name: Summary
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: '`Send ${amount_thru} THRU to ${to_account}`'
+      - name: from_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: to_account_idx
+        user-display: false
+        field-type:
+          primitive: u16

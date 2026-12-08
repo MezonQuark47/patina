@@ -1,0 +1,164 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useWallet } from "@thru/wallet/react";
+
+import { fromRaw } from "@/chain/amount";
+import { explorer } from "@/chain/network";
+import { PieceCard } from "@/components/piece/PieceCard";
+import { short } from "@/lib/format";
+import { useHoldings } from "@/wallet/useHoldings";
+import { useBalances, useSession } from "@/wallet/useSession";
+import s from "./Vault.module.css";
+
+type Tab = "held" | "listed" | "collections";
+
+export function Vault({ usdMint }: { usdMint: string | null }) {
+  const { address, signIn } = useSession();
+  const { deposits } = useWallet();
+  const [refresh, setRefresh] = useState(0);
+  const balances = useBalances(usdMint, refresh);
+  const { data, loading, error, reload } = useHoldings(address);
+  const [tab, setTab] = useState<Tab>("held");
+  const [funding, setFunding] = useState<string | null>(null);
+
+  if (!address) {
+    return (
+      <section className={s.gate}>
+        <p>Connect a wallet to open your vault.</p>
+        <button onClick={() => signIn().catch(() => undefined)}>Connect wallet</button>
+      </section>
+    );
+  }
+
+  const addFunds = async () => {
+    setFunding("Opening the wallet’s Add funds…");
+    try {
+      const destination = await deposits.prepare();
+      await deposits.ensureAccount({ destination });
+      const result = await deposits.open({ destination });
+      setFunding(result.status === "cancelled" ? null : "Funds on the way. Balances refresh in a moment.");
+      setTimeout(() => setRefresh((n) => n + 1), 4000);
+    } catch (err) {
+      setFunding(String((err as Error)?.message ?? err));
+    }
+  };
+
+  const counts = { held: data?.held.length ?? 0, listed: data?.listed.length ?? 0, collections: data?.collections.length ?? 0 };
+
+  return (
+    <section className={s.vault}>
+      <div className={s.ledger}>
+        <div className={s.metal}>
+          <span className={s.k}>THRU</span>
+          <span className={s.big}>{balances ? fromRaw(balances.thru, "THRU") : "…"}</span>
+          <a
+            className={s.small}
+            href={`https://dev.thru.org/faucet?asset=thru&network=betanet&recipientAddress=${address}&amount=10000`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Test THRU from the faucet →
+          </a>
+        </div>
+        <div className={s.metal}>
+          <span className={s.k}>THRUSD</span>
+          <span className={s.big}>
+            {balances?.usd != null ? fromRaw(balances.usd, "THRUSD") : balances ? "No account" : "…"}
+          </span>
+          <button className={s.small} onClick={addFunds}>
+            Add funds in the wallet →
+          </button>
+        </div>
+        <div className={s.metal}>
+          <span className={s.k}>Wallet</span>
+          <a className={s.addr} href={explorer.address(address)} target="_blank" rel="noreferrer">
+            {short(address, 8, 8)}
+          </a>
+          <button
+            className={s.small}
+            onClick={() => {
+              setRefresh((n) => n + 1);
+              reload();
+            }}
+          >
+            Refresh
+          </button>
+        </div>
+      </div>
+      {funding && <p className={s.notice}>{funding}</p>}
+
+      <div className={s.tabs} role="tablist">
+        {(
+          [
+            ["held", "In your wallet"],
+            ["listed", "On the shelf"],
+            ["collections", "Your collections"],
+          ] as const
+        ).map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+            {label} <sup>{counts[key]}</sup>
+          </button>
+        ))}
+      </div>
+
+      {error && <p className={s.notice}>{error}</p>}
+      {loading && !data && <p className={s.muted}>Reading your history from betanet…</p>}
+
+      {data && tab === "held" && (
+        data.held.length ? (
+          <div className={s.grid}>
+            {data.held.map((p) => (
+              <PieceCard key={p.address} piece={p} note="Yours · list it" />
+            ))}
+          </div>
+        ) : (
+          <Empty text="Nothing in your wallet yet." href="/market" cta="Browse the market" />
+        )
+      )}
+
+      {data && tab === "listed" && (
+        data.listed.length ? (
+          <div className={s.grid}>
+            {data.listed.map((l) => (
+              <PieceCard key={l.address} piece={l.piece} price={l.price} currency={l.currency} />
+            ))}
+          </div>
+        ) : (
+          <Empty text="You have nothing on the shelf." href="/studio" cta="Cast something to sell" />
+        )
+      )}
+
+      {data && tab === "collections" && (
+        data.collections.length ? (
+          <ul className={s.colls}>
+            {data.collections.map((c) => (
+              <li key={c.address}>
+                <span className={s.collName}>{c.name ?? "Unnamed collection"}</span>
+                <span className={s.muted}>{c.supply} cast</span>
+                <a href={explorer.address(c.address)} target="_blank" rel="noreferrer" className={s.small}>
+                  {short(c.address)} →
+                </a>
+                <Link href="/studio" className={s.small}>
+                  Cast more
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty text="You have not opened a collection." href="/studio" cta="Open one in the studio" />
+        )
+      )}
+    </section>
+  );
+}
+
+function Empty({ text, href, cta }: { text: string; href: string; cta: string }) {
+  return (
+    <div className={s.empty}>
+      <p>{text}</p>
+      <Link href={href}>{cta} →</Link>
+    </div>
+  );
+}

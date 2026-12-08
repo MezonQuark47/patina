@@ -1,0 +1,175 @@
+.vault {
+  padding: 0 var(--gutter) 140px;
+}
+
+.gate {
+  padding: 120px var(--gutter);
+  display: grid;
+  justify-items: start;
+  gap: 22px;
+}
+
+.gate p {
+  margin: 0;
+  font-family: var(--font-caslon), serif;
+  font-size: 32px;
+}
+
+.gate button {
+  height: 46px;
+  padding: 0 22px;
+  background: var(--bone);
+  color: var(--ink);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ledger {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  border-bottom: 1px solid var(--rule);
+}
+
+.metal {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 28px 24px 26px 0;
+  border-right: 1px solid var(--rule);
+}
+
+.metal + .metal {
+  padding-left: 24px;
+}
+
+.metal:last-child {
+  border-right: 0;
+}
+
+.k {
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--copper);
+}
+
+.big {
+  font-family: var(--font-display), serif;
+  font-size: clamp(40px, 3.6vw, 60px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.addr {
+  font-family: var(--font-mono), monospace;
+  font-size: 15px;
+  padding: 14px 0 9px;
+}
+
+.addr:hover {
+  color: var(--copper-hot);
+}
+
+.small {
+  justify-self: start;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--bone-dim);
+  text-align: left;
+}
+
+.small:hover {
+  color: var(--copper-hot);
+}
+
+.notice {
+  margin: 16px 0 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--verdigris);
+}
+
+.tabs {
+  display: flex;
+  gap: 30px;
+  margin: 46px 0 36px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.tabs button {
+  padding-bottom: 14px;
+  margin-bottom: -1px;
+  font-family: var(--font-caslon), serif;
+  font-size: 22px;
+  color: var(--bone-faint);
+  border-bottom: 1px solid transparent;
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--bone);
+  border-bottom-color: var(--copper);
+}
+
+.tabs sup {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  color: var(--copper);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 52px 26px;
+}
+
+.muted {
+  color: var(--bone-dim);
+  font-size: 14px;
+}
+
+.empty {
+  padding: 80px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid var(--rule);
+}
+
+.empty p {
+  margin: 0;
+  font-family: var(--font-caslon), serif;
+  font-style: italic;
+  font-size: 28px;
+}
+
+.empty a {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--copper-hot);
+}
+
+.colls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.colls li {
+  display: grid;
+  grid-template-columns: 1fr 120px 180px 100px;
+  align-items: baseline;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.collName {
+  font-family: var(--font-caslon), serif;
+  font-style: italic;
+  font-size: 24px;
+}

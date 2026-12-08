@@ -1,0 +1,250 @@
+abi:
+  package: thru.program.multicall
+  name: Multicall
+  abi-version: 1
+  package-version: '1.0.0'
+  description: ABI for the Thru multicall program instruction payload
+  imports: []
+  options:
+    program-metadata:
+      root-types:
+        instruction-root: MulticallArgs
+        account-root: null
+        errors: MulticallError
+        events: null
+types:
+- name: Bool
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: value
+        field-type:
+          primitive: u8
+- name: Date
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: year
+        field-type:
+          primitive: i32
+      - name: month
+        field-type:
+          primitive: u8
+      - name: day
+        field-type:
+          primitive: u8
+- name: Duration
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: seconds
+        field-type:
+          primitive: i64
+      - name: nanos
+        field-type:
+          primitive: i32
+- name: FixedPoint
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: mantissa
+        field-type:
+          primitive: i64
+      - name: scale
+        field-type:
+          primitive: u8
+- name: Hash
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+- name: InstructionData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: program_idx
+        field-type:
+          primitive: u16
+      - name: data_size
+        field-type:
+          primitive: u64
+      - name: data
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - data_size
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Pubkey
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Signature
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 64
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Text
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: len
+        field-type:
+          primitive: u16
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - len
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Timestamp
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: seconds
+        field-type:
+          primitive: i64
+- name: MulticallArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Multicall
+      fields:
+      - name: calls_count
+        display-name: Calls
+        field-type:
+          primitive: u16
+      - name: calls
+        user-display: false
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - calls_count
+            element-type:
+              type-ref:
+                name: InstructionData
+                comment: null
+            jagged: true
+- name: MulticallError
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: code
+        field-type:
+          primitive: u64
+      - name: error
+        field-type:
+          enum:
+            packed: false
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - code
+            variants:
+            - name: invalid_instruction_data_size
+              tag-value: 1
+              comment: Instruction data is too short or does not match the calls it lists.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invoke_failed
+              tag-value: 2
+              comment: One of the calls failed.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []

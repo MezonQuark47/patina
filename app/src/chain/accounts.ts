@@ -1,0 +1,131 @@
+import { encodeAddress } from "@thru/sdk/helpers";
+
+import { CURRENCY_BY_CODE, type Currency } from "./network";
+
+class Reader {
+  private view: DataView;
+  private at = 0;
+
+  constructor(private bytes: Uint8Array) {
+    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  }
+
+  u8() {
+    return this.view.getUint8(this.at++);
+  }
+  u16() {
+    const v = this.view.getUint16(this.at, true);
+    this.at += 2;
+    return v;
+  }
+  u64() {
+    const v = this.view.getBigUint64(this.at, true);
+    this.at += 8;
+    return v;
+  }
+  key() {
+    const v = encodeAddress(this.bytes.subarray(this.at, this.at + 32));
+    this.at += 32;
+    return v;
+  }
+  raw(n: number) {
+    const v = this.bytes.subarray(this.at, this.at + n);
+    this.at += n;
+    return v;
+  }
+}
+
+export const LISTING_SIZE = 196;
+export const CONFIG_SIZE = 131;
+export const NFT_SIZE = 337;
+export const NFT_MINT_SIZE = 49;
+
+export type Listing = {
+  open: boolean;
+  currency: Currency;
+  nft: string;
+  mint: string;
+  seller: string;
+  payout: string;
+  price: bigint;
+  listedSlot: bigint;
+  lastBuyer: string;
+  lastPrice: bigint;
+  lastCurrency: Currency;
+  sales: bigint;
+};
+
+export function decodeListing(data: Uint8Array): Listing | null {
+  if (data.length !== LISTING_SIZE || data[0] !== 2) return null;
+  const r = new Reader(data);
+  r.u8();
+  return {
+    open: r.u8() === 1,
+    currency: CURRENCY_BY_CODE[r.u8()] ?? "THRU",
+    nft: r.key(),
+    mint: r.key(),
+    seller: r.key(),
+    payout: r.key(),
+    price: r.u64(),
+    listedSlot: r.u64(),
+    lastBuyer: r.key(),
+    lastPrice: r.u64(),
+    lastCurrency: CURRENCY_BY_CODE[r.u8()] ?? "THRU",
+    sales: r.u64(),
+  };
+}
+
+export type MarketConfig = {
+  feeBps: number;
+  admin: string;
+  treasury: string;
+  treasuryUsd: string;
+  usdMint: string;
+};
+
+export function decodeConfig(data: Uint8Array): MarketConfig | null {
+  if (data.length !== CONFIG_SIZE || data[0] !== 1) return null;
+  const r = new Reader(data);
+  r.u8();
+  return { feeBps: r.u16(), admin: r.key(), treasury: r.key(), treasuryUsd: r.key(), usdMint: r.key() };
+}
+
+export type Nft = {
+  mint: string;
+  owner: string;
+  id: bigint;
+  flags: bigint;
+  uri: string;
+};
+
+export const NFT_FLAG_OWNER_TRANSFER = 1n;
+export const NFT_FLAG_OWNER_BURN = 2n;
+
+export function decodeNft(data: Uint8Array): Nft | null {
+  if (data.length !== NFT_SIZE || data[0] !== 2) return null;
+  const r = new Reader(data);
+  r.u8();
+  const mint = r.key();
+  const owner = r.key();
+  const id = r.u64();
+  const flags = r.u64();
+  const uriBytes = r.raw(256);
+  const end = uriBytes.indexOf(0);
+  const uri = new TextDecoder().decode(end === -1 ? uriBytes : uriBytes.subarray(0, end));
+  return { mint, owner, id, flags, uri };
+}
+
+export type NftMint = {
+  authority: string;
+  supply: bigint;
+  nextId: bigint;
+};
+
+export function decodeNftMint(data: Uint8Array): NftMint | null {
+  if (data.length !== NFT_MINT_SIZE || data[0] !== 1) return null;
+  const r = new Reader(data);
+  r.u8();
+  return { authority: r.key(), supply: r.u64(), nextId: r.u64() };
+}
+
+export const canOwnerTransfer = (nft: Nft) => (nft.flags & NFT_FLAG_OWNER_TRANSFER) !== 0n;

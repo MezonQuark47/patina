@@ -1,0 +1,108 @@
+.root {
+  position: relative;
+  justify-self: end;
+}
+
+.connect,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 16px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid var(--rule-strong);
+  transition:
+    border-color 0.3s ease,
+    background-color 0.3s ease;
+}
+
+.connect:hover,
+.chip:hover {
+  border-color: var(--copper);
+  background: rgba(194, 123, 78, 0.08);
+}
+
+.connect:disabled {
+  cursor: progress;
+  color: var(--bone-dim);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--copper);
+}
+
+.dot[data-on] {
+  background: var(--verdigris);
+  box-shadow: 0 0 0 3px rgba(116, 179, 160, 0.16);
+}
+
+.dot[data-pulse="true"] {
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.chip {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 12px;
+}
+
+.addr {
+  color: var(--bone);
+}
+
+.bal {
+  color: var(--bone-dim);
+  padding-left: 10px;
+  border-left: 1px solid var(--rule);
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 220px;
+  background: var(--ink-2);
+  border: 1px solid var(--rule-strong);
+  padding: 6px;
+  display: grid;
+  animation: drop 0.35s var(--ease-out);
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.item {
+  display: block;
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--bone-2);
+}
+
+.item:hover {
+  background: var(--ink-3);
+  color: var(--bone);
+}
+
+.quiet {
+  color: var(--bone-faint);
+  border-top: 1px solid var(--rule);
+  margin-top: 4px;
+}

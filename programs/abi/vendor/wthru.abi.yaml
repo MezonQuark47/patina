@@ -1,0 +1,480 @@
+abi:
+  package: thru.program.wthru
+  name: wThru
+  abi-version: 1
+  package-version: '0.2.0'
+  description: ABI for the Thru wrapped-thru program instruction envelopes and account state
+  imports: []
+  options:
+    program-metadata:
+      root-types:
+        instruction-root: WthruInstruction
+        account-root: WthruProgramAccount
+        errors: WthruError
+        events: null
+types:
+- name: DepositArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: Mints the vault's native balance delta (current balance minus the recorded last_balance) to dest_token_account_idx.  The delta does not identify a depositor, so the funding transfer and this instruction must be submitted atomically in a single transaction, e.g. via the multicall program; otherwise the next caller can claim the delta.
+      display-name: Wrap THRU
+      fields:
+      - name: token_program_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: vault_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: vault
+        display-name: Vault
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(vault_account_idx)
+      - name: mint_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: mint
+        display-name: Mint
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(mint_account_idx)
+      - name: dest_token_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: dest_token_account
+        display-name: Destination token account
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(dest_token_account_idx)
+- name: InitializeMintArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Create wTHRU mint
+      fields:
+      - name: token_program_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: mint_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: mint
+        display-name: Mint
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(mint_account_idx)
+      - name: vault_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: vault
+        display-name: Vault
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(vault_account_idx)
+      - name: decimals
+        display-name: Decimals
+        field-type:
+          primitive: u8
+      - name: mint_seed
+        user-display: false
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+      - name: mint_proof_size
+        user-display: false
+        field-type:
+          primitive: u64
+      - name: vault_proof_size
+        user-display: false
+        field-type:
+          primitive: u64
+- name: Pubkey
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+- name: VaultMetadata
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: wTHRU vault
+      fields:
+      - name: mint_address
+        display-name: Mint
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: last_balance
+        display-name: Recorded balance (base units)
+        field-type:
+          primitive: u64
+      - name: last_balance_thru
+        display-name: Recorded balance
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Decimal
+            comment: null
+        expression: toDecimal(last_balance, 9)
+      - name: summary
+        display-name: Summary
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: '`${last_balance_thru} THRU recorded`'
+- name: WithdrawArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Unwrap THRU
+      fields:
+      - name: token_program_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: vault_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: vault
+        display-name: Vault
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(vault_account_idx)
+      - name: mint_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: mint
+        display-name: Mint
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(mint_account_idx)
+      - name: wthru_token_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: wthru_token_account
+        display-name: Token account
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(wthru_token_account_idx)
+      - name: owner_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: owner
+        display-name: Owner
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(owner_account_idx)
+      - name: recipient_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: recipient
+        display-name: Recipient
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(recipient_account_idx)
+      - name: amount
+        display-name: Amount (base units)
+        field-type:
+          primitive: u64
+      - name: amount_thru
+        display-name: Amount
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Decimal
+            comment: null
+        expression: toDecimal(amount, 9)
+      - name: summary
+        display-name: Summary
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: '`Unwrap ${amount_thru} THRU to ${recipient}`'
+- name: WthruError
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: code
+        field-type:
+          primitive: u64
+      - name: error
+        field-type:
+          enum:
+            packed: false
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - code
+            variants:
+            - name: invalid_instruction_data_size
+              tag-value: 1
+              comment: Instruction data is too short or the wrong size for this instruction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_discriminant
+              tag-value: 2
+              comment: Instruction is not a known WTHRU instruction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: unauthorized_operation
+              tag-value: 3
+              comment: The account owner did not authorize this transaction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: insufficient_funds
+              tag-value: 4
+              comment: The vault holds less than the amount to withdraw.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_account_idx
+              tag-value: 5
+              comment: An account index in the instruction is outside the account list of the transaction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: vault_not_initialized
+              tag-value: 6
+              comment: The WTHRU vault has not been set up.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_vault_balance
+              tag-value: 7
+              comment: The vault balance is lower than the last recorded balance.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: token_program_call_failed
+              tag-value: 8
+              comment: The call to the token program failed.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_proof
+              tag-value: 9
+              comment: The state proof size in the instruction is not valid.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_token_program
+              tag-value: 10
+              comment: The token program account does not own the WTHRU mint.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: mint_not_found
+              tag-value: 11
+              comment: The WTHRU mint account does not exist.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: vault_already_initialized
+              tag-value: 12
+              comment: The WTHRU vault has already been set up.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+- name: WthruInstruction
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: tag
+        user-display: false
+        field-type:
+          primitive: u32
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - tag
+            variants:
+            - name: initialize_mint
+              tag-value: 0
+              variant-type:
+                type-ref:
+                  name: InitializeMintArgs
+                  comment: null
+            - name: deposit
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: DepositArgs
+                  comment: null
+            - name: withdraw
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: WithdrawArgs
+                  comment: null
+- name: WthruProgramAccount
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: account_type
+        user-display: false
+        field-type:
+          primitive: u8
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - account_type
+            variants:
+            - name: vault_v1
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: VaultMetadata
+                  comment: null

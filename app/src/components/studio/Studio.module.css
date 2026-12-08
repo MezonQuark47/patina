@@ -1,0 +1,293 @@
+.studio {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 4vw;
+  padding: 48px var(--gutter) 140px;
+}
+
+.gate {
+  padding: 120px var(--gutter);
+  display: grid;
+  justify-items: start;
+  gap: 22px;
+}
+
+.gate p {
+  margin: 0;
+  max-width: 34ch;
+  font-family: var(--font-caslon), serif;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.gate button,
+.newColl button {
+  height: 46px;
+  padding: 0 22px;
+  background: var(--bone);
+  color: var(--ink);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+.h2 {
+  margin: 0;
+  font-family: var(--font-display), serif;
+  font-weight: 400;
+  font-size: 34px;
+  letter-spacing: -0.02em;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  color: var(--bone-dim);
+  transition: color 0.25s;
+}
+
+.list button span {
+  font-family: var(--font-caslon), serif;
+  font-style: italic;
+  font-size: 19px;
+}
+
+.list button small {
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: var(--bone-faint);
+}
+
+.list button[data-on="true"],
+.list button:hover {
+  color: var(--bone);
+}
+
+.list button[data-on="true"] span::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 10px 3px 0;
+  border-radius: 50%;
+  background: var(--copper);
+}
+
+.newColl {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 20px;
+  border-top: 1px dashed var(--rule-strong);
+}
+
+.newColl input,
+.field input {
+  height: 44px;
+  padding: 0 14px;
+  background: var(--ink-2);
+  border: 1px solid var(--rule-strong);
+  outline: none;
+  font-size: 15px;
+}
+
+.newColl input:focus,
+.field input:focus {
+  border-color: var(--copper);
+}
+
+.newColl button:disabled,
+.cast:disabled {
+  background: var(--ink-3);
+  color: var(--bone-faint);
+  cursor: not-allowed;
+}
+
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  gap: 4vw;
+  align-items: start;
+}
+
+.preview {
+  position: relative;
+  padding: 26px;
+  background: var(--ink-2);
+  border: 1px solid var(--rule);
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  cursor: crosshair;
+  box-shadow: 0 0 0 1px rgba(236, 228, 212, 0.12);
+}
+
+.blank {
+  display: grid;
+  place-content: center;
+  color: var(--bone-faint);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  background: repeating-linear-gradient(135deg, transparent 0 12px, rgba(236, 228, 212, 0.03) 12px 13px);
+}
+
+.hint {
+  position: absolute;
+  left: 26px;
+  bottom: 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+
+.controls {
+  display: grid;
+  gap: 20px;
+  position: sticky;
+  top: 100px;
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--rule);
+}
+
+.tabs button {
+  padding: 0 0 12px;
+  margin-right: 26px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  border-bottom: 1px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--bone);
+  border-bottom-color: var(--copper);
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.k {
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+
+.seedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--rule-strong);
+}
+
+.seedRow code {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  color: var(--copper-hot);
+}
+
+.seedRow button {
+  height: 32px;
+  padding: 0 12px;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid var(--rule);
+}
+
+.seedRow button:hover {
+  border-color: var(--copper);
+}
+
+.muted {
+  margin: 0;
+  color: var(--bone-dim);
+  font-size: 14px;
+}
+
+.muted b {
+  font-weight: 500;
+  color: var(--bone);
+}
+
+.cast {
+  height: 58px;
+  background: var(--bone);
+  color: var(--ink);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transition: background-color 0.3s;
+}
+
+.cast:hover:not(:disabled) {
+  background: #f6d9c1;
+}
+
+.status {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--bone-2);
+}
+
+.status[data-stage="error"] {
+  color: #f0b195;
+}
+
+.status[data-stage="done"] {
+  color: var(--verdigris);
+}
+
+.status a {
+  color: var(--copper-hot);
+}
+
+.view {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--copper-hot);
+}

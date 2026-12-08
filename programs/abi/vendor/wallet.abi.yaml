@@ -1,0 +1,2140 @@
+abi:
+  package: thru.program.wallet
+  name: Wallet Program
+  abi-version: 1
+  package-version: '0.2.0'
+  description: ABI for the Wallet Program instructions, account state, and events
+  imports: []
+  options:
+    program-metadata:
+      root-types:
+        instruction-root: PasskeyInstruction
+        account-root: WalletProgramAccount
+        errors: PasskeyError
+        events: PasskeyEvent
+types:
+- name: StateProof
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: hdr
+        field-type:
+          type-ref:
+            name: StateProofHeader
+            comment: null
+      - name: proof_body
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              bit-and:
+                left:
+                  right-shift:
+                    left:
+                      field-ref:
+                        path:
+                        - hdr
+                        - type_slot
+                    right:
+                      literal:
+                        u8: 62
+                right:
+                  literal:
+                    u8: 3
+            variants:
+            - name: existing
+              tag-value: 0
+              variant-type:
+                struct:
+                  packed: true
+                  aligned: 0
+                  comment: null
+                  fields:
+                  - name: sibling_hashes
+                    field-type:
+                      array:
+                        packed: false
+                        aligned: 0
+                        comment: null
+                        size:
+                          add:
+                            left:
+                              add:
+                                left:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '0'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '1'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '2'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '3'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '4'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '5'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '6'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '7'
+                                right:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '8'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '9'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '10'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '11'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '12'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '13'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '14'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '15'
+                            right:
+                              add:
+                                left:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '16'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '17'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '18'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '19'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '20'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '21'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '22'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '23'
+                                right:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '24'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '25'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '26'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '27'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '28'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '29'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '30'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '31'
+                        element-type:
+                          type-ref:
+                            name: Hash
+                            comment: null
+                        jagged: false
+            - name: updating
+              tag-value: 1
+              variant-type:
+                struct:
+                  packed: true
+                  aligned: 0
+                  comment: null
+                  fields:
+                  - name: existing_leaf_hash
+                    field-type:
+                      type-ref:
+                        name: Hash
+                        comment: null
+                  - name: sibling_hashes
+                    field-type:
+                      array:
+                        packed: false
+                        aligned: 0
+                        comment: null
+                        size:
+                          add:
+                            left:
+                              add:
+                                left:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '0'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '1'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '2'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '3'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '4'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '5'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '6'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '7'
+                                right:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '8'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '9'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '10'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '11'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '12'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '13'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '14'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '15'
+                            right:
+                              add:
+                                left:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '16'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '17'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '18'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '19'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '20'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '21'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '22'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '23'
+                                right:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '24'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '25'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '26'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '27'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '28'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '29'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '30'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '31'
+                        element-type:
+                          type-ref:
+                            name: Hash
+                            comment: null
+                        jagged: false
+            - name: creation
+              tag-value: 2
+              variant-type:
+                struct:
+                  packed: true
+                  aligned: 0
+                  comment: null
+                  fields:
+                  - name: existing_leaf_pubkey
+                    field-type:
+                      type-ref:
+                        name: Pubkey
+                        comment: null
+                  - name: existing_leaf_hash
+                    field-type:
+                      type-ref:
+                        name: Hash
+                        comment: null
+                  - name: sibling_hashes
+                    field-type:
+                      array:
+                        packed: false
+                        aligned: 0
+                        comment: null
+                        size:
+                          add:
+                            left:
+                              add:
+                                left:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '0'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '1'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '2'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '3'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '4'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '5'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '6'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '7'
+                                right:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '8'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '9'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '10'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '11'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '12'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '13'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '14'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '15'
+                            right:
+                              add:
+                                left:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '16'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '17'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '18'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '19'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '20'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '21'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '22'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '23'
+                                right:
+                                  add:
+                                    left:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '24'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '25'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '26'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '27'
+                                    right:
+                                      add:
+                                        left:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '28'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '29'
+                                        right:
+                                          add:
+                                            left:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '30'
+                                            right:
+                                              popcount:
+                                                operand:
+                                                  field-ref:
+                                                    path:
+                                                    - hdr
+                                                    - path_bitset
+                                                    - bytes
+                                                    - '31'
+                        element-type:
+                          type-ref:
+                            name: Hash
+                            comment: null
+                        jagged: false
+- name: StateProofHeader
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: type_slot
+        field-type:
+          primitive: u64
+      - name: path_bitset
+        field-type:
+          type-ref:
+            name: Hash
+            comment: null
+- name: Bool
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: value
+        field-type:
+          primitive: u8
+- name: Date
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: year
+        field-type:
+          primitive: i32
+      - name: month
+        field-type:
+          primitive: u8
+      - name: day
+        field-type:
+          primitive: u8
+- name: Duration
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: seconds
+        field-type:
+          primitive: i64
+      - name: nanos
+        field-type:
+          primitive: i32
+- name: FixedPoint
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: mantissa
+        field-type:
+          primitive: i64
+      - name: scale
+        field-type:
+          primitive: u8
+- name: Hash
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+- name: InstructionData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: program_idx
+        field-type:
+          primitive: u16
+      - name: data_size
+        field-type:
+          primitive: u64
+      - name: data
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - data_size
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Pubkey
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 32
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Signature
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 64
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Text
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: len
+        field-type:
+          primitive: u16
+      - name: bytes
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - len
+            element-type:
+              primitive: u8
+            jagged: false
+- name: Timestamp
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: seconds
+        field-type:
+          primitive: i64
+- name: AddAuthorityArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Add wallet authority
+      fields:
+      - name: wallet_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: wallet
+        display-name: Wallet
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(wallet_account_idx)
+      - name: authority_record
+        user-display: false
+        field-type:
+          type-ref:
+            name: AuthorityRecord
+            comment: null
+      - name: authority_type
+        display-name: Authority type
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: if authority_record.authority.tag == 1 { "Passkey" } else if authority_record.authority.tag == 2 { "Public key" } else { "Unknown" }
+      - name: authority_expires
+        display-name: Authority expires (block time, seconds)
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: if authority_record.expires_at_block_time_seconds == 18446744073709551615 { "Never" } else { `${authority_record.expires_at_block_time_seconds}` }
+- name: Authority
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: tag
+        field-type:
+          primitive: u8
+      - name: data
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              literal:
+                u64: 64
+            element-type:
+              primitive: u8
+            jagged: false
+- name: AuthorityRecord
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: authority
+        field-type:
+          type-ref:
+            name: Authority
+            comment: null
+      - name: expires_at_block_time_seconds
+        field-type:
+          primitive: u64
+- name: CreateArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Create wallet
+      fields:
+      - name: wallet_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: wallet
+        display-name: Wallet
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(wallet_account_idx)
+      - name: authority_record
+        user-display: false
+        field-type:
+          type-ref:
+            name: AuthorityRecord
+            comment: null
+      - name: authority_type
+        display-name: Authority type
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: if authority_record.authority.tag == 1 { "Passkey" } else if authority_record.authority.tag == 2 { "Public key" } else { "Unknown" }
+      - name: authority_expires
+        display-name: Authority expires (block time, seconds)
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: if authority_record.expires_at_block_time_seconds == 18446744073709551615 { "Never" } else { `${authority_record.expires_at_block_time_seconds}` }
+      - name: seed
+        user-display: false
+        field-type:
+          type-ref:
+            name: Seed32
+            comment: null
+      - name: state_proof
+        user-display: false
+        field-type:
+          type-ref:
+            name: StateProof
+            comment: null
+- name: CredentialLookup
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Passkey lookup
+      fields:
+      - name: wallet
+        display-name: Wallet
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+- name: CredentialRegisteredEventData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Passkey lookup registered
+      fields:
+      - name: wallet
+        display-name: Wallet
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: lookup
+        display-name: Passkey lookup account
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+- name: P256Point
+  kind:
+    array:
+      packed: true
+      aligned: 0
+      comment: null
+      size:
+        literal:
+          u64: 32
+      element-type:
+        primitive: u8
+      jagged: false
+- name: PasskeyError
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: code
+        field-type:
+          primitive: u64
+      - name: error
+        field-type:
+          enum:
+            packed: false
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - code
+            variants:
+            - name: invalid_instruction
+              tag-value: 81
+              comment: Instruction data is malformed or is not a known wallet instruction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_account_idx
+              tag-value: 82
+              comment: An account index in the instruction is outside the account list of the transaction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: account_not_found
+              tag-value: 83
+              comment: The wallet account does not exist or is not a wallet account.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: account_not_writable
+              tag-value: 84
+              comment: The wallet account is not writable in this transaction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_size
+              tag-value: 85
+              comment: The wallet account or a size given in the instruction is not valid.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_owner
+              tag-value: 86
+              comment: The wallet account is not owned by the wallet program.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_signature
+              tag-value: 87
+              comment: The passkey signature did not verify.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: not_validated
+              tag-value: 88
+              comment: The wallet was not unlocked by a passkey or session key before this instruction.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: account_already_exists
+              tag-value: 89
+              comment: The account to create already exists.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: invalid_challenge
+              tag-value: 90
+              comment: The passkey signed a different challenge than this transaction expects.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: authority_expired
+              tag-value: 91
+              comment: The session key used to sign has expired.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: passkey_required
+              tag-value: 92
+              comment: This action needs the passkey itself and cannot be done with a session key.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+            - name: session_expiry_too_long
+              tag-value: 93
+              comment: The requested session key expiry is later than allowed.
+              variant-type:
+                struct:
+                  packed: false
+                  aligned: 0
+                  comment: null
+                  fields: []
+- name: PasskeyEvent
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: event_type
+        user-display: false
+        field-type:
+          primitive: u8
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - event_type
+            variants:
+            - name: wallet_created
+              tag-value: 0
+              variant-type:
+                type-ref:
+                  name: WalletCreatedEventData
+                  comment: null
+            - name: wallet_validated
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: WalletValidatedEventData
+                  comment: null
+            - name: wallet_transfer
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: WalletTransferEventData
+                  comment: null
+            - name: credential_registered
+              tag-value: 3
+              variant-type:
+                type-ref:
+                  name: CredentialRegisteredEventData
+                  comment: null
+- name: PasskeyInstruction
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: tag
+        user-display: false
+        field-type:
+          primitive: u8
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - tag
+            variants:
+            - name: create
+              tag-value: 0
+              variant-type:
+                type-ref:
+                  name: CreateArgs
+                  comment: null
+            - name: validate
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: ValidateArgs
+                  comment: null
+            - name: transfer
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: TransferArgs
+                  comment: null
+            - name: add_authority
+              tag-value: 4
+              variant-type:
+                type-ref:
+                  name: AddAuthorityArgs
+                  comment: null
+            - name: remove_authority
+              tag-value: 5
+              variant-type:
+                type-ref:
+                  name: RemoveAuthorityArgs
+                  comment: null
+            - name: register_credential
+              tag-value: 6
+              variant-type:
+                type-ref:
+                  name: RegisterCredentialArgs
+                  comment: null
+- name: RegisterCredentialArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Register passkey lookup
+      fields:
+      - name: wallet_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: wallet
+        display-name: Wallet
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(wallet_account_idx)
+      - name: lookup_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: lookup_account
+        display-name: Passkey lookup account
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(lookup_account_idx)
+      - name: seed
+        user-display: false
+        field-type:
+          type-ref:
+            name: Seed32
+            comment: null
+      - name: state_proof
+        user-display: false
+        field-type:
+          type-ref:
+            name: StateProof
+            comment: null
+- name: RemoveAuthorityArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Remove wallet authority
+      fields:
+      - name: wallet_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: wallet
+        display-name: Wallet
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(wallet_account_idx)
+      - name: auth_idx
+        display-name: Authority slot
+        field-type:
+          primitive: u8
+- name: Seed32
+  kind:
+    array:
+      packed: true
+      aligned: 0
+      comment: null
+      size:
+        literal:
+          u64: 32
+      element-type:
+        primitive: u8
+      jagged: false
+- name: TransferArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Send from wallet
+      fields:
+      - name: wallet_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: wallet
+        display-name: Wallet
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(wallet_account_idx)
+      - name: to_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: to_account
+        display-name: Destination account
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(to_account_idx)
+      - name: amount
+        display-name: Amount (base units)
+        field-type:
+          primitive: u64
+- name: ValidateArgs
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Call program from wallet
+      fields:
+      - name: wallet_account_idx
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: wallet
+        display-name: Wallet
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(wallet_account_idx)
+      - name: target_program
+        display-name: Program called
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+        expression: accountAddress(target_instruction.program_idx)
+      - name: auth_idx
+        user-display: false
+        field-type:
+          primitive: u8
+      - name: signature_r
+        user-display: false
+        field-type:
+          type-ref:
+            name: P256Point
+            comment: null
+      - name: signature_s
+        user-display: false
+        field-type:
+          type-ref:
+            name: P256Point
+            comment: null
+      - name: authenticator_data_len
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: client_data_len
+        user-display: false
+        field-type:
+          primitive: u16
+      - name: authenticator_data
+        user-display: false
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - authenticator_data_len
+            element-type:
+              primitive: u8
+            jagged: false
+      - name: client_data
+        format: json
+        user-display: false
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              field-ref:
+                path:
+                - client_data_len
+            element-type:
+              primitive: u8
+            jagged: false
+      - name: target_instruction
+        user-display: false
+        field-type:
+          type-ref:
+            name: InstructionData
+            comment: null
+- name: WalletAccount
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Wallet
+      fields:
+      - name: num_auth
+        user-display: false
+        field-type:
+          primitive: u8
+      - name: authority_count
+        display-name: Authorities
+        user-display: true
+        type: synthetic
+        return-type:
+          primitive: u16
+        expression: num_auth + 1
+      - name: nonce
+        display-name: Nonce
+        field-type:
+          primitive: u64
+      - name: authorities
+        user-display: false
+        field-type:
+          array:
+            packed: false
+            aligned: 0
+            comment: null
+            size:
+              add:
+                left:
+                  field-ref:
+                    path:
+                    - num_auth
+                right:
+                  literal:
+                    u64: 1
+            element-type:
+              type-ref:
+                name: AuthorityRecord
+                comment: null
+            jagged: false
+- name: WalletCreatedEventData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Wallet created
+      fields:
+      - name: wallet
+        display-name: Wallet
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: authority
+        user-display: false
+        field-type:
+          type-ref:
+            name: Authority
+            comment: null
+      - name: authority_type
+        display-name: Authority type
+        user-display: true
+        type: synthetic
+        return-type:
+          type-ref:
+            name: Text
+            comment: null
+        expression: if authority.tag == 1 { "Passkey" } else if authority.tag == 2 { "Public key" } else { "Unknown" }
+- name: WalletProgramAccount
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      fields:
+      - name: account_type
+        user-display: false
+        field-type:
+          primitive: u8
+      - name: payload
+        field-type:
+          enum:
+            packed: true
+            aligned: 0
+            comment: null
+            tag-ref:
+              field-ref:
+                path:
+                - account_type
+            variants:
+            - name: wallet_v1
+              tag-value: 1
+              variant-type:
+                type-ref:
+                  name: WalletAccount
+                  comment: null
+            - name: credential_lookup_v1
+              tag-value: 2
+              variant-type:
+                type-ref:
+                  name: CredentialLookup
+                  comment: null
+- name: WalletTransferEventData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Sent from wallet
+      fields:
+      - name: wallet
+        display-name: Wallet
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: to
+        display-name: Destination account
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: amount
+        display-name: Amount (base units)
+        field-type:
+          primitive: u64
+- name: WalletValidatedEventData
+  kind:
+    struct:
+      packed: true
+      aligned: 0
+      comment: null
+      display-name: Wallet call authorized
+      fields:
+      - name: wallet
+        display-name: Wallet
+        field-type:
+          type-ref:
+            name: Pubkey
+            comment: null
+      - name: new_nonce
+        display-name: Nonce after
+        field-type:
+          primitive: u64

@@ -1,0 +1,24 @@
+export const RPC_URL = process.env.NEXT_PUBLIC_THRU_RPC_URL ?? "https://rpc.betanet.thru.org";
+export const EXPLORER_URL = "https://scan.thru.org";
+export const WALLET_IFRAME_URL = "https://app.tid.sh/embedded";
+
+export const PROGRAM = {
+  market: process.env.NEXT_PUBLIC_PATINA_PROGRAM ?? "tag4KEg5EFpjiRDJ_QVCAu9EuY6scpvOHsUbxr-c8AkXCp",
+  nft: "taNFTjOaeDBSPHNf0LVRWAkF4raUFQgrz0EQIgJd60ENb5",
+  token: "taTOKEN7TE2HRGzqz7EjLibc6ieCwuXys5Bhb2-Sq8ZZ_1",
+  eoa: "taEOApimkowJve0JG2gZqRXJj84GwzB9QmkNAJUFoxykj2",
+  wallet: "taPASSIvjIgz2kZ1CIIhvbT00XV9Ve5kZ2I9uDLanzIgbA",
+} as const;
+
+export const THRUSD_MINT = process.env.NEXT_PUBLIC_THRUSD_MINT ?? "";
+
+export type Currency = "THRU" | "THRUSD";
+
+export const CURRENCY_CODE: Record<Currency, number> = { THRU: 0, THRUSD: 1 };
+export const CURRENCY_BY_CODE: Record<number, Currency> = { 0: "THRU", 1: "THRUSD" };
+export const DECIMALS: Record<Currency, number> = { THRU: 9, THRUSD: 6 };
+
+export const explorer = {
+  address: (address: string) => `${EXPLORER_URL}/address/${address}?network=betanet`,
+  tx: (signature: string) => `${EXPLORER_URL}/tx/${signature}?network=betanet`,
+};
