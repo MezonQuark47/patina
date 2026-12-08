@@ -1,6 +1,7 @@
 #include <thru-sdk/c/tn_sdk.h>
-#include <thru-sdk/c/tn_sdk_syscall.h>
 #include <thru-sdk/c/tn_sdk_programs.h>
+#include <thru-sdk/c/tn_sdk_sha256.h>
+#include <thru-sdk/c/tn_sdk_syscall.h>
 
 #include "patina_market.h"
 
@@ -10,11 +11,23 @@ static tsdk_program_addr_t const EOA_PROGRAM    = { .uc = TSDK_EOA_PROGRAM_ADDR_
 static tsdk_program_addr_t const WALLET_PROGRAM = { .uc = TSDK_WALLET_PROGRAM_ADDR_BYTES };
 
 static uchar const CONFIG_SEED[ TN_SEED_SIZE ] = "patina.config";
+static uchar const VAULT_SEED[ TN_SEED_SIZE ]  = "patina.vault";
+
+static char const COLLECTION_TAG[] = "patina.collection";
+static char const OFFER_TAG[]      = "patina.offer";
 
 /* Layouts owned by other programs, taken from their published ABIs. */
 
+#define NFT_ACCOUNT_TYPE_MINT_V1    ((uchar)1)
 #define NFT_ACCOUNT_TYPE_NFT_V1     ((uchar)2)
 #define TOKEN_ACCOUNT_TYPE_TOKEN_V1 ((uchar)2)
+
+typedef struct __attribute__(( packed )) {
+  uchar       account_type;
+  tn_pubkey_t mint_authority;
+  ulong       supply;
+  ulong       next_id;
+} nft_mint_t;
 
 typedef struct __attribute__(( packed )) {
   uchar       account_type;
@@ -82,6 +95,11 @@ same_key( void const * a, void const * b ) {
   return !memcmp( a, b, sizeof( tn_pubkey_t ) );
 }
 
+static inline ulong
+now_slot( void ) {
+  return tsdk_get_current_block_ctx( )->slot;
+}
+
 static void
 check_indices( ushort const * idxs, ulong cnt ) {
   for( ulong i = 0UL; i < cnt; i++ ) {
@@ -90,9 +108,19 @@ check_indices( ushort const * idxs, ulong cnt ) {
 }
 
 static void
-invoke( void const * ix, ulong ix_sz, ushort program_idx, tsdk_invoke_auth_t const * auth ) {
+invoke( void const * ix, ulong ix_sz, ushort program_idx, ushort auth_idx ) {
   ulong callee_err = 0UL;
-  ulong res = tsys_invoke( ix, ix_sz, program_idx, auth, &callee_err );
+  ulong res;
+  if( auth_idx == 0U ) {
+    res = tsys_invoke( ix, ix_sz, program_idx, NULL, &callee_err );
+  } else {
+    single_auth_t auth;
+    auth.hdr.magic         = TSDK_INVOKE_AUTH_MAGIC;
+    auth.hdr.auth_cnt      = 1U;
+    auth.hdr.deauth_cnt    = 0U;
+    auth.hdr.acc_idxs[ 0 ] = auth_idx;
+    res = tsys_invoke( ix, ix_sz, program_idx, &auth.hdr, &callee_err );
+  }
   if( res != TSDK_SUCCESS ) tsdk_revert( res );
   if( callee_err != TSDK_SUCCESS ) tsdk_revert( callee_err );
 }
@@ -100,6 +128,14 @@ invoke( void const * ix, ulong ix_sz, ushort program_idx, tsdk_invoke_auth_t con
 static void
 make_writable( ushort idx ) {
   check( tsys_set_account_data_writable( idx ) == TSDK_SUCCESS, PATINA_ERR_ACCOUNT_WRITE );
+}
+
+static void *
+create_account( ushort idx, uchar const seed[ TN_SEED_SIZE ], uchar const * proof, ulong proof_sz, ulong data_sz ) {
+  check( tsys_account_create( idx, seed, proof, proof_sz ) == TSDK_SUCCESS, PATINA_ERR_ACCOUNT_CREATE );
+  make_writable( idx );
+  check( tsys_account_resize( idx, data_sz ) == TSDK_SUCCESS, PATINA_ERR_ACCOUNT_WRITE );
+  return tsdk_get_account_data_ptr( idx );
 }
 
 static void
@@ -115,31 +151,51 @@ emit( uchar kind, uchar currency, tn_pubkey_t const * nft, tn_pubkey_t const * a
 
 /* price * bps / 10_000 without a 128-bit intermediate. */
 static ulong
-fee_for( ulong price, ushort bps ) {
+share_of( ulong price, ushort bps ) {
   return ( price / 10000UL ) * bps + ( ( price % 10000UL ) * bps ) / 10000UL;
 }
 
-static patina_config_t const *
-load_config( ushort idx ) {
-  tsdk_account_meta_t const * meta = tsdk_get_account_meta( idx );
-  uchar const *               data = tsdk_get_account_data_ptr( idx );
-  check( tsdk_account_exists( idx ) &&
-         tsdk_is_account_owned_by_current_program( idx ) &&
-         tsdk_account_is( data, meta->data_sz, PATINA_ACCOUNT_CONFIG_V1, sizeof( patina_config_t ) ),
-         PATINA_ERR_BAD_CONFIG );
-  return (patina_config_t const *)data;
+/* ---- addresses ---------------------------------------------------------- */
+
+static void
+hashed_seed( char const * tag, ulong tag_sz, tn_pubkey_t const * a, tn_pubkey_t const * b, uchar out[ TN_SEED_SIZE ] ) {
+  uchar buf[ 32UL + 2UL * sizeof( tn_pubkey_t ) ];
+  ulong sz = 0UL;
+  memcpy( buf, tag, tag_sz );
+  sz += tag_sz;
+  memcpy( buf + sz, a, sizeof( tn_pubkey_t ) );
+  sz += sizeof( tn_pubkey_t );
+  if( b ) {
+    memcpy( buf + sz, b, sizeof( tn_pubkey_t ) );
+    sz += sizeof( tn_pubkey_t );
+  }
+  tsdk_sha256_hash( buf, sz, out );
 }
 
-static patina_listing_t *
-load_listing( ushort idx ) {
+static int
+is_derived( ushort idx, uchar const seed[ TN_SEED_SIZE ] ) {
+  tn_pubkey_t expect;
+  tsdk_create_program_defined_account_address( tsdk_get_current_program_acc_addr( ), 0U, seed, &expect );
+  return same_key( addr_at( idx ), &expect );
+}
+
+/* ---- loaders ------------------------------------------------------------ */
+
+static void *
+load_own( ushort idx, uchar type, ulong sz, ulong err ) {
   tsdk_account_meta_t const * meta = tsdk_get_account_meta( idx );
   uchar *                     data = tsdk_get_account_data_ptr( idx );
   check( tsdk_account_exists( idx ) &&
          tsdk_is_account_owned_by_current_program( idx ) &&
-         tsdk_account_is( data, meta->data_sz, PATINA_ACCOUNT_LISTING_V1, sizeof( patina_listing_t ) ),
-         PATINA_ERR_BAD_LISTING );
-  return (patina_listing_t *)data;
+         tsdk_account_is( data, meta->data_sz, type, sz ),
+         err );
+  return data;
 }
+
+#define load_config( idx )  ( (patina_config_t const *)load_own( idx, PATINA_ACCOUNT_CONFIG_V1, sizeof( patina_config_t ), PATINA_ERR_BAD_CONFIG ) )
+#define load_listing( idx ) ( (patina_listing_t *)load_own( idx, PATINA_ACCOUNT_LISTING_V1, sizeof( patina_listing_t ), PATINA_ERR_BAD_LISTING ) )
+#define load_offer( idx )   ( (patina_offer_t *)load_own( idx, PATINA_ACCOUNT_OFFER_V1, sizeof( patina_offer_t ), PATINA_ERR_BAD_OFFER ) )
+#define load_vault( idx )   ( (patina_vault_t const *)load_own( idx, PATINA_ACCOUNT_VAULT_V1, sizeof( patina_vault_t ), PATINA_ERR_BAD_VAULT ) )
 
 static nft_account_t const *
 load_nft( ushort idx, ushort mint_idx ) {
@@ -155,57 +211,65 @@ load_nft( ushort idx, ushort mint_idx ) {
   return nft;
 }
 
+static nft_mint_t const *
+load_nft_mint( ushort idx ) {
+  tsdk_account_meta_t const * meta = tsdk_get_account_meta( idx );
+  uchar const *               data = tsdk_get_account_data_ptr( idx );
+  check( tsdk_account_exists( idx ) &&
+         same_key( &meta->owner, NFT_PROGRAM.uc ) &&
+         tsdk_account_is( data, meta->data_sz, NFT_ACCOUNT_TYPE_MINT_V1, sizeof( nft_mint_t ) ),
+         PATINA_ERR_BAD_NFT );
+  return (nft_mint_t const *)data;
+}
+
 static token_account_t const *
-load_usd_account( ushort idx, patina_config_t const * cfg ) {
+load_usd_account( ushort idx, patina_config_t const * cfg, ulong err ) {
   tsdk_account_meta_t const * meta = tsdk_get_account_meta( idx );
   uchar const *               data = tsdk_get_account_data_ptr( idx );
   check( tsdk_account_exists( idx ) &&
          same_key( &meta->owner, TOKEN_PROGRAM.uc ) &&
          tsdk_account_is( data, meta->data_sz, TOKEN_ACCOUNT_TYPE_TOKEN_V1, sizeof( token_account_t ) ),
-         PATINA_ERR_BAD_PAYOUT );
+         err );
 
   token_account_t const * acct = (token_account_t const *)data;
   check( same_key( &acct->mint, &cfg->usd_mint ), PATINA_ERR_BAD_CURRENCY );
   return acct;
 }
 
-/* Where the seller gets paid. THRU lands on the seller's own account, so the
-   recipient has to be the seller. THRUSD lands on a token account the seller
-   owns. */
+/* The profile address is fixed by the mint, so a buyer cannot dodge the
+   royalty by pointing at some other account. NULL means no profile yet. */
+static patina_collection_t const *
+load_collection( ushort idx, tn_pubkey_t const * mint ) {
+  uchar seed[ TN_SEED_SIZE ];
+  hashed_seed( COLLECTION_TAG, sizeof( COLLECTION_TAG ) - 1UL, mint, NULL, seed );
+  check( is_derived( idx, seed ), PATINA_ERR_BAD_COLLECTION );
+  if( !tsdk_account_exists( idx ) ) return NULL;
+  return load_own( idx, PATINA_ACCOUNT_COLLECTION_V1, sizeof( patina_collection_t ), PATINA_ERR_BAD_COLLECTION );
+}
+
+/* Where a party gets paid. THRU lands on the party's own account; THRUSD on
+   a token account the party owns. */
 static void
-check_payout( uchar currency, ushort payout_idx, tn_pubkey_t const * seller, patina_config_t const * cfg ) {
+check_recipient( uchar currency, ushort idx, tn_pubkey_t const * party, patina_config_t const * cfg ) {
   if( currency == PATINA_CURRENCY_THRU ) {
-    check( same_key( addr_at( payout_idx ), seller ), PATINA_ERR_BAD_PAYOUT );
+    check( same_key( addr_at( idx ), party ), PATINA_ERR_BAD_PAYOUT );
   } else if( currency == PATINA_CURRENCY_THRUSD ) {
-    token_account_t const * acct = load_usd_account( payout_idx, cfg );
-    check( same_key( &acct->owner, seller ), PATINA_ERR_BAD_PAYOUT );
+    token_account_t const * acct = load_usd_account( idx, cfg, PATINA_ERR_BAD_PAYOUT );
+    check( same_key( &acct->owner, party ), PATINA_ERR_BAD_PAYOUT );
   } else {
     tsdk_revert( PATINA_ERR_BAD_CURRENCY );
   }
 }
 
+/* ---- money -------------------------------------------------------------- */
+
 static void
 move_nft( ushort nft_program_idx, ushort nft_idx, ushort dest_idx, ushort mint_idx, ushort escrow_idx ) {
-  nft_transfer_ix_t ix = {
-    .discriminant = 2U,
-    .nft_idx      = nft_idx,
-    .dest_idx     = dest_idx,
-    .mint_idx     = mint_idx,
-  };
-
-  if( escrow_idx == 0U ) {
-    invoke( &ix, sizeof( ix ), nft_program_idx, NULL );
-    return;
-  }
-
-  single_auth_t auth;
-  auth.hdr.magic         = TSDK_INVOKE_AUTH_MAGIC;
-  auth.hdr.auth_cnt      = 1U;
-  auth.hdr.deauth_cnt    = 0U;
-  auth.hdr.acc_idxs[ 0 ] = escrow_idx;
-  invoke( &ix, sizeof( ix ), nft_program_idx, &auth.hdr );
+  nft_transfer_ix_t ix = { .discriminant = 2U, .nft_idx = nft_idx, .dest_idx = dest_idx, .mint_idx = mint_idx };
+  invoke( &ix, sizeof( ix ), nft_program_idx, escrow_idx );
 }
 
+/* From a buyer: only the program that owns the buyer's funds can move them. */
 static void
 pay( uchar currency, ushort program_idx, ushort from_idx, ushort to_idx, ulong amount ) {
   if( !amount ) return;
@@ -213,21 +277,73 @@ pay( uchar currency, ushort program_idx, ushort from_idx, ushort to_idx, ulong a
   if( currency == PATINA_CURRENCY_THRUSD ) {
     check( tsdk_is_program_at_idx( program_idx, &TOKEN_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
     token_transfer_ix_t ix = { .tag = 2U, .source_idx = from_idx, .dest_idx = to_idx, .amount = amount };
-    invoke( &ix, sizeof( ix ), program_idx, NULL );
-    return;
-  }
-
-  /* Native THRU can only leave an account through the program that owns it. */
-  if( tsdk_is_program_at_idx( program_idx, &EOA_PROGRAM ) ) {
+    invoke( &ix, sizeof( ix ), program_idx, 0U );
+  } else if( tsdk_is_program_at_idx( program_idx, &EOA_PROGRAM ) ) {
     eoa_transfer_ix_t ix = { .tag = 1U, .amount = amount, .from_idx = from_idx, .to_idx = to_idx };
-    invoke( &ix, sizeof( ix ), program_idx, NULL );
+    invoke( &ix, sizeof( ix ), program_idx, 0U );
   } else if( tsdk_is_program_at_idx( program_idx, &WALLET_PROGRAM ) ) {
     wallet_transfer_ix_t ix = { .tag = 2U, .wallet_idx = from_idx, .to_idx = to_idx, .amount = amount };
-    invoke( &ix, sizeof( ix ), program_idx, NULL );
+    invoke( &ix, sizeof( ix ), program_idx, 0U );
   } else {
     tsdk_revert( PATINA_ERR_BAD_PROGRAM );
   }
 }
+
+/* From the vault: THRU leaves directly, THRUSD through the token program
+   with the vault vouching for its own token account. */
+static void
+pay_from_vault( uchar currency, ushort vault_idx, ushort escrow_idx, ushort token_program_idx, ushort to_idx, ulong amount ) {
+  if( !amount ) return;
+
+  if( currency == PATINA_CURRENCY_THRU ) {
+    check( tsys_account_transfer( vault_idx, to_idx, amount ) == TSDK_SUCCESS, PATINA_ERR_BAD_VAULT );
+  } else {
+    check( tsdk_is_program_at_idx( token_program_idx, &TOKEN_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
+    token_transfer_ix_t ix = { .tag = 2U, .source_idx = escrow_idx, .dest_idx = to_idx, .amount = amount };
+    invoke( &ix, sizeof( ix ), token_program_idx, vault_idx );
+  }
+}
+
+typedef struct {
+  ulong seller;
+  ulong fee;
+  ulong royalty;
+} split_t;
+
+static split_t
+split( ulong price, patina_config_t const * cfg, patina_collection_t const * coll ) {
+  split_t s;
+  s.fee     = share_of( price, cfg->fee_bps );
+  s.royalty = coll ? share_of( price, coll->royalty_bps ) : 0UL;
+  s.seller  = price - s.fee - s.royalty;
+  return s;
+}
+
+static void
+check_royalty_recipient( uchar currency, ushort royalty_idx, patina_collection_t const * coll ) {
+  if( !coll || !coll->royalty_bps ) return;
+  tn_pubkey_t const * expect = currency == PATINA_CURRENCY_THRU ? &coll->creator : &coll->creator_usd;
+  check( same_key( addr_at( royalty_idx ), expect ), PATINA_ERR_BAD_ROYALTY );
+}
+
+static void
+check_treasury( uchar currency, ushort treasury_idx, patina_config_t const * cfg ) {
+  tn_pubkey_t const * expect = currency == PATINA_CURRENCY_THRU ? &cfg->treasury : &cfg->treasury_usd;
+  check( same_key( addr_at( treasury_idx ), expect ), PATINA_ERR_BAD_CONFIG );
+}
+
+static void
+check_escrow( uchar currency, ushort vault_idx, ushort escrow_idx ) {
+  patina_vault_t const * vault = load_vault( vault_idx );
+  check( is_derived( vault_idx, VAULT_SEED ), PATINA_ERR_BAD_VAULT );
+  if( currency == PATINA_CURRENCY_THRU ) {
+    check( escrow_idx == vault_idx, PATINA_ERR_BAD_VAULT );
+  } else {
+    check( same_key( addr_at( escrow_idx ), &vault->usd_account ), PATINA_ERR_BAD_VAULT );
+  }
+}
+
+/* ---- handlers ----------------------------------------------------------- */
 
 static void
 handle_configure( uchar const * data, ulong sz ) {
@@ -245,13 +361,7 @@ handle_configure( uchar const * data, ulong sz ) {
     check( tsdk_is_account_authorized_by_pubkey( &cfg->admin ), PATINA_ERR_UNAUTHORIZED );
     make_writable( idx );
   } else {
-    uchar const * proof = data + sizeof( patina_configure_args_t );
-    check( tsys_account_create( idx, CONFIG_SEED, proof, args->proof_sz ) == TSDK_SUCCESS,
-           PATINA_ERR_ACCOUNT_CREATE );
-    make_writable( idx );
-    check( tsys_account_resize( idx, sizeof( patina_config_t ) ) == TSDK_SUCCESS, PATINA_ERR_ACCOUNT_WRITE );
-
-    cfg = tsdk_get_account_data_ptr( idx );
+    cfg = create_account( idx, CONFIG_SEED, data + sizeof( *args ), args->proof_sz, sizeof( patina_config_t ) );
     cfg->account_type = PATINA_ACCOUNT_CONFIG_V1;
     cfg->admin        = *addr_at( 0U );
   }
@@ -275,12 +385,12 @@ handle_list( uchar const * data, ulong sz ) {
   check( args->price > 0UL, PATINA_ERR_BAD_PRICE );
   check( tsdk_is_program_at_idx( args->nft_program_idx, &NFT_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
 
-  patina_config_t const * cfg = load_config( args->config_idx );
-  nft_account_t const *   nft = load_nft( args->nft_idx, args->mint_idx );
+  patina_config_t const * cfg    = load_config( args->config_idx );
+  nft_account_t const *   nft    = load_nft( args->nft_idx, args->mint_idx );
   tn_pubkey_t             seller = nft->owner;
 
   check( tsdk_is_account_authorized_by_pubkey( &seller ), PATINA_ERR_UNAUTHORIZED );
-  check_payout( args->currency, args->payout_idx, &seller, cfg );
+  check_recipient( args->currency, args->payout_idx, &seller, cfg );
 
   ushort idx = args->listing_idx;
   patina_listing_t * listing;
@@ -291,13 +401,7 @@ handle_list( uchar const * data, ulong sz ) {
     make_writable( idx );
   } else {
     /* One listing account per NFT, addressed by the NFT's own address. */
-    uchar const * proof = data + sizeof( patina_list_args_t );
-    check( tsys_account_create( idx, addr_at( args->nft_idx )->uc, proof, args->proof_sz ) == TSDK_SUCCESS,
-           PATINA_ERR_ACCOUNT_CREATE );
-    make_writable( idx );
-    check( tsys_account_resize( idx, sizeof( patina_listing_t ) ) == TSDK_SUCCESS, PATINA_ERR_ACCOUNT_WRITE );
-
-    listing = tsdk_get_account_data_ptr( idx );
+    listing = create_account( idx, addr_at( args->nft_idx )->uc, data + sizeof( *args ), args->proof_sz, sizeof( patina_listing_t ) );
     listing->account_type = PATINA_ACCOUNT_LISTING_V1;
     listing->nft          = *addr_at( args->nft_idx );
   }
@@ -308,7 +412,7 @@ handle_list( uchar const * data, ulong sz ) {
   listing->seller      = seller;
   listing->payout      = *addr_at( args->payout_idx );
   listing->price       = args->price;
-  listing->listed_slot = tsdk_get_current_block_ctx( )->slot;
+  listing->listed_slot = now_slot( );
 
   move_nft( args->nft_program_idx, args->nft_idx, idx, args->mint_idx, 0U );
 
@@ -343,13 +447,24 @@ handle_cancel( uchar const * data, ulong sz ) {
 }
 
 static void
+record_sale( patina_listing_t * listing, ushort listing_idx, tn_pubkey_t const * buyer, ulong price, uchar currency ) {
+  make_writable( listing_idx );
+  listing->state         = PATINA_LISTING_CLOSED;
+  listing->last_buyer    = *buyer;
+  listing->last_price    = price;
+  listing->last_currency = currency;
+  listing->sale_count   += 1UL;
+}
+
+static void
 handle_buy( uchar const * data, ulong sz ) {
   check( sz == sizeof( patina_buy_args_t ), PATINA_ERR_BAD_INSTRUCTION );
   patina_buy_args_t const * args = (patina_buy_args_t const *)data;
 
   ushort const idxs[] = { args->config_idx, args->listing_idx, args->nft_idx, args->mint_idx,
                           args->nft_program_idx, args->buyer_idx, args->pay_from_idx,
-                          args->payout_idx, args->treasury_idx, args->pay_program_idx };
+                          args->payout_idx, args->treasury_idx, args->pay_program_idx,
+                          args->collection_idx, args->royalty_idx };
   check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
   check( tsdk_is_program_at_idx( args->nft_program_idx, &NFT_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
 
@@ -367,27 +482,24 @@ handle_buy( uchar const * data, ulong sz ) {
   check( tsdk_is_account_authorized_by_idx( args->buyer_idx ), PATINA_ERR_UNAUTHORIZED );
   check( !same_key( buyer, &listing->seller ), PATINA_ERR_SELF_TRADE );
   check( same_key( addr_at( args->payout_idx ), &listing->payout ), PATINA_ERR_BAD_PAYOUT );
+  check_treasury( listing->currency, args->treasury_idx, cfg );
 
   if( listing->currency == PATINA_CURRENCY_THRU ) {
     check( same_key( addr_at( args->pay_from_idx ), buyer ), PATINA_ERR_BAD_PAYOUT );
-    check( same_key( addr_at( args->treasury_idx ), &cfg->treasury ), PATINA_ERR_BAD_CONFIG );
   } else {
-    token_account_t const * from = load_usd_account( args->pay_from_idx, cfg );
+    token_account_t const * from = load_usd_account( args->pay_from_idx, cfg, PATINA_ERR_BAD_PAYOUT );
     check( same_key( &from->owner, buyer ), PATINA_ERR_UNAUTHORIZED );
-    check( same_key( addr_at( args->treasury_idx ), &cfg->treasury_usd ), PATINA_ERR_BAD_CONFIG );
   }
 
-  ulong fee = fee_for( listing->price, cfg->fee_bps );
-  pay( listing->currency, args->pay_program_idx, args->pay_from_idx, args->payout_idx, listing->price - fee );
-  pay( listing->currency, args->pay_program_idx, args->pay_from_idx, args->treasury_idx, fee );
+  patina_collection_t const * coll = load_collection( args->collection_idx, &listing->mint );
+  check_royalty_recipient( listing->currency, args->royalty_idx, coll );
 
-  make_writable( args->listing_idx );
-  listing->state         = PATINA_LISTING_CLOSED;
-  listing->last_buyer    = *buyer;
-  listing->last_price    = listing->price;
-  listing->last_currency = listing->currency;
-  listing->sale_count   += 1UL;
+  split_t s = split( listing->price, cfg, coll );
+  pay( listing->currency, args->pay_program_idx, args->pay_from_idx, args->payout_idx, s.seller );
+  pay( listing->currency, args->pay_program_idx, args->pay_from_idx, args->treasury_idx, s.fee );
+  pay( listing->currency, args->pay_program_idx, args->pay_from_idx, args->royalty_idx, s.royalty );
 
+  record_sale( listing, args->listing_idx, buyer, listing->price, listing->currency );
   move_nft( args->nft_program_idx, args->nft_idx, args->buyer_idx, args->mint_idx, args->listing_idx );
 
   emit( PATINA_EVENT_SOLD, listing->currency, &listing->nft, buyer, listing->price );
@@ -407,7 +519,7 @@ handle_reprice( uchar const * data, ulong sz ) {
   patina_listing_t *      listing = load_listing( args->listing_idx );
   check( listing->state == PATINA_LISTING_OPEN, PATINA_ERR_LISTING_CLOSED );
   check( tsdk_is_account_authorized_by_pubkey( &listing->seller ), PATINA_ERR_UNAUTHORIZED );
-  check_payout( args->currency, args->payout_idx, &listing->seller, cfg );
+  check_recipient( args->currency, args->payout_idx, &listing->seller, cfg );
 
   make_writable( args->listing_idx );
   listing->currency = args->currency;
@@ -415,6 +527,224 @@ handle_reprice( uchar const * data, ulong sz ) {
   listing->payout   = *addr_at( args->payout_idx );
 
   emit( PATINA_EVENT_REPRICED, args->currency, &listing->nft, &listing->seller, args->price );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_set_collection( uchar const * data, ulong sz ) {
+  check( sz >= sizeof( patina_set_collection_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_set_collection_args_t const * args = (patina_set_collection_args_t const *)data;
+  check( sz == sizeof( patina_set_collection_args_t ) + args->proof_sz, PATINA_ERR_BAD_INSTRUCTION );
+  check( args->royalty_bps <= PATINA_MAX_ROYALTY_BPS, PATINA_ERR_BAD_ROYALTY );
+
+  ushort const idxs[] = { args->config_idx, args->collection_idx, args->mint_idx, args->creator_usd_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+
+  patina_config_t const * cfg  = load_config( args->config_idx );
+  nft_mint_t const *      mint = load_nft_mint( args->mint_idx );
+  check( tsdk_is_account_authorized_by_pubkey( &mint->mint_authority ), PATINA_ERR_UNAUTHORIZED );
+
+  /* THRUSD royalties need somewhere to land before a single sale can settle. */
+  if( args->royalty_bps ) {
+    token_account_t const * usd = load_usd_account( args->creator_usd_idx, cfg, PATINA_ERR_BAD_ROYALTY );
+    check( same_key( &usd->owner, &args->creator ), PATINA_ERR_BAD_ROYALTY );
+  }
+
+  tn_pubkey_t const * mint_key = addr_at( args->mint_idx );
+  uchar seed[ TN_SEED_SIZE ];
+  hashed_seed( COLLECTION_TAG, sizeof( COLLECTION_TAG ) - 1UL, mint_key, NULL, seed );
+
+  ushort idx = args->collection_idx;
+  patina_collection_t * coll;
+  if( tsdk_account_exists( idx ) ) {
+    coll = (patina_collection_t *)load_collection( idx, mint_key );
+    make_writable( idx );
+  } else {
+    check( is_derived( idx, seed ), PATINA_ERR_BAD_COLLECTION );
+    coll = create_account( idx, seed, data + sizeof( *args ), args->proof_sz, sizeof( patina_collection_t ) );
+    coll->account_type = PATINA_ACCOUNT_COLLECTION_V1;
+    coll->mint         = *mint_key;
+  }
+
+  coll->royalty_bps = args->royalty_bps;
+  coll->creator     = args->creator;
+  coll->creator_usd = *addr_at( args->creator_usd_idx );
+  memcpy( coll->name, args->name, PATINA_NAME_LEN );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_init_vault( uchar const * data, ulong sz ) {
+  check( sz >= sizeof( patina_init_vault_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_init_vault_args_t const * args = (patina_init_vault_args_t const *)data;
+  check( sz == sizeof( patina_init_vault_args_t ) + args->proof_sz, PATINA_ERR_BAD_INSTRUCTION );
+
+  ushort const idxs[] = { args->config_idx, args->vault_idx, args->vault_usd_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+
+  patina_config_t const * cfg = load_config( args->config_idx );
+  check( tsdk_is_account_authorized_by_pubkey( &cfg->admin ), PATINA_ERR_UNAUTHORIZED );
+  check( is_derived( args->vault_idx, VAULT_SEED ), PATINA_ERR_BAD_VAULT );
+
+  token_account_t const * usd = load_usd_account( args->vault_usd_idx, cfg, PATINA_ERR_BAD_VAULT );
+  check( same_key( &usd->owner, addr_at( args->vault_idx ) ), PATINA_ERR_BAD_VAULT );
+
+  patina_vault_t * vault;
+  if( tsdk_account_exists( args->vault_idx ) ) {
+    vault = (patina_vault_t *)load_vault( args->vault_idx );
+    make_writable( args->vault_idx );
+  } else {
+    vault = create_account( args->vault_idx, VAULT_SEED, data + sizeof( *args ), args->proof_sz, sizeof( patina_vault_t ) );
+    vault->account_type = PATINA_ACCOUNT_VAULT_V1;
+    uchar flags = tsdk_get_account_meta( args->vault_idx )->flags;
+    check( tsys_account_set_flags( args->vault_idx, (uchar)( flags | TSDK_ACCOUNT_FLAG_RECEIVE_NATIVE ) ) == TSDK_SUCCESS,
+           PATINA_ERR_ACCOUNT_WRITE );
+  }
+
+  /* Pointing at a new account is how the vault follows a THRUSD mint change. */
+  vault->usd_account = *addr_at( args->vault_usd_idx );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_make_offer( uchar const * data, ulong sz ) {
+  check( sz >= sizeof( patina_make_offer_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_make_offer_args_t const * args = (patina_make_offer_args_t const *)data;
+  check( sz == sizeof( patina_make_offer_args_t ) + args->proof_sz, PATINA_ERR_BAD_INSTRUCTION );
+
+  ushort const idxs[] = { args->config_idx, args->offer_idx, args->nft_idx, args->mint_idx, args->buyer_idx,
+                          args->pay_from_idx, args->pay_program_idx, args->vault_idx, args->escrow_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+  check( args->price > 0UL, PATINA_ERR_BAD_PRICE );
+  check( !args->expiry_slot || args->expiry_slot > now_slot( ), PATINA_ERR_OFFER_EXPIRED );
+
+  patina_config_t const * cfg   = load_config( args->config_idx );
+  nft_account_t const *   nft   = load_nft( args->nft_idx, args->mint_idx );
+  tn_pubkey_t const *     buyer = addr_at( args->buyer_idx );
+  check( tsdk_is_account_authorized_by_idx( args->buyer_idx ), PATINA_ERR_UNAUTHORIZED );
+  check( !same_key( buyer, &nft->owner ), PATINA_ERR_SELF_TRADE );
+  check_escrow( args->currency, args->vault_idx, args->escrow_idx );
+
+  if( args->currency == PATINA_CURRENCY_THRU ) {
+    check( same_key( addr_at( args->pay_from_idx ), buyer ), PATINA_ERR_BAD_PAYOUT );
+  } else if( args->currency == PATINA_CURRENCY_THRUSD ) {
+    token_account_t const * from = load_usd_account( args->pay_from_idx, cfg, PATINA_ERR_BAD_PAYOUT );
+    check( same_key( &from->owner, buyer ), PATINA_ERR_UNAUTHORIZED );
+  } else {
+    tsdk_revert( PATINA_ERR_BAD_CURRENCY );
+  }
+
+  uchar seed[ TN_SEED_SIZE ];
+  hashed_seed( OFFER_TAG, sizeof( OFFER_TAG ) - 1UL, addr_at( args->nft_idx ), buyer, seed );
+
+  ushort idx = args->offer_idx;
+  patina_offer_t * offer;
+  if( tsdk_account_exists( idx ) ) {
+    offer = load_offer( idx );
+    check( is_derived( idx, seed ), PATINA_ERR_BAD_OFFER );
+    check( offer->state == PATINA_OFFER_CLOSED, PATINA_ERR_OFFER_OPEN );
+    make_writable( idx );
+  } else {
+    check( is_derived( idx, seed ), PATINA_ERR_BAD_OFFER );
+    offer = create_account( idx, seed, data + sizeof( *args ), args->proof_sz, sizeof( patina_offer_t ) );
+    offer->account_type = PATINA_ACCOUNT_OFFER_V1;
+  }
+
+  pay( args->currency, args->pay_program_idx, args->pay_from_idx, args->escrow_idx, args->price );
+
+  offer->state        = PATINA_OFFER_OPEN;
+  offer->currency     = args->currency;
+  offer->nft          = *addr_at( args->nft_idx );
+  offer->mint         = *addr_at( args->mint_idx );
+  offer->buyer        = *buyer;
+  offer->price        = args->price;
+  offer->created_slot = now_slot( );
+  offer->expiry_slot  = args->expiry_slot;
+
+  emit( PATINA_EVENT_OFFER_MADE, args->currency, &offer->nft, buyer, args->price );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_cancel_offer( uchar const * data, ulong sz ) {
+  check( sz == sizeof( patina_cancel_offer_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_cancel_offer_args_t const * args = (patina_cancel_offer_args_t const *)data;
+
+  ushort const idxs[] = { args->config_idx, args->offer_idx, args->vault_idx, args->escrow_idx,
+                          args->refund_idx, args->token_program_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+
+  patina_config_t const * cfg   = load_config( args->config_idx );
+  patina_offer_t *        offer = load_offer( args->offer_idx );
+  check( offer->state == PATINA_OFFER_OPEN, PATINA_ERR_OFFER_CLOSED );
+
+  /* Anyone may sweep an expired offer; the money only ever goes back to the buyer. */
+  int expired = offer->expiry_slot && now_slot( ) > offer->expiry_slot;
+  check( expired || tsdk_is_account_authorized_by_pubkey( &offer->buyer ), PATINA_ERR_UNAUTHORIZED );
+  check_escrow( offer->currency, args->vault_idx, args->escrow_idx );
+  check_recipient( offer->currency, args->refund_idx, &offer->buyer, cfg );
+
+  make_writable( args->offer_idx );
+  offer->state = PATINA_OFFER_CLOSED;
+  pay_from_vault( offer->currency, args->vault_idx, args->escrow_idx, args->token_program_idx, args->refund_idx, offer->price );
+
+  emit( PATINA_EVENT_OFFER_WITHDRAWN, offer->currency, &offer->nft, &offer->buyer, offer->price );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_accept_offer( uchar const * data, ulong sz ) {
+  check( sz == sizeof( patina_accept_offer_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_accept_offer_args_t const * args = (patina_accept_offer_args_t const *)data;
+
+  ushort const idxs[] = { args->config_idx, args->offer_idx, args->nft_idx, args->mint_idx, args->nft_program_idx,
+                          args->seller_idx, args->listing_idx, args->buyer_idx, args->vault_idx, args->escrow_idx,
+                          args->payout_idx, args->treasury_idx, args->collection_idx, args->royalty_idx,
+                          args->token_program_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+  check( tsdk_is_program_at_idx( args->nft_program_idx, &NFT_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
+
+  patina_config_t const * cfg   = load_config( args->config_idx );
+  patina_offer_t *        offer = load_offer( args->offer_idx );
+  check( offer->state == PATINA_OFFER_OPEN, PATINA_ERR_OFFER_CLOSED );
+  check( !offer->expiry_slot || now_slot( ) <= offer->expiry_slot, PATINA_ERR_OFFER_EXPIRED );
+  check( offer->price == args->price, PATINA_ERR_PRICE_CHANGED );
+  check( same_key( &offer->nft, addr_at( args->nft_idx ) ), PATINA_ERR_BAD_NFT );
+  check( same_key( &offer->buyer, addr_at( args->buyer_idx ) ), PATINA_ERR_BAD_OFFER );
+
+  nft_account_t const * nft    = load_nft( args->nft_idx, args->mint_idx );
+  tn_pubkey_t const *    seller = addr_at( args->seller_idx );
+  check( tsdk_is_account_authorized_by_idx( args->seller_idx ), PATINA_ERR_UNAUTHORIZED );
+
+  /* The piece is either in the seller's wallet or sitting in its listing. */
+  patina_listing_t * listing = NULL;
+  ushort             escrow  = 0U;
+  if( !same_key( &nft->owner, seller ) ) {
+    check( same_key( &nft->owner, addr_at( args->listing_idx ) ), PATINA_ERR_UNAUTHORIZED );
+    listing = load_listing( args->listing_idx );
+    check( listing->state == PATINA_LISTING_OPEN && same_key( &listing->seller, seller ), PATINA_ERR_UNAUTHORIZED );
+    escrow = args->listing_idx;
+  }
+
+  check_escrow( offer->currency, args->vault_idx, args->escrow_idx );
+  check_recipient( offer->currency, args->payout_idx, seller, cfg );
+  check_treasury( offer->currency, args->treasury_idx, cfg );
+
+  patina_collection_t const * coll = load_collection( args->collection_idx, &offer->mint );
+  check_royalty_recipient( offer->currency, args->royalty_idx, coll );
+
+  make_writable( args->offer_idx );
+  offer->state = PATINA_OFFER_CLOSED;
+
+  split_t s = split( offer->price, cfg, coll );
+  pay_from_vault( offer->currency, args->vault_idx, args->escrow_idx, args->token_program_idx, args->payout_idx, s.seller );
+  pay_from_vault( offer->currency, args->vault_idx, args->escrow_idx, args->token_program_idx, args->treasury_idx, s.fee );
+  pay_from_vault( offer->currency, args->vault_idx, args->escrow_idx, args->token_program_idx, args->royalty_idx, s.royalty );
+
+  if( listing ) record_sale( listing, args->listing_idx, &offer->buyer, offer->price, offer->currency );
+  move_nft( args->nft_program_idx, args->nft_idx, args->buyer_idx, args->mint_idx, escrow );
+
+  emit( PATINA_EVENT_SOLD, offer->currency, &offer->nft, &offer->buyer, offer->price );
   tsdk_return( TSDK_SUCCESS );
 }
 
@@ -426,11 +756,16 @@ start( uchar const * data, ulong sz ) {
   check( data != NULL && sz >= 1UL, PATINA_ERR_BAD_INSTRUCTION );
 
   switch( data[ 0 ] ) {
-    case PATINA_IX_CONFIGURE: handle_configure( data, sz ); break;
-    case PATINA_IX_LIST:      handle_list( data, sz );      break;
-    case PATINA_IX_CANCEL:    handle_cancel( data, sz );    break;
-    case PATINA_IX_BUY:       handle_buy( data, sz );       break;
-    case PATINA_IX_REPRICE:   handle_reprice( data, sz );   break;
+    case PATINA_IX_CONFIGURE:      handle_configure( data, sz );      break;
+    case PATINA_IX_LIST:           handle_list( data, sz );           break;
+    case PATINA_IX_CANCEL:         handle_cancel( data, sz );         break;
+    case PATINA_IX_BUY:            handle_buy( data, sz );            break;
+    case PATINA_IX_REPRICE:        handle_reprice( data, sz );        break;
+    case PATINA_IX_SET_COLLECTION: handle_set_collection( data, sz ); break;
+    case PATINA_IX_INIT_VAULT:     handle_init_vault( data, sz );     break;
+    case PATINA_IX_MAKE_OFFER:     handle_make_offer( data, sz );     break;
+    case PATINA_IX_CANCEL_OFFER:   handle_cancel_offer( data, sz );   break;
+    case PATINA_IX_ACCEPT_OFFER:   handle_accept_offer( data, sz );   break;
     default: break;
   }
   tsdk_revert( PATINA_ERR_BAD_INSTRUCTION );

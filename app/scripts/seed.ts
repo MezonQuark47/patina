@@ -10,7 +10,7 @@ import { deriveTokenAccountAddress } from "@thru/programs/token";
 
 import { decodeConfig, decodeNftMint } from "../src/chain/accounts";
 import { toRaw } from "../src/chain/amount";
-import { listingAddress, marketConfigAddress, nftAddress, nftMintAddress } from "../src/chain/addresses";
+import { collectionProfileAddress, listingAddress, marketConfigAddress, nftAddress, nftMintAddress } from "../src/chain/addresses";
 import { buyIx, listIx, nftInitializeMintIx, nftMintToIx } from "../src/chain/instructions";
 import { plateUri } from "../src/chain/metadata";
 import { PROGRAM, type Currency } from "../src/chain/network";
@@ -99,7 +99,7 @@ async function main() {
         await send(buyer, {
           program: PROGRAM.market,
           readWrite: [listing, nft, mint, buyer.address, payFrom, payout, treasury],
-          readOnly: [config, PROGRAM.nft, payProgram],
+          readOnly: [config, PROGRAM.nft, payProgram, collectionProfileAddress(mint)],
           data: (at) =>
             buyIx(at, {
               currency: plate.currency,
@@ -112,6 +112,8 @@ async function main() {
               payout,
               treasury,
               payProgram,
+              collection: collectionProfileAddress(mint),
+              royalty: treasury,
               price,
             }),
         });

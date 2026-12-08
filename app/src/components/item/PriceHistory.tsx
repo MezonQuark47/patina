@@ -11,6 +11,13 @@ import s from "./PriceHistory.module.css";
 type Point = { at: number; price: bigint; sale: boolean; kind: Mark["kind"] };
 
 const H = 200;
+
+/** Two significant figures keeps tick labels short in both metals. */
+function nice(v: number) {
+  if (v <= 0) return 0;
+  const mag = 10 ** (Math.floor(Math.log10(v)) - 1);
+  return Math.round(v / mag) * mag;
+}
 const PAD = { top: 18, right: 18, bottom: 26, left: 64 };
 
 function pointsFor(marks: Mark[], currency: Currency): Point[] {
@@ -80,7 +87,7 @@ export function PriceHistory({ marks }: { marks: Mark[] }) {
     path += i === 0 ? `M${px},${py}` : `H${px}V${py}`;
   });
 
-  const ticks = [yMin + (yMax - yMin) * 0.15, (yMin + yMax) / 2, yMax - (yMax - yMin) * 0.12];
+  const ticks = [...new Set([yMin + (yMax - yMin) * 0.15, (yMin + yMax) / 2, yMax - (yMax - yMin) * 0.12].map(nice))];
   const active = hover === null ? null : points[hover];
 
   const onMove = (e: React.PointerEvent<SVGRectElement>) => {

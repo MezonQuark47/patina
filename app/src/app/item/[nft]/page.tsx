@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 
 import { fromRaw } from "@/chain/amount";
 import { explorer } from "@/chain/network";
-import { getConfig, getPiece, type Mark } from "@/chain/server";
+import { getChainClock, getConfig, getPiece, getVault, type Mark } from "@/chain/server";
 import { GiftPanel } from "@/components/item/GiftPanel";
+import { OffersPanel } from "@/components/item/OffersPanel";
 import { PriceHistory } from "@/components/item/PriceHistory";
 import { ShareBar } from "@/components/item/ShareBar";
 import { TradePanel } from "@/components/item/TradePanel";
@@ -32,6 +33,8 @@ const VERB: Record<Mark["kind"], string> = {
   repriced: "Repriced",
   withdrawn: "Withdrawn",
   sold: "Sold",
+  offered: "Offer made",
+  unoffered: "Offer pulled",
   moved: "Moved",
 };
 
@@ -39,12 +42,24 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
   const { nft } = await props.params;
   if (!isAddress(nft)) notFound();
 
-  const [detail, config] = await Promise.all([getPiece(nft), getConfig().catch(() => null)]);
+  const [detail, config, vault, clock] = await Promise.all([
+    getPiece(nft),
+    getConfig().catch(() => null),
+    getVault().catch(() => null),
+    getChainClock().catch(() => null),
+  ]);
   if (!detail) notFound();
 
-  const { piece, listing, collection, marks, rank, traits, related } = detail;
+  const { piece, listing, collection, marks, rank, traits, related, offers, profile } = detail;
   const name = pieceName(piece);
   const open = listing?.open ?? false;
+  const tradeListing = listing
+    ? { open: listing.open, seller: listing.seller, payout: listing.payout, price: listing.price, currency: listing.currency }
+    : null;
+  const tradeConfig = config
+    ? { feeBps: config.feeBps, treasury: config.treasury, treasuryUsd: config.treasuryUsd, usdMint: config.usdMint }
+    : null;
+  const royalty = profile ? { bps: profile.royaltyBps, creator: profile.creator, creatorUsd: profile.creatorUsd } : null;
 
   return (
     <>
@@ -94,20 +109,32 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
               </dd>
             </div>
             <div>
-              <dt>Times sold</dt>
-              <dd>{listing?.sales ?? "0"}</dd>
+              <dt>Best offer</dt>
+              <dd>{offers[0] ? `${fromRaw(BigInt(offers[0].price), offers[0].currency)} ${offers[0].currency}` : "None yet"}</dd>
             </div>
           </dl>
 
           <TradePanel
             piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name }}
-            listing={
-              listing
-                ? { open: listing.open, seller: listing.seller, payout: listing.payout, price: listing.price, currency: listing.currency }
-                : null
-            }
-            config={config ? { feeBps: config.feeBps, treasury: config.treasury, treasuryUsd: config.treasuryUsd, usdMint: config.usdMint } : null}
+            listing={tradeListing}
+            config={tradeConfig}
+            royalty={royalty}
           />
+
+          <section className={s.block}>
+            <h2 className={s.h2}>
+              Offers {offers.length > 0 && <sup className={s.count}>{offers.length}</sup>}
+            </h2>
+            <OffersPanel
+              piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, name }}
+              listing={tradeListing}
+              offers={offers}
+              config={tradeConfig}
+              royalty={royalty}
+              vault={vault}
+              clock={clock}
+            />
+          </section>
 
           <GiftPanel piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name }} />
 
@@ -170,6 +197,10 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                   </a>
                   {collection && <span className={s.muted}> · {collection.supply} minted</span>}
                 </dd>
+              </div>
+              <div>
+                <dt>Creator royalty</dt>
+                <dd>{profile?.royaltyBps ? `${profile.royaltyBps / 100}% on every resale` : "None set"}</dd>
               </div>
               <div>
                 <dt>Owner transfers</dt>

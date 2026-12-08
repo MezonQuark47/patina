@@ -291,3 +291,46 @@
   text-transform: uppercase;
   color: var(--copper-hot);
 }
+
+.settings {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px dashed var(--rule-strong);
+}
+
+.bps {
+  font-family: var(--font-display), serif;
+  font-weight: 400;
+  font-size: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--copper-hot);
+  margin-left: 6px;
+}
+
+.range {
+  width: 100%;
+  accent-color: var(--copper);
+}
+
+.save {
+  height: 42px;
+  border: 1px solid var(--bone);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.save:hover:not(:disabled) {
+  background: var(--bone);
+  color: var(--ink);
+}
+
+.save:disabled {
+  border-color: var(--rule);
+  color: var(--bone-faint);
+  cursor: not-allowed;
+}

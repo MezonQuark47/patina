@@ -2,8 +2,8 @@ abi:
   package: "patina.market"
   name: "Patina Market"
   abi-version: 1
-  package-version: "1.0.0"
-  description: "Fixed-price NFT listings settled in THRU or THRUSD. Listed NFTs are held by their listing account until they sell or the seller cancels."
+  package-version: "2.0.0"
+  description: "Fixed-price NFT listings and escrowed offers settled in THRU or THRUSD, with creator royalties. Listed NFTs are held by their listing account; offer money waits in the market vault."
   imports: []
   options:
     program-metadata:
@@ -69,6 +69,31 @@ types:
                     variant-type:
                       type-ref:
                         name: "RepriceArgs"
+                  - name: "set_collection"
+                    tag-value: 5
+                    variant-type:
+                      type-ref:
+                        name: "SetCollectionArgs"
+                  - name: "init_vault"
+                    tag-value: 6
+                    variant-type:
+                      type-ref:
+                        name: "InitVaultArgs"
+                  - name: "make_offer"
+                    tag-value: 7
+                    variant-type:
+                      type-ref:
+                        name: "MakeOfferArgs"
+                  - name: "cancel_offer"
+                    tag-value: 8
+                    variant-type:
+                      type-ref:
+                        name: "CancelOfferArgs"
+                  - name: "accept_offer"
+                    tag-value: 9
+                    variant-type:
+                      type-ref:
+                        name: "AcceptOfferArgs"
 
   - name: "ConfigureArgs"
     kind:
@@ -205,6 +230,12 @@ types:
           - name: "pay_program_idx"
             field-type:
               primitive: u16
+          - name: "collection_idx"
+            field-type:
+              primitive: u16
+          - name: "royalty_idx"
+            field-type:
+              primitive: u16
           - name: "price"
             field-type:
               primitive: u64
@@ -229,6 +260,282 @@ types:
           - name: "price"
             field-type:
               primitive: u64
+
+  - name: "SetCollectionArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "collection_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "creator_usd_idx"
+            field-type:
+              primitive: u16
+          - name: "royalty_bps"
+            field-type:
+              primitive: u16
+          - name: "creator"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "name"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 48
+                element-type:
+                  primitive: u8
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  - name: "InitVaultArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "vault_idx"
+            field-type:
+              primitive: u16
+          - name: "vault_usd_idx"
+            field-type:
+              primitive: u16
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  - name: "MakeOfferArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "offer_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "buyer_idx"
+            field-type:
+              primitive: u16
+          - name: "pay_from_idx"
+            field-type:
+              primitive: u16
+          - name: "pay_program_idx"
+            field-type:
+              primitive: u16
+          - name: "vault_idx"
+            field-type:
+              primitive: u16
+          - name: "escrow_idx"
+            field-type:
+              primitive: u16
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "expiry_slot"
+            field-type:
+              primitive: u64
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  - name: "CancelOfferArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "offer_idx"
+            field-type:
+              primitive: u16
+          - name: "vault_idx"
+            field-type:
+              primitive: u16
+          - name: "escrow_idx"
+            field-type:
+              primitive: u16
+          - name: "refund_idx"
+            field-type:
+              primitive: u16
+          - name: "token_program_idx"
+            field-type:
+              primitive: u16
+
+  - name: "AcceptOfferArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "offer_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_program_idx"
+            field-type:
+              primitive: u16
+          - name: "seller_idx"
+            field-type:
+              primitive: u16
+          - name: "listing_idx"
+            field-type:
+              primitive: u16
+          - name: "buyer_idx"
+            field-type:
+              primitive: u16
+          - name: "vault_idx"
+            field-type:
+              primitive: u16
+          - name: "escrow_idx"
+            field-type:
+              primitive: u16
+          - name: "payout_idx"
+            field-type:
+              primitive: u16
+          - name: "treasury_idx"
+            field-type:
+              primitive: u16
+          - name: "collection_idx"
+            field-type:
+              primitive: u16
+          - name: "royalty_idx"
+            field-type:
+              primitive: u16
+          - name: "token_program_idx"
+            field-type:
+              primitive: u16
+          - name: "price"
+            field-type:
+              primitive: u64
+
+  # Payload of collection_v1. Address: pda(market, sha256("patina.collection" || mint)).
+  - name: "CollectionProfile"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "royalty_bps"
+            field-type:
+              primitive: u16
+          - name: "mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "creator"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "creator_usd"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "name"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 48
+                element-type:
+                  primitive: u8
+
+  # Payload of offer_v1. Address: pda(market, sha256("patina.offer" || nft || buyer)). expiry_slot 0 means open-ended.
+  - name: "Offer"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "state"
+            field-type:
+              primitive: u8
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "nft"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "buyer"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "created_slot"
+            field-type:
+              primitive: u64
+          - name: "expiry_slot"
+            field-type:
+              primitive: u64
+
+  # Payload of vault_v1. Address: pda(market, "patina.vault").
+  - name: "Vault"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "usd_account"
+            field-type:
+              type-ref:
+                name: "Pubkey"
 
   # Payload of config_v1: the bytes after account_type.
   - name: "MarketConfig"
@@ -331,6 +638,21 @@ types:
                     variant-type:
                       type-ref:
                         name: "Listing"
+                  - name: "collection_v1"
+                    tag-value: 3
+                    variant-type:
+                      type-ref:
+                        name: "CollectionProfile"
+                  - name: "offer_v1"
+                    tag-value: 4
+                    variant-type:
+                      type-ref:
+                        name: "Offer"
+                  - name: "vault_v1"
+                    tag-value: 5
+                    variant-type:
+                      type-ref:
+                        name: "Vault"
 
   - name: "MarketEventData"
     kind:
@@ -385,6 +707,16 @@ types:
                         name: "MarketEventData"
                   - name: "sold"
                     tag-value: 4
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "offer_made"
+                    tag-value: 5
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "offer_withdrawn"
+                    tag-value: 6
                     variant-type:
                       type-ref:
                         name: "MarketEventData"
@@ -472,4 +804,32 @@ types:
                   - name: "account_write"
                     tag-value: 28689
                     comment: "An account could not be made writable or resized."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_collection"
+                    tag-value: 28690
+                    comment: "The collection profile account is not the one for this mint."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_royalty"
+                    tag-value: 28691
+                    comment: "Royalty above 10%, or the royalty recipient does not match the profile."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_vault"
+                    tag-value: 28692
+                    comment: "The vault or its THRUSD account does not match."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_offer"
+                    tag-value: 28693
+                    comment: "The offer account is not the one for this piece and buyer."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "offer_closed"
+                    tag-value: 28694
+                    comment: "The offer was already accepted or withdrawn."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "offer_expired"
+                    tag-value: 28695
+                    comment: "The offer has expired."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "offer_open"
+                    tag-value: 28696
+                    comment: "This buyer already has an open offer on the piece."
                     variant-type: { struct: { fields: [] } }

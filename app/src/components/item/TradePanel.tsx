@@ -1,29 +1,34 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { createInitializeAccountInstruction, deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
-import { decodeAddress, encodeAddress } from "@thru/sdk/helpers";
+import { useState } from "react";
 
 import { feeFor, fromRaw, toRaw } from "@/chain/amount";
-import { listingAddress, marketConfigAddress } from "@/chain/addresses";
+import { collectionProfileAddress, listingAddress, marketConfigAddress } from "@/chain/addresses";
 import { buyIx, cancelIx, listIx, repriceIx } from "@/chain/instructions";
 import { explorer, PROGRAM, type Currency } from "@/chain/network";
 import { short } from "@/lib/format";
+import { nativePayProgram, openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
 import { useSession, useTx, type TxState } from "@/wallet/useSession";
 import s from "./TradePanel.module.css";
 
 export type TradeConfig = { feeBps: number; treasury: string; treasuryUsd: string; usdMint: string };
 export type TradeListing = { open: boolean; seller: string; payout: string; price: string; currency: Currency };
 export type TradePiece = { address: string; mint: string; owner: string; transferable: boolean; name: string };
+export type TradeRoyalty = { bps: number; creator: string; creatorUsd: string } | null;
 
-function Status({ state }: { state: TxState }) {
+/** Where a sale's royalty goes; any account works when the collection has none. */
+export const royaltyTarget = (royalty: TradeRoyalty, currency: Currency, fallback: string) =>
+  royalty && royalty.bps ? (currency === "THRU" ? royalty.creator : royalty.creatorUsd) : fallback;
+
+export function Status({ state, pending = "Settling on betanet" }: { state: TxState; pending?: string }) {
+
   if (state.stage === "idle") return null;
   const text =
     state.stage === "sign"
       ? "Confirm in your wallet"
       : state.stage === "submit"
-        ? "Settling on betanet"
+        ? pending
         : state.stage === "done"
           ? "Done."
           : state.message;
@@ -41,30 +46,23 @@ function Status({ state }: { state: TxState }) {
   );
 }
 
-function useUsdAccount(owner: string | null, mint: string, tick: number) {
-  const { thru } = useSession();
-  const [info, setInfo] = useState<{ address: string; balance: bigint | null } | null>(null);
-  useEffect(() => {
-    if (!thru || !owner || !mint) return;
-    const address = deriveTokenAccountAddress(thru, owner, mint, PROGRAM.token).address;
-    let live = true;
-    thru.accounts
-      .get(address)
-      .then((acc) => live && setInfo({ address, balance: parseTokenAccountData(acc).amount }))
-      .catch(() => live && setInfo({ address, balance: null }));
-    return () => {
-      live = false;
-    };
-  }, [thru, owner, mint, tick]);
-  return info;
-}
-
-export function TradePanel({ piece, listing, config }: { piece: TradePiece; listing: TradeListing | null; config: TradeConfig | null }) {
+export function TradePanel({
+  piece,
+  listing,
+  config,
+  royalty,
+}: {
+  piece: TradePiece;
+  listing: TradeListing | null;
+  config: TradeConfig | null;
+  royalty: TradeRoyalty;
+}) {
   const router = useRouter();
   const { address, thru, signIn } = useSession();
   const { state, run, busy, reset } = useTx();
   const [tick, setTick] = useState(0);
-  const usd = useUsdAccount(address, config?.usdMint ?? "", tick);
+  const usd = useUsdAccount(address, config?.usdMint, tick);
+  const profileAddr = collectionProfileAddress(piece.mint);
 
   const open = Boolean(listing?.open);
   const isSeller = open && address === listing!.seller;
@@ -94,23 +92,7 @@ export function TradePanel({ piece, listing, config }: { piece: TradePiece; list
 
   const openUsdAccount = async () => {
     if (!thru || !address || !config || !usd) return;
-    const proof = (await thru.proofs.generate({ address: usd.address, proofType: 1 })).proof;
-    const sig = await run({
-      program: PROGRAM.token,
-      readWrite: [usd.address],
-      readOnly: [config.usdMint],
-      stateUnits: 1,
-      label: "Open a THRUSD account",
-      build: (at) =>
-        createInitializeAccountInstruction({
-          tokenAccountBytes: decodeAddress(usd.address),
-          mintAccountBytes: decodeAddress(config.usdMint),
-          ownerAccountBytes: decodeAddress(address),
-          seedBytes: new Uint8Array(32),
-          stateProof: proof,
-        })({ getAccountIndex: (bytes: Uint8Array) => at(encodeAddress(bytes)) }),
-    });
-    await after(sig);
+    await after(await run(await openUsdAccountCall(thru, address, config.usdMint, usd.address)));
   };
 
   const payoutFor = (c: Currency) => (c === "THRU" ? address! : usd?.address ?? "");
@@ -168,16 +150,16 @@ export function TradePanel({ piece, listing, config }: { piece: TradePiece; list
     let treasury = config.treasuryUsd;
 
     if (!usdPay) {
-      const me = await thru.accounts.get(address);
-      payProgram = me.meta?.owner?.toThruFmt() === PROGRAM.eoa ? PROGRAM.eoa : PROGRAM.wallet;
+      payProgram = await nativePayProgram(thru, address);
       payFrom = address;
       treasury = config.treasury;
     }
+    const royaltyTo = royaltyTarget(royalty, listing.currency, treasury);
 
     const sig = await run({
       program: PROGRAM.market,
-      readWrite: [listingAddr, piece.address, piece.mint, address, payFrom, listing.payout, treasury],
-      readOnly: [configAddr, PROGRAM.nft, payProgram],
+      readWrite: [listingAddr, piece.address, piece.mint, address, payFrom, listing.payout, treasury, royaltyTo],
+      readOnly: [configAddr, PROGRAM.nft, payProgram, profileAddr],
       label: `Buy ${piece.name} for ${fromRaw(price, listing.currency)} ${listing.currency}`,
       build: (at) =>
         buyIx(at, {
@@ -191,6 +173,8 @@ export function TradePanel({ piece, listing, config }: { piece: TradePiece; list
           payout: listing.payout,
           treasury,
           payProgram,
+          collection: profileAddr,
+          royalty: royaltyTo,
           price,
         }),
     });
@@ -236,8 +220,9 @@ export function TradePanel({ piece, listing, config }: { piece: TradePiece; list
         </div>
         {parsed && (
           <p className={s.note}>
-            You receive {fromRaw(parsed - feeFor(parsed, config.feeBps), currency, 9)} {currency} after the{" "}
-            {config.feeBps / 100}% market fee.
+            You receive {fromRaw(parsed - feeFor(parsed, config.feeBps) - feeFor(parsed, royalty?.bps ?? 0), currency, 9)}{" "}
+            {currency} after the {config.feeBps / 100}% market fee
+            {royalty?.bps ? ` and the ${royalty.bps / 100}% creator royalty` : ""}.
           </p>
         )}
         {inputError && <p className={s.warn}>{inputError}</p>}

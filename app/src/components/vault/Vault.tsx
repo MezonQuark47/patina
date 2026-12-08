@@ -11,10 +11,11 @@ import { short } from "@/lib/format";
 import { useHoldings } from "@/wallet/useHoldings";
 import { useBalances, useSession } from "@/wallet/useSession";
 import { useWatchlist } from "@/wallet/useWatchlist";
+import { OffersTab } from "./OffersTab";
 import { Watching } from "./Watching";
 import s from "./Vault.module.css";
 
-type Tab = "held" | "listed" | "collections" | "watching";
+type Tab = "held" | "listed" | "offers" | "collections" | "watching";
 
 export function Vault({ usdMint }: { usdMint: string | null }) {
   const { address, signIn } = useSession();
@@ -51,6 +52,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
   const counts = {
     held: data?.held.length ?? 0,
     listed: data?.listed.length ?? 0,
+    offers: (data?.offersMade.length ?? 0) + (data?.offersReceived.length ?? 0),
     collections: data?.collections.length ?? 0,
     watching: watched.length,
   };
@@ -107,6 +109,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
           [
             ["held", "In your wallet"],
             ["listed", "On the shelf"],
+            ["offers", "Offers"],
             ["collections", "Your collections"],
             ["watching", "Watching"],
           ] as const
@@ -118,6 +121,8 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
       </div>
 
       {tab === "watching" && <Watching />}
+
+      {data && tab === "offers" && <OffersTab made={data.offersMade} received={data.offersReceived} />}
 
       {error && <p className={s.notice}>{error}</p>}
       {loading && !data && <p className={s.muted}>Reading your history from betanet…</p>}

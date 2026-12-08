@@ -1,0 +1,95 @@
+.wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+}
+
+.h3 {
+  margin: 0 0 14px;
+  font-family: var(--font-display), serif;
+  font-weight: 400;
+  font-size: 28px;
+}
+
+.h3 sup {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  color: var(--copper);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto 70px auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.row:hover .go {
+  color: var(--copper-hot);
+}
+
+.thumb {
+  width: 40px;
+  height: 50px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.name {
+  display: grid;
+  min-width: 0;
+}
+
+.name b {
+  font-weight: 500;
+  font-size: 14.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name small {
+  font-size: 12px;
+  color: var(--bone-faint);
+}
+
+.price {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+}
+
+.price small,
+.meta {
+  font-size: 10.5px;
+  color: var(--bone-faint);
+}
+
+.meta {
+  font-family: var(--font-mono), monospace;
+}
+
+.go {
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bone-dim);
+}
+
+.muted {
+  color: var(--bone-dim);
+  font-size: 14px;
+}
+
+.muted a {
+  color: var(--copper-hot);
+}

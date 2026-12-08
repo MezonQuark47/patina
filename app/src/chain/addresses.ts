@@ -34,3 +34,16 @@ export function nftAddress(mint: string, id: bigint): string {
 }
 
 export const nftMintAddress = (seed: Uint8Array) => pda(PROGRAM.nft, seed);
+
+const text = (s: string) => new TextEncoder().encode(s);
+
+/** Royalty and display name for a collection, set by its mint authority. */
+export const collectionProfileAddress = (mint: string) =>
+  pda(PROGRAM.market, deriveAddress([text("patina.collection"), decodeAddress(mint)]).bytes);
+
+/** One offer per buyer per piece; the same account is reused after it closes. */
+export const offerAddress = (nft: string, buyer: string) =>
+  pda(PROGRAM.market, deriveAddress([text("patina.offer"), decodeAddress(nft), decodeAddress(buyer)]).bytes);
+
+export const VAULT_SEED = seed32("patina.vault");
+export const vaultAddress = () => pda(PROGRAM.market, VAULT_SEED);

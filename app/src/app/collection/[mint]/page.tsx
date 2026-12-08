@@ -51,6 +51,7 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
                 <Avatar address={detail.authority} size={24} />
                 Opened by {short(detail.authority)}
               </Link>
+              {detail.profile?.royaltyBps ? <span className={s.royalty}>{detail.profile.royaltyBps / 100}% creator royalty</span> : null}
               <a href={explorer.address(mint)} target="_blank" rel="noreferrer">
                 {short(mint, 6, 6)} →
               </a>

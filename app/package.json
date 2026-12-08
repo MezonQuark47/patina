@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "e2e": "tsx --env-file=.env.local scripts/e2e.ts",
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
-    "configure": "tsx --env-file=.env.local scripts/configure.ts"
+    "configure": "tsx --env-file=.env.local scripts/configure.ts",
+    "offers": "tsx --env-file=.env.local scripts/offers.ts",
+    "seed:offers": "tsx --env-file=.env.local scripts/seed-offers.ts"
   },
   "dependencies": {
     "@thru/programs": "^0.5.5",

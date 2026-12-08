@@ -18,7 +18,7 @@ import { decodeAddress } from "@thru/sdk/helpers";
 
 import { decodeConfig, decodeListing, decodeNft, decodeNftMint } from "../src/chain/accounts";
 import { feeFor } from "../src/chain/amount";
-import { listingAddress, marketConfigAddress, nftAddress, nftMintAddress } from "../src/chain/addresses";
+import { collectionProfileAddress, listingAddress, marketConfigAddress, nftAddress, nftMintAddress } from "../src/chain/addresses";
 import {
   buyIx,
   cancelIx,
@@ -235,7 +235,7 @@ async function main() {
     send(buyer, {
       program: PROGRAM.market,
       readWrite: [listing0, first, mint, buyer.address, alice.address, admin.address],
-      readOnly: [config, PROGRAM.nft, PROGRAM.eoa],
+      readOnly: [config, PROGRAM.nft, PROGRAM.eoa, collectionProfileAddress(mint)],
       data: (at) =>
         buyIx(at, {
           currency: "THRU",
@@ -248,6 +248,8 @@ async function main() {
           payout: alice.address,
           treasury: admin.address,
           payProgram: PROGRAM.eoa,
+          collection: collectionProfileAddress(mint),
+          royalty: admin.address,
           price,
         }),
     });
@@ -284,7 +286,7 @@ async function main() {
   await send(bob, {
     program: PROGRAM.market,
     readWrite: [listing1, second, mint, bob.address, usd.bob, usd.alice, usd.admin],
-    readOnly: [config, PROGRAM.nft, PROGRAM.token],
+    readOnly: [config, PROGRAM.nft, PROGRAM.token, collectionProfileAddress(mint)],
     data: (at) =>
       buyIx(at, {
         currency: "THRUSD",
@@ -297,6 +299,8 @@ async function main() {
         payout: usd.alice,
         treasury: usd.admin,
         payProgram: PROGRAM.token,
+        collection: collectionProfileAddress(mint),
+        royalty: usd.admin,
         price: price1,
       }),
   });

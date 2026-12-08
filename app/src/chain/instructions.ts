@@ -1,10 +1,15 @@
 import {
+  AcceptOfferArgs,
   BuyArgs,
   CancelArgs,
+  CancelOfferArgs,
   ConfigureArgs,
+  InitVaultArgs,
   ListArgs,
+  MakeOfferArgs,
   MarketInstruction,
   RepriceArgs,
+  SetCollectionArgs,
 } from "./generated/patina/market/types";
 import {
   NftInitializeMintWithProof,
@@ -95,6 +100,10 @@ export type BuyParams = {
   treasury: string;
   /** EOA or wallet program for THRU, token program for THRUSD. */
   payProgram: string;
+  /** Always the profile address for the mint, whether or not it exists yet. */
+  collection: string;
+  /** Creator's account for this currency; any account when there is no royalty. */
+  royalty: string;
   price: bigint;
 };
 
@@ -111,6 +120,8 @@ export function buyIx(at: IndexOf, p: BuyParams) {
     .set_payout_idx(at(p.payout))
     .set_treasury_idx(at(p.treasury))
     .set_pay_program_idx(at(p.payProgram))
+    .set_collection_idx(at(p.collection))
+    .set_royalty_idx(at(p.royalty))
     .set_price(p.price)
     .build();
   return market("buy", args);
@@ -173,4 +184,139 @@ export function nftTransferIx(at: IndexOf, p: { nft: string; to: string; mint: s
     .set_mint_account_idx(at(p.mint))
     .build();
   return nft("transfer", args);
+}
+
+const NAME_BYTES = 48;
+
+function nameBytes(name: string): number[] {
+  const out = new Uint8Array(NAME_BYTES);
+  const encoded = new TextEncoder().encode(name.trim());
+  if (encoded.length > NAME_BYTES) throw new Error("Collection name is longer than 48 bytes");
+  out.set(encoded);
+  return Array.from(out);
+}
+
+export function setCollectionIx(
+  at: IndexOf,
+  p: { config: string; collection: string; mint: string; creatorUsd: string; royaltyBps: number; creator: string; name: string; proof?: Uint8Array },
+) {
+  const args = SetCollectionArgs.builder()
+    .set_config_idx(at(p.config))
+    .set_collection_idx(at(p.collection))
+    .set_mint_idx(at(p.mint))
+    .set_creator_usd_idx(at(p.creatorUsd))
+    .set_royalty_bps(p.royaltyBps)
+    .set_creator(decodeAddress(p.creator))
+    .set_name(nameBytes(p.name))
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
+    .build();
+  return market("set_collection", args);
+}
+
+export function initVaultIx(at: IndexOf, p: { config: string; vault: string; vaultUsd: string; proof?: Uint8Array }) {
+  const args = InitVaultArgs.builder()
+    .set_config_idx(at(p.config))
+    .set_vault_idx(at(p.vault))
+    .set_vault_usd_idx(at(p.vaultUsd))
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
+    .build();
+  return market("init_vault", args);
+}
+
+export type MakeOfferParams = {
+  currency: Currency;
+  config: string;
+  offer: string;
+  nft: string;
+  mint: string;
+  buyer: string;
+  payFrom: string;
+  payProgram: string;
+  vault: string;
+  /** The vault itself for THRU, the vault's THRUSD account for THRUSD. */
+  escrow: string;
+  price: bigint;
+  /** 0 for an offer that stays open until withdrawn. */
+  expirySlot: bigint;
+  proof?: Uint8Array;
+};
+
+export function makeOfferIx(at: IndexOf, p: MakeOfferParams) {
+  const args = MakeOfferArgs.builder()
+    .set_currency(CURRENCY_CODE[p.currency])
+    .set_config_idx(at(p.config))
+    .set_offer_idx(at(p.offer))
+    .set_nft_idx(at(p.nft))
+    .set_mint_idx(at(p.mint))
+    .set_buyer_idx(at(p.buyer))
+    .set_pay_from_idx(at(p.payFrom))
+    .set_pay_program_idx(at(p.payProgram))
+    .set_vault_idx(at(p.vault))
+    .set_escrow_idx(at(p.escrow))
+    .set_price(p.price)
+    .set_expiry_slot(p.expirySlot)
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
+    .build();
+  return market("make_offer", args);
+}
+
+export function cancelOfferIx(
+  at: IndexOf,
+  p: { config: string; offer: string; vault: string; escrow: string; refund: string },
+) {
+  const args = CancelOfferArgs.builder()
+    .set_config_idx(at(p.config))
+    .set_offer_idx(at(p.offer))
+    .set_vault_idx(at(p.vault))
+    .set_escrow_idx(at(p.escrow))
+    .set_refund_idx(at(p.refund))
+    .set_token_program_idx(at(PROGRAM.token))
+    .build();
+  return market("cancel_offer", args);
+}
+
+export type AcceptOfferParams = {
+  config: string;
+  offer: string;
+  nft: string;
+  mint: string;
+  seller: string;
+  /** The piece's listing account; only read when the piece is listed. */
+  listing: string;
+  buyer: string;
+  vault: string;
+  escrow: string;
+  payout: string;
+  treasury: string;
+  collection: string;
+  royalty: string;
+  price: bigint;
+};
+
+export function acceptOfferIx(at: IndexOf, p: AcceptOfferParams) {
+  const args = AcceptOfferArgs.builder()
+    .set_config_idx(at(p.config))
+    .set_offer_idx(at(p.offer))
+    .set_nft_idx(at(p.nft))
+    .set_mint_idx(at(p.mint))
+    .set_nft_program_idx(at(PROGRAM.nft))
+    .set_seller_idx(at(p.seller))
+    .set_listing_idx(at(p.listing))
+    .set_buyer_idx(at(p.buyer))
+    .set_vault_idx(at(p.vault))
+    .set_escrow_idx(at(p.escrow))
+    .set_payout_idx(at(p.payout))
+    .set_treasury_idx(at(p.treasury))
+    .set_collection_idx(at(p.collection))
+    .set_royalty_idx(at(p.royalty))
+    .set_token_program_idx(at(PROGRAM.token))
+    .set_price(p.price)
+    .build();
+  return market("accept_offer", args);
 }

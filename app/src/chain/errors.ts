@@ -16,4 +16,11 @@ export const MARKET_ERRORS: Record<number, string> = {
   0x700f: "Fee is above the market ceiling.",
   0x7010: "The listing account could not be created. Try again.",
   0x7011: "An account could not be written.",
+  0x7012: "The collection profile does not belong to this collection.",
+  0x7013: "The royalty settings do not match the collection.",
+  0x7014: "The market vault is not set up for this currency.",
+  0x7015: "That offer does not belong to this piece.",
+  0x7016: "This offer was already accepted or withdrawn.",
+  0x7017: "This offer has expired.",
+  0x7018: "You already have an open offer on this piece.",
 };

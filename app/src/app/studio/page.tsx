@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 
+import { getConfig } from "@/chain/server";
 import { Studio } from "@/components/studio/Studio";
 import { Colophon } from "@/components/shell/Colophon";
 import { PageHead } from "@/components/shell/PageHead";
 
 export const metadata: Metadata = { title: "Studio" };
+export const dynamic = "force-dynamic";
 
-export default function StudioPage() {
+export default async function StudioPage() {
+  const config = await getConfig().catch(() => null);
   return (
     <>
       <main>
@@ -24,7 +27,7 @@ export default function StudioPage() {
             everywhere it appears, so the whole piece fits on-chain. You can also point a piece at your own image.
           </p>
         </PageHead>
-        <Studio />
+        <Studio usdMint={config?.usdMint ?? null} />
       </main>
       <Colophon />
     </>

@@ -150,3 +150,11 @@
   font-size: 24px;
   color: var(--bone-dim);
 }
+
+.row[data-kind="offered"] .kind {
+  color: var(--copper-hot);
+}
+
+.row[data-kind="unoffered"] .kind {
+  color: var(--bone-faint);
+}

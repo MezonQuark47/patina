@@ -122,3 +122,9 @@
   color: var(--verdigris);
   letter-spacing: 0;
 }
+
+.royalty {
+  padding: 3px 8px;
+  border: 1px solid rgba(116, 179, 160, 0.4);
+  color: var(--verdigris);
+}

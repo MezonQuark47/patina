@@ -2,21 +2,27 @@ import "server-only";
 
 import { Filter, FilterParamValue, PageRequest, isThruRateLimitError } from "@thru/sdk";
 import { createThruClient } from "@thru/sdk/client";
-import { encodeAddress } from "@thru/sdk/helpers";
+import { encodeAddress, encodeSignature } from "@thru/sdk/helpers";
 
 import {
+  COLLECTION_SIZE,
   CONFIG_SIZE,
   LISTING_SIZE,
   NFT_MINT_SIZE,
   NFT_SIZE,
+  OFFER_SIZE,
+  decodeCollection,
   decodeConfig,
   decodeListing,
   decodeNft,
   decodeNftMint,
+  decodeOffer,
+  decodeVault,
+  type CollectionProfile,
   type Listing,
   type MarketConfig,
 } from "./accounts";
-import { listingAddress, marketConfigAddress, nftAddress } from "./addresses";
+import { collectionProfileAddress, listingAddress, marketConfigAddress, nftAddress, vaultAddress } from "./addresses";
 import { resolveMeta, type PieceMeta } from "./metadata";
 import { rarityScore, tally, traitsOf, type Trait, type TraitTable } from "./traits";
 import { CURRENCY_BY_CODE, PROGRAM, RPC_URL, type Currency } from "./network";
@@ -175,13 +181,20 @@ export type Mark = {
   signature: string;
   slot: string;
   at: number | null;
-  kind: "minted" | "listed" | "repriced" | "withdrawn" | "sold" | "moved";
+  kind: "minted" | "listed" | "repriced" | "withdrawn" | "sold" | "offered" | "unoffered" | "moved";
   actor: string | null;
   price: string | null;
   currency: Currency | null;
 };
 
-const EVENT_KIND: Record<number, Mark["kind"]> = { 1: "listed", 2: "repriced", 3: "withdrawn", 4: "sold" };
+const EVENT_KIND: Record<number, Mark["kind"]> = {
+  1: "listed",
+  2: "repriced",
+  3: "withdrawn",
+  4: "sold",
+  5: "offered",
+  6: "unoffered",
+};
 
 type MarketEvent = { kind: Mark["kind"]; currency: Currency | null; nft: string; actor: string; price: string };
 
@@ -222,16 +235,22 @@ function clock(): Promise<Clock | null> {
 const timeOf = (c: Clock | null, slot: string | bigint | undefined) =>
   c && slot !== undefined && slot !== "" ? Math.round(c.ms + (Number(slot) - c.slot) * c.msPerSlot) : null;
 
-async function provenance(nft: string): Promise<Mark[]> {
-  const [list, c] = await Promise.all([
-    retry(() => thru.transactions.listForAccount(nft, { page: new PageRequest({ pageSize: 40 }) })).catch(() => null),
-    clock(),
-  ]);
-  if (!list) return [];
+const historyOf = (address: string) =>
+  retry(() => thru.transactions.listForAccount(address, { page: new PageRequest({ pageSize: 25 }) }))
+    .then((l) => l.transactions)
+    .catch(() => []);
 
+/** Reprices only touch the listing account, so its history is merged in with the piece's own. */
+async function provenance(nft: string): Promise<Mark[]> {
+  const [own, listing, c] = await Promise.all([historyOf(nft), historyOf(listingAddress(nft)), clock()]);
+
+  const seen = new Set<string>();
   const marks: Mark[] = [];
-  for (const tx of list.transactions) {
+  for (const tx of [...own, ...listing]) {
     const signature = tx.getSignature()?.toThruFmt() ?? "";
+    const result = tx.executionResult;
+    if (seen.has(signature) || (result && (result.vmError !== 0 || result.userErrorCode !== 0n))) continue;
+    seen.add(signature);
     const slot = String(tx.slot ?? "");
     const at = timeOf(c, tx.slot);
     const events = (tx.executionResult?.events ?? []).map((e) => decodeEvent(e.payload)).filter((e) => e !== null);
@@ -256,16 +275,19 @@ export type PieceDetail = {
   rank: { position: number; of: number } | null;
   traits: TraitStat[];
   related: CollectionItem[];
+  offers: OfferView[];
+  profile: CollectionProfile | null;
 };
 
 export function getPiece(address: string): Promise<PieceDetail | null> {
   return cached(`detail:${address}`, 4_000, async () => {
     const p = await loadPiece(address);
     if (!p) return null;
-    const [listingAcc, marks, coll] = await Promise.all([
+    const [listingAcc, marks, coll, offers] = await Promise.all([
       raw(listingAddress(address)),
       provenance(address),
       getCollection(p.mint).catch(() => null),
+      getOffers().catch(() => [] as OfferView[]),
     ]);
     const l = listingAcc?.owner === PROGRAM.market ? decodeListing(listingAcc.data) : null;
     const total = coll?.items.length ?? 0;
@@ -289,6 +311,8 @@ export function getPiece(address: string): Promise<PieceDetail | null> {
         return { ...tr, count, share: total ? count / total : 1 };
       }),
       related,
+      offers: offers.filter((o) => o.nft === address).sort((a, b) => Number(BigInt(b.price) - BigInt(a.price))),
+      profile: coll?.profile ?? null,
     };
   });
 }
@@ -309,10 +333,23 @@ export async function getCollectionPieces(mint: string, max = 240): Promise<Piec
   });
 }
 
+export type HeldCollection = {
+  address: string;
+  supply: string;
+  nextId: string;
+  name: string | null;
+  royaltyBps: number;
+  hasProfile: boolean;
+};
+
+export type OfferWithPiece = OfferView & { piece: Piece | null };
+
 export type Holdings = {
   held: Piece[];
   listed: ListingView[];
-  collections: { address: string; supply: string; nextId: string; name: string | null }[];
+  collections: HeldCollection[];
+  offersMade: OfferWithPiece[];
+  offersReceived: OfferWithPiece[];
 };
 
 /**
@@ -343,15 +380,35 @@ export function getHoldings(owner: string): Promise<Holdings> {
       } else if (acc.data.length === NFT_MINT_SIZE) {
         const m = decodeNftMint(acc.data);
         if (m && m.authority === owner) {
-          const first = m.nextId > 0n ? await piece(nftAddress(address, 0n)) : null;
-          collections.push({ address, supply: m.supply.toString(), nextId: m.nextId.toString(), name: first?.meta.collection ?? null });
+          const [first, profile] = await Promise.all([
+            m.nextId > 0n ? piece(nftAddress(address, 0n)) : null,
+            getCollectionProfile(address),
+          ]);
+          collections.push({
+            address,
+            supply: m.supply.toString(),
+            nextId: m.nextId.toString(),
+            name: profile?.name ?? first?.meta.collection ?? null,
+            royaltyBps: profile?.royaltyBps ?? 0,
+            hasProfile: Boolean(profile),
+          });
         }
       }
     }
 
-    const listed = (await getOpenListings()).filter((l) => l.seller === owner);
+    const [listed, offers] = await Promise.all([
+      getOpenListings().then((rows) => rows.filter((l) => l.seller === owner)),
+      getOffers().catch(() => [] as OfferView[]),
+    ]);
     held.sort((a, b) => a.mint.localeCompare(b.mint) || Number(BigInt(a.id) - BigInt(b.id)));
-    return { held, listed, collections };
+
+    const mine = new Set([...held.map((p) => p.address), ...listed.map((l) => l.nft)]);
+    const withPiece = (o: OfferView) => piece(o.nft).then((p) => ({ ...o, piece: p }));
+    const [offersMade, offersReceived] = await Promise.all([
+      Promise.all(offers.filter((o) => o.buyer === owner).map(withPiece)),
+      Promise.all(offers.filter((o) => mine.has(o.nft) && o.buyer !== owner).map(withPiece)),
+    ]);
+    return { held, listed, collections, offersMade, offersReceived };
   });
 }
 
@@ -375,23 +432,30 @@ export type ActivityRow = MarketEvent & {
   piece: Piece | null;
 };
 
-/** Every list, reprice, withdrawal and sale goes through the market program, so its history is the feed. */
+/**
+ * The market program's own events are the feed. The event index filters by
+ * program and payload size on the node, and stamps each event with its block
+ * time, so one request covers the whole ledger.
+ */
 export function getActivity(): Promise<ActivityRow[]> {
   return cached("activity", 8_000, async () => {
-    const [list, c] = await Promise.all([
-      retry(() => thru.transactions.listForAccount(PROGRAM.market, { page: new PageRequest({ pageSize: 100 }) })),
-      clock(),
-    ]);
+    const filter = new Filter({
+      expression: "event.program.value == params.address && event.payload_size == uint(74)",
+      params: { address: FilterParamValue.pubkey(PROGRAM.market) },
+    });
+    const list = await retry(() => thru.events.list({ filter, page: new PageRequest({ pageSize: 100 }) }));
 
     const rows: Omit<ActivityRow, "piece">[] = [];
-    for (const tx of list.transactions) {
-      const signature = tx.getSignature()?.toThruFmt() ?? "";
-      for (const ev of tx.executionResult?.events ?? []) {
-        const e = decodeEvent(ev.payload);
-        if (e) rows.push({ ...e, signature, slot: String(tx.slot ?? ""), at: timeOf(c, tx.slot) });
-      }
+    for (const ev of list.events) {
+      const e = ev.payload ? decodeEvent(ev.payload) : null;
+      if (!e) continue;
+      rows.push({
+        ...e,
+        signature: ev.transactionSignature ? encodeSignature(ev.transactionSignature) : "",
+        slot: String(ev.slot ?? ""),
+        at: ev.blockTimestampNs ? Number(ev.blockTimestampNs / 1_000_000n) : null,
+      });
     }
-    rows.sort((a, b) => Number(BigInt(b.slot || "0") - BigInt(a.slot || "0")));
 
     const pieces = new Map<string, Piece | null>();
     await pool([...new Set(rows.map((r) => r.nft))], 8, async (nft) => pieces.set(nft, await piece(nft)));
@@ -413,6 +477,7 @@ export type CollectionItem = Piece & {
 export type CollectionDetail = {
   address: string;
   name: string | null;
+  profile: CollectionProfile | null;
   authority: string;
   minted: number;
   items: CollectionItem[];
@@ -426,10 +491,11 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
     const m = acc && acc.owner === PROGRAM.nft ? decodeNftMint(acc.data) : null;
     if (!m) return null;
 
-    const [pieces, listings, activity] = await Promise.all([
+    const [pieces, listings, activity, profile] = await Promise.all([
       getCollectionPieces(mint),
       allListings(),
       getActivity().catch(() => [] as ActivityRow[]),
+      getCollectionProfile(mint),
     ]);
 
     const open = new Map(listings.filter((l) => l.open && l.mint === mint).map((l) => [l.nft, l]));
@@ -455,7 +521,8 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
 
     return {
       address: mint,
-      name: pieces.find((p) => p.meta.collection)?.meta.collection ?? null,
+      name: profile?.name ?? pieces.find((p) => p.meta.collection)?.meta.collection ?? null,
+      profile,
       authority: m.authority,
       minted: Number(m.supply),
       items,
@@ -510,4 +577,67 @@ export async function getProfile(address: string): Promise<Profile> {
     ...holdings,
     activity: activity.filter((a) => a.actor === address || mine.has(a.nft)).slice(0, 60),
   };
+}
+
+export function getCollectionProfile(mint: string): Promise<CollectionProfile | null> {
+  return cached(`profile:${mint}`, 15_000, async () => {
+    const acc = await raw(collectionProfileAddress(mint));
+    return acc && acc.owner === PROGRAM.market && acc.data.length === COLLECTION_SIZE ? decodeCollection(acc.data) : null;
+  });
+}
+
+export type OfferView = {
+  address: string;
+  nft: string;
+  mint: string;
+  buyer: string;
+  price: string;
+  currency: Currency;
+  createdSlot: string;
+  expirySlot: string;
+  expiresAt: number | null;
+};
+
+/** Open offers across the market. Offers are few, so a full scan stays cheap. */
+export function getOffers(): Promise<OfferView[]> {
+  return cached("offers", 6_000, async () => {
+    const [addresses, c, height] = await Promise.all([
+      addressesOwnedBy(PROGRAM.market, OFFER_SIZE),
+      clock(),
+      getHeight(),
+    ]);
+    const rows = await pool(addresses, 8, async (address) => {
+      const acc = await raw(address);
+      const o = acc && decodeOffer(acc.data);
+      if (!o || !o.open) return null;
+      if (o.expirySlot && height && o.expirySlot < BigInt(height)) return null;
+      return {
+        address,
+        nft: o.nft,
+        mint: o.mint,
+        buyer: o.buyer,
+        price: o.price.toString(),
+        currency: o.currency,
+        createdSlot: o.createdSlot.toString(),
+        expirySlot: o.expirySlot.toString(),
+        expiresAt: o.expirySlot ? timeOf(c, o.expirySlot) : null,
+      };
+    });
+    return rows.filter((r): r is OfferView => r !== null);
+  });
+}
+
+export function getVault(): Promise<{ address: string; usdAccount: string } | null> {
+  return cached("vault", 60_000, async () => {
+    const address = vaultAddress();
+    const acc = await raw(address);
+    const v = acc && acc.owner === PROGRAM.market ? decodeVault(acc.data) : null;
+    return v ? { address, usdAccount: v.usdAccount } : null;
+  });
+}
+
+/** Current height and the observed pace, so the browser can turn "3 days" into a slot. */
+export async function getChainClock(): Promise<{ height: string; msPerSlot: number } | null> {
+  const [height, c] = await Promise.all([getHeight(), clock()]);
+  return height && c ? { height, msPerSlot: c.msPerSlot } : null;
 }

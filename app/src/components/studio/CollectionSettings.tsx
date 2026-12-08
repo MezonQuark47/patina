@@ -1,0 +1,106 @@
+"use client";
+
+import { useState } from "react";
+
+import { collectionProfileAddress, marketConfigAddress } from "@/chain/addresses";
+import { setCollectionIx } from "@/chain/instructions";
+import { PROGRAM } from "@/chain/network";
+import type { HeldCollection } from "@/chain/server";
+import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
+import { useSession, useTx } from "@/wallet/useSession";
+import s from "./Studio.module.css";
+
+export function CollectionSettings({
+  collection,
+  label,
+  usdMint,
+  onSaved,
+}: {
+  collection: HeldCollection;
+  label: string;
+  usdMint: string | null;
+  onSaved: () => void;
+}) {
+  const { address, thru } = useSession();
+  const { state, run, busy } = useTx();
+  const [tick, setTick] = useState(0);
+  const usd = useUsdAccount(address, usdMint, tick);
+  const [bps, setBps] = useState(collection.royaltyBps);
+  const [name, setName] = useState(label);
+
+  if (!address || !usdMint) return null;
+  const needsUsd = bps > 0 && usd !== null && usd.balance === null;
+  const tooLong = new TextEncoder().encode(name.trim()).length > 48;
+
+  const save = async () => {
+    if (!thru || !usd) return;
+    const profile = collectionProfileAddress(collection.address);
+    const exists = await thru.accounts.get(profile).then(() => true, () => false);
+    const proof = exists ? undefined : (await thru.proofs.generate({ address: profile, proofType: 1 })).proof;
+    const config = marketConfigAddress();
+    const sig = await run({
+      program: PROGRAM.market,
+      readWrite: [profile],
+      readOnly: [config, collection.address, usd.address],
+      stateUnits: exists ? 0 : 1,
+      label: `Set ${bps / 100}% royalty on ${name.trim() || "collection"}`,
+      build: (at) =>
+        setCollectionIx(at, {
+          config,
+          collection: profile,
+          mint: collection.address,
+          creatorUsd: usd.address,
+          royaltyBps: bps,
+          creator: address,
+          name: name.trim(),
+          proof,
+        }),
+    });
+    if (sig) onSaved();
+  };
+
+  const openUsd = async () => {
+    if (!thru || !usd) return;
+    if (await run(await openUsdAccountCall(thru, address, usdMint, usd.address))) setTick((n) => n + 1);
+  };
+
+  return (
+    <div className={s.settings}>
+      <p className={s.k}>Royalty and name</p>
+      <label className={s.field}>
+        <span className={s.k}>Name on-chain</span>
+        <input value={name} maxLength={48} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className={s.field}>
+        <span className={s.k}>
+          Creator royalty <b className={s.bps}>{(bps / 100).toFixed(1)}%</b>
+        </span>
+        <input type="range" min={0} max={1000} step={50} value={bps} onChange={(e) => setBps(Number(e.target.value))} className={s.range} />
+      </label>
+      <p className={s.muted}>
+        Paid to you on every resale, in the currency of the sale. Patina enforces it; a buyer cannot route around it.
+      </p>
+      {tooLong && <p className={s.status} data-stage="error">That name is longer than 48 bytes.</p>}
+      {needsUsd ? (
+        <button className={s.save} onClick={openUsd} disabled={busy}>
+          Open a THRUSD account for royalties
+        </button>
+      ) : (
+        <button className={s.save} onClick={save} disabled={busy || tooLong || !usd}>
+          {collection.hasProfile ? "Update collection" : "Save collection"}
+        </button>
+      )}
+      {state.stage !== "idle" && (
+        <p className={s.status} data-stage={state.stage}>
+          {state.stage === "sign"
+            ? "Confirm in your wallet"
+            : state.stage === "submit"
+              ? "Writing to betanet"
+              : state.stage === "done"
+                ? "Saved."
+                : state.message}
+        </p>
+      )}
+    </div>
+  );
+}

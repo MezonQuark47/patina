@@ -12,6 +12,7 @@ import { LivePlate } from "@/components/plate/LivePlate";
 import { short } from "@/lib/format";
 import { useHoldings } from "@/wallet/useHoldings";
 import { useSession, useTx, type TxState } from "@/wallet/useSession";
+import { CollectionSettings } from "./CollectionSettings";
 import s from "./Studio.module.css";
 
 const NAMES_KEY = "patina.collection-names";
@@ -57,7 +58,7 @@ function StatusLine({ state, idle }: { state: TxState; idle?: string }) {
   );
 }
 
-export function Studio() {
+export function Studio({ usdMint }: { usdMint: string | null }) {
   const { address, thru, signIn } = useSession();
   const { data, reload } = useHoldings(address);
   const collectionTx = useTx();
@@ -177,6 +178,10 @@ export function Studio() {
           </button>
           <StatusLine state={collectionTx.state} />
         </div>
+
+        {current && (
+          <CollectionSettings key={current.address} collection={current} label={current.label} usdMint={usdMint} onSaved={reload} />
+        )}
       </aside>
 
       <div className={s.bench}>

@@ -129,3 +129,63 @@ export function decodeNftMint(data: Uint8Array): NftMint | null {
 }
 
 export const canOwnerTransfer = (nft: Nft) => (nft.flags & NFT_FLAG_OWNER_TRANSFER) !== 0n;
+
+export const COLLECTION_SIZE = 147;
+export const OFFER_SIZE = 123;
+export const VAULT_SIZE = 33;
+
+export type CollectionProfile = {
+  royaltyBps: number;
+  mint: string;
+  creator: string;
+  creatorUsd: string;
+  name: string | null;
+};
+
+export function decodeCollection(data: Uint8Array): CollectionProfile | null {
+  if (data.length !== COLLECTION_SIZE || data[0] !== 3) return null;
+  const r = new Reader(data);
+  r.u8();
+  const royaltyBps = r.u16();
+  const mint = r.key();
+  const creator = r.key();
+  const creatorUsd = r.key();
+  const raw = r.raw(48);
+  const end = raw.indexOf(0);
+  const name = new TextDecoder().decode(end === -1 ? raw : raw.subarray(0, end)).trim();
+  return { royaltyBps, mint, creator, creatorUsd, name: name || null };
+}
+
+export type Offer = {
+  open: boolean;
+  currency: Currency;
+  nft: string;
+  mint: string;
+  buyer: string;
+  price: bigint;
+  createdSlot: bigint;
+  expirySlot: bigint;
+};
+
+export function decodeOffer(data: Uint8Array): Offer | null {
+  if (data.length !== OFFER_SIZE || data[0] !== 4) return null;
+  const r = new Reader(data);
+  r.u8();
+  return {
+    open: r.u8() === 1,
+    currency: CURRENCY_BY_CODE[r.u8()] ?? "THRU",
+    nft: r.key(),
+    mint: r.key(),
+    buyer: r.key(),
+    price: r.u64(),
+    createdSlot: r.u64(),
+    expirySlot: r.u64(),
+  };
+}
+
+export function decodeVault(data: Uint8Array): { usdAccount: string } | null {
+  if (data.length !== VAULT_SIZE || data[0] !== 5) return null;
+  const r = new Reader(data);
+  r.u8();
+  return { usdAccount: r.key() };
+}

@@ -18,16 +18,25 @@ const LABEL: Record<ActivityRow["kind"], string> = {
   repriced: "Repriced",
   withdrawn: "Withdrawn",
   sold: "Sale",
+  offered: "Offer",
+  unoffered: "Offer pulled",
   moved: "Moved",
 };
 
-type Filter = "all" | "sold" | "listed" | "withdrawn";
+type Filter = "all" | "sold" | "listed" | "offered" | "withdrawn";
 
 export function ActivityList({ rows, filters = true, empty = "Nothing has happened here yet." }: { rows: ActivityRow[]; filters?: boolean; empty?: string }) {
   const [kind, setKind] = useState<Filter>("all");
 
   const shown = useMemo(
-    () => rows.filter((r) => kind === "all" || r.kind === kind || (kind === "listed" && r.kind === "repriced")),
+    () =>
+      rows.filter(
+        (r) =>
+          kind === "all" ||
+          r.kind === kind ||
+          (kind === "listed" && r.kind === "repriced") ||
+          (kind === "offered" && r.kind === "unoffered"),
+      ),
     [rows, kind],
   );
 
@@ -40,6 +49,7 @@ export function ActivityList({ rows, filters = true, empty = "Nothing has happen
               ["all", "Everything"],
               ["sold", "Sales"],
               ["listed", "Listings"],
+              ["offered", "Offers"],
               ["withdrawn", "Withdrawals"],
             ] as const
           ).map(([key, label]) => (
@@ -76,7 +86,7 @@ export function ActivityList({ rows, filters = true, empty = "Nothing has happen
                 <Link href={`/u/${r.actor}`} className={s.actor}>
                   <Avatar address={r.actor} size={22} />
                   <span>
-                    <small>{r.kind === "sold" ? "bought by" : "by"}</small> {short(r.actor)}
+                    <small>{r.kind === "sold" ? "bought by" : r.kind === "offered" ? "offered by" : "by"}</small> {short(r.actor)}
                   </span>
                 </Link>
                 <a href={explorer.tx(r.signature)} target="_blank" rel="noreferrer" className={s.when}>

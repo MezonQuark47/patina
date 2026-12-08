@@ -1,6 +1,6 @@
 # Patina
 
-A fixed-price NFT market on [Thru](https://thru.org). Pieces are listed in THRU or THRUSD, held by a per-piece listing account while on sale, and settled in one transaction: payment to the seller, a 2.5% fee to the treasury, and the piece to the buyer.
+An NFT market on [Thru](https://thru.org). Pieces are listed in THRU or THRUSD, held by a per-piece listing account while on sale, and settled in one transaction: payment to the seller, a 2.5% fee to the treasury, the creator's royalty, and the piece to the buyer. Anyone can also make an escrowed offer on any piece, listed or not.
 
 Runs on **betanet**.
 
@@ -8,6 +8,7 @@ Runs on **betanet**.
 | --- | --- |
 | Market program | `tag4KEg5EFpjiRDJ_QVCAu9EuY6scpvOHsUbxr-c8AkXCp` |
 | Market config | `taNcMcFqNruuIKBHNS31w5S9jw0cxagrXBqWs0BiHrBJkU` |
+| Offer vault | `taDLDhyBnT4kwa1XQbhuWRsgWKlgzOxgxDWwubvc2azlED` |
 | NFT program (Thru core) | `taNFTjOaeDBSPHNf0LVRWAkF4raUFQgrz0EQIgJd60ENb5` |
 
 ## Layout
@@ -25,6 +26,8 @@ app/scripts         betanet scripts: e2e run, demo seeding, config changes
 - `list` creates (or reuses) the listing account at `pda(market, nft)` and moves the NFT's ownership to it.
 - `buy` checks the exact price and currency the buyer signed for, pays the seller and the treasury through the EOA, wallet or token program, then has the listing release the NFT to the buyer.
 - `cancel` and `reprice` are seller-only. The listing keeps the last buyer, last price and sale count.
+- `set_collection` lets a collection's mint authority set a royalty (up to 10%) and an on-chain name. The profile lives at `pda(market, sha256("patina.collection" || mint))`; `buy` and `accept_offer` derive that address themselves, so the royalty cannot be skipped.
+- `make_offer` moves the offer into the vault (THRU onto the vault account, THRUSD into its token account). `accept_offer` pays out of the vault and moves the piece, whether it sits in the seller's wallet or in its listing. `cancel_offer` refunds the buyer; anyone may sweep an expired offer, and the money still only goes back to the buyer.
 
 The program reads its instruction bytes from the entry registers rather than the transaction body, so it behaves the same when the hosted wallet invokes it on a user's behalf.
 
@@ -58,7 +61,9 @@ thru abi codegen --files programs/market/patina_market.abi.yaml --language types
 ## Scripts
 
 ```bash
-npm run e2e                     # full list / reprice / buy / cancel run against betanet
+npm run e2e                     # list / reprice / buy / cancel against betanet
+npm run offers                  # vault, royalties, offers
+npm run seed:offers             # demo royalties and offers
 npm run seed                    # adds two demo collections to the shelf
 npm run configure -- <mint> 250 # switch the THRUSD mint or the fee (admin key only)
 ```
@@ -68,4 +73,5 @@ Script keys live in `app/.keys` and are betanet-only.
 ## Known gaps
 
 - The market currently settles THRUSD on a test mint (`PUSD`). Once the wallet's THRUSD mint is confirmed, run `npm run configure -- <mint>`.
-- Paying in THRU from a passkey wallet goes through the wallet program's `transfer`; it has not been exercised end to end yet. EOA payments are covered by `npm run e2e`.
+- Paying in THRU from a passkey wallet (buying or offering) goes through the wallet program's `transfer`; it has not been exercised end to end yet. EOA payments are covered by the scripts.
+- After switching the THRUSD mint, open a vault token account for the new mint and run `init_vault` again so new offers escrow there.
