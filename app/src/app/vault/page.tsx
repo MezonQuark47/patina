@@ -14,7 +14,7 @@ export default async function VaultPage() {
     <>
       <main>
         <PageHead
-          index="03"
+          index="04"
           kicker="The vault"
           title={
             <>

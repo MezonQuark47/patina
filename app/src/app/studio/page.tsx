@@ -11,7 +11,7 @@ export default function StudioPage() {
     <>
       <main>
         <PageHead
-          index="02"
+          index="03"
           kicker="The studio"
           title={
             <>

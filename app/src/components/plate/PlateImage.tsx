@@ -35,6 +35,10 @@ export function PlateImage({ seed, alt, size = 640, className }: { seed: string;
     return () => cancelAnimationFrame(id);
   }, [seed, size, src]);
 
-  // eslint-disable-next-line @next/next/no-img-element
-  return src ? <img src={src} alt={alt} className={className} draggable={false} /> : <div className={className} aria-label={alt} />;
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} className={className} draggable={false} />
+  ) : (
+    <span className={className} role="img" aria-label={alt} style={{ display: "block" }} />
+  );
 }

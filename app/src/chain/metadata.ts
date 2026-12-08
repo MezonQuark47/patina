@@ -6,9 +6,10 @@ export type PieceMeta = {
   /** Seed for a generative plate when the piece has no image of its own. */
   plate: string | null;
   json: string | null;
+  attributes: { type: string; value: string }[];
 };
 
-const empty: PieceMeta = { name: null, collection: null, description: null, image: null, plate: null, json: null };
+const empty: PieceMeta = { name: null, collection: null, description: null, image: null, plate: null, json: null, attributes: [] };
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i;
 
 /** Patina-minted plates pack everything into the 256-byte URI slot. */
@@ -29,6 +30,12 @@ function fromJson(raw: unknown): PieceMeta {
     collection: str(o.collection) ?? str((o.collection as Record<string, unknown> | undefined)?.name),
     description: str(o.description),
     image: str(o.image) ?? str(o.image_url),
+    attributes: Array.isArray(o.attributes)
+      ? o.attributes
+          .map((a: Record<string, unknown>) => ({ type: String(a.trait_type ?? a.type ?? ""), value: String(a.value ?? "") }))
+          .filter((a) => a.type && a.value)
+          .slice(0, 24)
+      : [],
   };
 }
 

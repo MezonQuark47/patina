@@ -1,0 +1,39 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+const subscribe = (tick: () => void) => {
+  const id = setInterval(tick, 30_000);
+  return () => clearInterval(id);
+};
+const bucket = () => Math.floor(Date.now() / 30_000);
+const onServer = () => null;
+
+const UNITS: [number, string][] = [
+  [60, "s"],
+  [60, "m"],
+  [24, "h"],
+  [30, "d"],
+  [12, "mo"],
+];
+
+export function ago(ms: number, now = Date.now()) {
+  let v = Math.max(0, (now - ms) / 1000);
+  if (v < 45) return "just now";
+  for (const [size, unit] of UNITS) {
+    if (v < size) return `${Math.floor(v)}${unit} ago`;
+    v /= size;
+  }
+  return `${Math.floor(v)}y ago`;
+}
+
+/** Relative time, rendered only in the browser so the server and client never disagree. */
+export function Ago({ at, fallback }: { at: number | null; fallback?: string }) {
+  const tick = useSyncExternalStore(subscribe, bucket, onServer);
+  if (at === null) return <>{fallback ?? "—"}</>;
+  return (
+    <time dateTime={new Date(at).toISOString()} title={tick === null ? undefined : new Date(at).toLocaleString()}>
+      {tick === null ? (fallback ?? "") : ago(at)}
+    </time>
+  );
+}

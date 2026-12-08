@@ -58,7 +58,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
           <p className={s.kicker}>
             <Link href="/market">Market</Link>
             <span>/</span>
-            {piece.meta.collection ?? "Unnamed collection"}
+            <Link href={`/collection/${piece.mint}`}>{piece.meta.collection ?? "Unnamed collection"}</Link>
             <span>/</span>
             No. {piece.id}
           </p>
@@ -69,9 +69,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
             <div>
               <dt>{open ? "Seller" : "Owner"}</dt>
               <dd>
-                <a href={explorer.address(open ? listing!.seller : piece.owner)} target="_blank" rel="noreferrer">
-                  {short(open ? listing!.seller : piece.owner, 6, 6)}
-                </a>
+                <Link href={`/u/${open ? listing!.seller : piece.owner}`}>{short(open ? listing!.seller : piece.owner, 6, 6)}</Link>
               </dd>
             </div>
             <div>
@@ -107,7 +105,13 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                     <span className={s.verb} data-kind={m.kind}>
                       {VERB[m.kind]}
                     </span>
-                    <span className={s.who}>{m.actor ? short(m.actor) : "—"}</span>
+                    {m.actor ? (
+                      <Link href={`/u/${m.actor}`} className={s.who}>
+                        {short(m.actor)}
+                      </Link>
+                    ) : (
+                      <span className={s.who}>—</span>
+                    )}
                     <span className={s.amt}>{m.price && m.currency ? `${fromRaw(BigInt(m.price), m.currency)} ${m.currency}` : ""}</span>
                     <a className={s.slot} href={explorer.tx(m.signature)} target="_blank" rel="noreferrer">
                       slot {slot(m.slot)}

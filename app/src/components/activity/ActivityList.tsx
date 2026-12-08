@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import { fromRaw } from "@/chain/amount";
+import { explorer } from "@/chain/network";
+import type { ActivityRow } from "@/chain/server";
+import { Artwork } from "@/components/piece/Artwork";
+import { Ago } from "@/components/shell/Ago";
+import { Avatar } from "@/components/shell/Avatar";
+import { short, slot } from "@/lib/format";
+import s from "./ActivityList.module.css";
+
+const LABEL: Record<ActivityRow["kind"], string> = {
+  minted: "Cast",
+  listed: "Listed",
+  repriced: "Repriced",
+  withdrawn: "Withdrawn",
+  sold: "Sale",
+  moved: "Moved",
+};
+
+type Filter = "all" | "sold" | "listed" | "withdrawn";
+
+export function ActivityList({ rows, filters = true, empty = "Nothing has happened here yet." }: { rows: ActivityRow[]; filters?: boolean; empty?: string }) {
+  const [kind, setKind] = useState<Filter>("all");
+
+  const shown = useMemo(
+    () => rows.filter((r) => kind === "all" || r.kind === kind || (kind === "listed" && r.kind === "repriced")),
+    [rows, kind],
+  );
+
+  return (
+    <div className={s.wrap}>
+      {filters && (
+        <div className={s.filters} role="radiogroup" aria-label="Event type">
+          {(
+            [
+              ["all", "Everything"],
+              ["sold", "Sales"],
+              ["listed", "Listings"],
+              ["withdrawn", "Withdrawals"],
+            ] as const
+          ).map(([key, label]) => (
+            <button key={key} role="radio" aria-checked={kind === key} onClick={() => setKind(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {shown.length ? (
+        <ol className={s.list}>
+          {shown.map((r) => {
+            const name = r.piece?.meta.name ?? `Piece ${short(r.nft)}`;
+            return (
+              <li key={`${r.signature}-${r.kind}-${r.nft}`} className={s.row} data-kind={r.kind}>
+                <span className={s.kind}>{LABEL[r.kind]}</span>
+                <Link href={`/item/${r.nft}`} className={s.piece}>
+                  <span className={s.thumb}>{r.piece && <Artwork meta={r.piece.meta} address={r.piece.address} size={120} alt="" />}</span>
+                  <span className={s.names}>
+                    <b>{name}</b>
+                    <small>{r.piece?.meta.collection ?? "Unnamed collection"}</small>
+                  </span>
+                </Link>
+                <span className={s.price}>
+                  {r.currency ? (
+                    <>
+                      {fromRaw(BigInt(r.price), r.currency)} <small>{r.currency}</small>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </span>
+                <Link href={`/u/${r.actor}`} className={s.actor}>
+                  <Avatar address={r.actor} size={22} />
+                  <span>
+                    <small>{r.kind === "sold" ? "bought by" : "by"}</small> {short(r.actor)}
+                  </span>
+                </Link>
+                <a href={explorer.tx(r.signature)} target="_blank" rel="noreferrer" className={s.when}>
+                  <Ago at={r.at} fallback={`slot ${slot(r.slot)}`} />
+                </a>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className={s.empty}>{empty}</p>
+      )}
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import s from "./Masthead.module.css";
 
 const NAV = [
   { href: "/market", label: "Market" },
+  { href: "/activity", label: "Activity" },
   { href: "/studio", label: "Studio" },
   { href: "/vault", label: "Vault" },
 ];

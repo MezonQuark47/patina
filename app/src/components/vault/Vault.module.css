@@ -173,3 +173,8 @@
   font-style: italic;
   font-size: 24px;
 }
+
+.links {
+  display: flex;
+  gap: 18px;
+}

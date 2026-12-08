@@ -169,16 +169,4 @@ export function createPlateRenderer(canvas: HTMLCanvasElement, preserve = false)
   };
 }
 
-/** Turns any string into the three seed offsets and a warmth the shader reads. */
-export function seedFrom(text: string): { seed: [number, number, number]; warm: number; oxidation: number } {
-  let h = 2166136261;
-  const next = () => {
-    for (let i = 0; i < text.length; i++) {
-      h ^= text.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    h ^= h >>> 13;
-    return ((h >>> 0) % 10_000) / 10_000;
-  };
-  return { seed: [next(), next(), next()], warm: next(), oxidation: 0.42 + next() * 0.46 };
-}
+export { seedFrom } from "@/lib/plate-params";

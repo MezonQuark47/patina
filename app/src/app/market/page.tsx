@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
-import { getOpenListings, getRecentSales } from "@/chain/server";
+import { getCollections, getOpenListings, getRecentSales } from "@/chain/server";
+import { CollectionStrip } from "@/components/market/CollectionStrip";
 import { MarketGrid } from "@/components/market/MarketGrid";
 import { Colophon } from "@/components/shell/Colophon";
 import { PageHead } from "@/components/shell/PageHead";
@@ -9,9 +10,10 @@ export const metadata: Metadata = { title: "Market" };
 export const dynamic = "force-dynamic";
 
 export default async function MarketPage() {
-  const [listings, sold] = await Promise.all([
+  const [listings, sold, collections] = await Promise.all([
     getOpenListings().catch(() => []),
     getRecentSales().catch(() => []),
+    getCollections().catch(() => []),
   ]);
 
   return (
@@ -31,6 +33,7 @@ export default async function MarketPage() {
             chose. Prices are fixed; there is no bidding and no waiting.
           </p>
         </PageHead>
+        <CollectionStrip collections={collections} />
         <MarketGrid listings={listings} soldCount={sold.reduce((n, l) => n + Number(l.sales), 0)} />
       </main>
       <Colophon />

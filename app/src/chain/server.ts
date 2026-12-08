@@ -18,6 +18,7 @@ import {
 } from "./accounts";
 import { listingAddress, marketConfigAddress, nftAddress } from "./addresses";
 import { resolveMeta, type PieceMeta } from "./metadata";
+import { rarityScore, tally, traitsOf, type Trait, type TraitTable } from "./traits";
 import { CURRENCY_BY_CODE, PROGRAM, RPC_URL, type Currency } from "./network";
 
 const thru = createThruClient({ baseUrl: RPC_URL, apiKey: process.env.THRU_API_KEY });
@@ -94,6 +95,7 @@ export type Piece = {
   owner: string;
   uri: string;
   meta: PieceMeta;
+  traits: Trait[];
   transferable: boolean;
 };
 
@@ -111,13 +113,15 @@ async function loadPiece(address: string, known?: Raw | null): Promise<Piece | n
   if (!acc || acc.owner !== PROGRAM.nft || acc.data.length !== NFT_SIZE) return null;
   const nft = decodeNft(acc.data);
   if (!nft) return null;
+  const meta = await resolveMeta(nft.uri);
   return {
     address,
     mint: nft.mint,
     id: nft.id.toString(),
     owner: nft.owner,
     uri: nft.uri,
-    meta: await resolveMeta(nft.uri),
+    meta,
+    traits: traitsOf(meta, address),
     transferable: (nft.flags & 1n) !== 0n,
   };
 }
@@ -170,6 +174,7 @@ export async function getRecentSales(limit = 12): Promise<ListingView[]> {
 export type Mark = {
   signature: string;
   slot: string;
+  at: number | null;
   kind: "minted" | "listed" | "repriced" | "withdrawn" | "sold" | "moved";
   actor: string | null;
   price: string | null;
@@ -178,33 +183,62 @@ export type Mark = {
 
 const EVENT_KIND: Record<number, Mark["kind"]> = { 1: "listed", 2: "repriced", 3: "withdrawn", 4: "sold" };
 
+type MarketEvent = { kind: Mark["kind"]; currency: Currency | null; nft: string; actor: string; price: string };
+
+function decodeEvent(p: Uint8Array): MarketEvent | null {
+  if (p.length !== 74 || !EVENT_KIND[p[0]]) return null;
+  return {
+    kind: EVENT_KIND[p[0]],
+    currency: CURRENCY_BY_CODE[p[1]] ?? null,
+    nft: encodeAddress(p.subarray(2, 34)),
+    actor: encodeAddress(p.subarray(34, 66)),
+    price: new DataView(p.buffer, p.byteOffset, p.byteLength).getBigUint64(66, true).toString(),
+  };
+}
+
+type Clock = { slot: number; ms: number; msPerSlot: number };
+
+/**
+ * Blocks carry no production time, but every account remembers the timestamp
+ * of the slot that last wrote it. The market config gives one fixed point,
+ * the current height another; slots in between are interpolated.
+ */
+function clock(): Promise<Clock | null> {
+  return cached("clock", 30_000, async () => {
+    const [acc, height] = await Promise.all([
+      retry(() => thru.accounts.get(marketConfigAddress())).catch(() => null),
+      retry(() => thru.blocks.getBlockHeight()).catch(() => null),
+    ]);
+    const ctx = acc?.versionContext;
+    if (!ctx?.slot || !ctx.blockTimestampNs || !height) return null;
+    const slot = Number(ctx.slot);
+    const ms = Number(ctx.blockTimestampNs / 1_000_000n);
+    const now = Date.now();
+    const span = Number(height.finalized) - slot;
+    return { slot, ms, msPerSlot: span > 0 ? (now - ms) / span : 150 };
+  });
+}
+
+const timeOf = (c: Clock | null, slot: string | bigint | undefined) =>
+  c && slot !== undefined && slot !== "" ? Math.round(c.ms + (Number(slot) - c.slot) * c.msPerSlot) : null;
+
 async function provenance(nft: string): Promise<Mark[]> {
-  const list = await retry(() =>
-    thru.transactions.listForAccount(nft, { page: new PageRequest({ pageSize: 40 }) }),
-  ).catch(() => null);
+  const [list, c] = await Promise.all([
+    retry(() => thru.transactions.listForAccount(nft, { page: new PageRequest({ pageSize: 40 }) })).catch(() => null),
+    clock(),
+  ]);
   if (!list) return [];
 
   const marks: Mark[] = [];
   for (const tx of list.transactions) {
     const signature = tx.getSignature()?.toThruFmt() ?? "";
-    const events = tx.executionResult?.events ?? [];
-    const ours = events
-      .map((e) => e.payload)
-      .filter((p) => p.length === 74 && EVENT_KIND[p[0]]);
-    if (ours.length) {
-      for (const p of ours) {
-        const view = new DataView(p.buffer, p.byteOffset, p.byteLength);
-        marks.push({
-          signature,
-          slot: String(tx.slot ?? ""),
-          kind: EVENT_KIND[p[0]],
-          currency: CURRENCY_BY_CODE[p[1]] ?? null,
-          actor: encodeAddress(p.subarray(34, 66)),
-          price: view.getBigUint64(66, true).toString(),
-        });
-      }
+    const slot = String(tx.slot ?? "");
+    const at = timeOf(c, tx.slot);
+    const events = (tx.executionResult?.events ?? []).map((e) => decodeEvent(e.payload)).filter((e) => e !== null);
+    if (events.length) {
+      for (const e of events) marks.push({ signature, slot, at, kind: e.kind, currency: e.currency, actor: e.actor, price: e.price });
     } else {
-      marks.push({ signature, slot: String(tx.slot ?? ""), kind: "moved", actor: tx.feePayer.toThruFmt(), price: null, currency: null });
+      marks.push({ signature, slot, at, kind: "moved", actor: tx.feePayer.toThruFmt(), price: null, currency: null });
     }
   }
   marks.sort((a, b) => Number(BigInt(a.slot || "0") - BigInt(b.slot || "0")));
@@ -239,7 +273,7 @@ export function getPiece(address: string): Promise<PieceDetail | null> {
   });
 }
 
-export async function getCollectionPieces(mint: string, max = 60): Promise<Piece[]> {
+export async function getCollectionPieces(mint: string, max = 240): Promise<Piece[]> {
   return cached(`collection:${mint}`, 8_000, async () => {
     const acc = await raw(mint);
     const m = acc && decodeNftMint(acc.data);
@@ -307,4 +341,148 @@ export function getHeight(): Promise<string | null> {
     const h = await retry(() => thru.blocks.getBlockHeight()).catch(() => null);
     return h ? h.finalized.toString() : null;
   });
+}
+
+export type ActivityRow = MarketEvent & {
+  signature: string;
+  slot: string;
+  at: number | null;
+  piece: Piece | null;
+};
+
+/** Every list, reprice, withdrawal and sale goes through the market program, so its history is the feed. */
+export function getActivity(): Promise<ActivityRow[]> {
+  return cached("activity", 8_000, async () => {
+    const [list, c] = await Promise.all([
+      retry(() => thru.transactions.listForAccount(PROGRAM.market, { page: new PageRequest({ pageSize: 100 }) })),
+      clock(),
+    ]);
+
+    const rows: Omit<ActivityRow, "piece">[] = [];
+    for (const tx of list.transactions) {
+      const signature = tx.getSignature()?.toThruFmt() ?? "";
+      for (const ev of tx.executionResult?.events ?? []) {
+        const e = decodeEvent(ev.payload);
+        if (e) rows.push({ ...e, signature, slot: String(tx.slot ?? ""), at: timeOf(c, tx.slot) });
+      }
+    }
+    rows.sort((a, b) => Number(BigInt(b.slot || "0") - BigInt(a.slot || "0")));
+
+    const pieces = new Map<string, Piece | null>();
+    await pool([...new Set(rows.map((r) => r.nft))], 8, async (nft) => pieces.set(nft, await piece(nft)));
+    return rows.map((r) => ({ ...r, piece: pieces.get(r.nft) ?? null }));
+  });
+}
+
+type Pair = { THRU: string | null; THRUSD: string | null };
+
+const minOf = (values: bigint[]) => (values.length ? values.reduce((a, b) => (b < a ? b : a)).toString() : null);
+const sumOf = (values: bigint[]) => values.reduce((a, b) => a + b, 0n).toString();
+
+export type CollectionItem = Piece & {
+  listing: { address: string; price: string; currency: Currency; seller: string } | null;
+  holder: string;
+  rank: number;
+};
+
+export type CollectionDetail = {
+  address: string;
+  name: string | null;
+  authority: string;
+  minted: number;
+  items: CollectionItem[];
+  traits: TraitTable;
+  stats: { listed: number; owners: number; sales: number; floor: Pair; volume: Pair };
+};
+
+export function getCollection(mint: string): Promise<CollectionDetail | null> {
+  return cached(`collection-detail:${mint}`, 8_000, async () => {
+    const acc = await raw(mint);
+    const m = acc && acc.owner === PROGRAM.nft ? decodeNftMint(acc.data) : null;
+    if (!m) return null;
+
+    const [pieces, listings, activity] = await Promise.all([
+      getCollectionPieces(mint),
+      allListings(),
+      getActivity().catch(() => [] as ActivityRow[]),
+    ]);
+
+    const open = new Map(listings.filter((l) => l.open && l.mint === mint).map((l) => [l.nft, l]));
+    const table = tally(pieces.map((p) => p.traits));
+
+    const scored = pieces.map((p) => ({ p, score: rarityScore(p.traits, table, pieces.length) }));
+    const ranks = new Map([...scored].sort((a, b) => b.score - a.score).map((x, i) => [x.p.address, i + 1]));
+
+    const items: CollectionItem[] = pieces.map((p) => {
+      const l = open.get(p.address);
+      return {
+        ...p,
+        listing: l ? { address: l.address, price: l.price, currency: l.currency, seller: l.seller } : null,
+        holder: l ? l.seller : p.owner,
+        rank: ranks.get(p.address) ?? pieces.length,
+      };
+    });
+
+    const sold = activity.filter((a) => a.kind === "sold" && a.piece?.mint === mint);
+    const openRows = [...open.values()];
+    const floorIn = (c: Currency) => minOf(openRows.filter((l) => l.currency === c).map((l) => BigInt(l.price)));
+    const volumeIn = (c: Currency) => sumOf(sold.filter((a) => a.currency === c).map((a) => BigInt(a.price)));
+
+    return {
+      address: mint,
+      name: pieces.find((p) => p.meta.collection)?.meta.collection ?? null,
+      authority: m.authority,
+      minted: Number(m.supply),
+      items,
+      traits: table,
+      stats: {
+        listed: open.size,
+        owners: new Set(items.map((i) => i.holder)).size,
+        sales: sold.length,
+        floor: { THRU: floorIn("THRU"), THRUSD: floorIn("THRUSD") },
+        volume: { THRU: volumeIn("THRU"), THRUSD: volumeIn("THRUSD") },
+      },
+    };
+  });
+}
+
+export type CollectionSummary = {
+  address: string;
+  name: string | null;
+  listed: number;
+  floor: Pair;
+  cover: Piece;
+};
+
+export function getCollections(): Promise<CollectionSummary[]> {
+  return cached("collections", 10_000, async () => {
+    const listings = await allListings();
+    const byMint = new Map<string, ListingView[]>();
+    for (const l of listings) byMint.set(l.mint, [...(byMint.get(l.mint) ?? []), l]);
+
+    return [...byMint.entries()]
+      .map(([address, rows]) => {
+        const open = rows.filter((r) => r.open);
+        const floorIn = (c: Currency) => minOf(open.filter((r) => r.currency === c).map((r) => BigInt(r.price)));
+        return {
+          address,
+          name: rows.find((r) => r.piece.meta.collection)?.piece.meta.collection ?? null,
+          listed: open.length,
+          floor: { THRU: floorIn("THRU"), THRUSD: floorIn("THRUSD") },
+          cover: (open[0] ?? rows[0]).piece,
+        };
+      })
+      .sort((a, b) => b.listed - a.listed);
+  });
+}
+
+export type Profile = Holdings & { activity: ActivityRow[] };
+
+export async function getProfile(address: string): Promise<Profile> {
+  const [holdings, activity] = await Promise.all([getHoldings(address), getActivity().catch(() => [] as ActivityRow[])]);
+  const mine = new Set([...holdings.held.map((p) => p.address), ...holdings.listed.map((l) => l.nft)]);
+  return {
+    ...holdings,
+    activity: activity.filter((a) => a.actor === address || mine.has(a.nft)).slice(0, 60),
+  };
 }

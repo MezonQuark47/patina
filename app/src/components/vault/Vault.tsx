@@ -76,15 +76,20 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
           <a className={s.addr} href={explorer.address(address)} target="_blank" rel="noreferrer">
             {short(address, 8, 8)}
           </a>
-          <button
-            className={s.small}
-            onClick={() => {
-              setRefresh((n) => n + 1);
-              reload();
-            }}
-          >
-            Refresh
-          </button>
+          <span className={s.links}>
+            <Link className={s.small} href={`/u/${address}`}>
+              Public page →
+            </Link>
+            <button
+              className={s.small}
+              onClick={() => {
+                setRefresh((n) => n + 1);
+                reload();
+              }}
+            >
+              Refresh
+            </button>
+          </span>
         </div>
       </div>
       {funding && <p className={s.notice}>{funding}</p>}
@@ -137,9 +142,9 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
               <li key={c.address}>
                 <span className={s.collName}>{c.name ?? "Unnamed collection"}</span>
                 <span className={s.muted}>{c.supply} cast</span>
-                <a href={explorer.address(c.address)} target="_blank" rel="noreferrer" className={s.small}>
+                <Link href={`/collection/${c.address}`} className={s.small}>
                   {short(c.address)} →
-                </a>
+                </Link>
                 <Link href="/studio" className={s.small}>
                   Cast more
                 </Link>
