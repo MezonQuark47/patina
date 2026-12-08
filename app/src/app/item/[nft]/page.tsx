@@ -5,9 +5,14 @@ import { notFound } from "next/navigation";
 import { fromRaw } from "@/chain/amount";
 import { explorer } from "@/chain/network";
 import { getConfig, getPiece, type Mark } from "@/chain/server";
+import { GiftPanel } from "@/components/item/GiftPanel";
+import { PriceHistory } from "@/components/item/PriceHistory";
+import { ShareBar } from "@/components/item/ShareBar";
 import { TradePanel } from "@/components/item/TradePanel";
+import { TraitGrid } from "@/components/item/TraitGrid";
 import { Artwork } from "@/components/piece/Artwork";
-import { pieceName } from "@/components/piece/PieceCard";
+import { PieceCard, pieceName } from "@/components/piece/PieceCard";
+import { Ago } from "@/components/shell/Ago";
 import { Colophon } from "@/components/shell/Colophon";
 import { accession, short, slot } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
@@ -37,7 +42,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
   const [detail, config] = await Promise.all([getPiece(nft), getConfig().catch(() => null)]);
   if (!detail) notFound();
 
-  const { piece, listing, collection, marks } = detail;
+  const { piece, listing, collection, marks, rank, traits, related } = detail;
   const name = pieceName(piece);
   const open = listing?.open ?? false;
 
@@ -63,6 +68,14 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
             No. {piece.id}
           </p>
           <h1 className={s.name}>{name}</h1>
+          <div className={s.under}>
+            {rank && (
+              <span className={s.rank}>
+                Rank {rank.position} <small>of {rank.of}</small>
+              </span>
+            )}
+            <ShareBar address={piece.address} name={name} />
+          </div>
           {piece.meta.description && <p className={s.desc}>{piece.meta.description}</p>}
 
           <dl className={s.people}>
@@ -96,6 +109,20 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
             config={config ? { feeBps: config.feeBps, treasury: config.treasury, treasuryUsd: config.treasuryUsd, usdMint: config.usdMint } : null}
           />
 
+          <GiftPanel piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name }} />
+
+          {traits.length > 0 && (
+            <section className={s.block}>
+              <h2 className={s.h2}>Traits</h2>
+              <TraitGrid traits={traits} collection={piece.mint} />
+            </section>
+          )}
+
+          <section className={s.block}>
+            <h2 className={s.h2}>Price history</h2>
+            <PriceHistory marks={marks} />
+          </section>
+
           <section className={s.block}>
             <h2 className={s.h2}>Provenance</h2>
             {marks.length ? (
@@ -114,7 +141,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                     )}
                     <span className={s.amt}>{m.price && m.currency ? `${fromRaw(BigInt(m.price), m.currency)} ${m.currency}` : ""}</span>
                     <a className={s.slot} href={explorer.tx(m.signature)} target="_blank" rel="noreferrer">
-                      slot {slot(m.slot)}
+                      <Ago at={m.at} fallback={`slot ${slot(m.slot)}`} />
                     </a>
                   </li>
                 ))}
@@ -156,6 +183,19 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
           </section>
         </article>
       </main>
+      {related.length > 0 && (
+        <section className={s.related}>
+          <header className={s.relatedHead}>
+            <h2 className={s.h2}>More from {collection?.name ?? "this collection"}</h2>
+            <Link href={`/collection/${piece.mint}`}>The whole collection →</Link>
+          </header>
+          <div className={s.relatedGrid}>
+            {related.map((r) => (
+              <PieceCard key={r.address} piece={r} price={r.listing?.price} currency={r.listing?.currency} rank={r.rank} note={r.listing ? undefined : "Not listed"} />
+            ))}
+          </div>
+        </section>
+      )}
       <Colophon />
     </>
   );

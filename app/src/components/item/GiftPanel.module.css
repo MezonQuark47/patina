@@ -1,0 +1,111 @@
+.toggle {
+  justify-self: start;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bone-dim);
+}
+
+.toggle:hover {
+  color: var(--copper-hot);
+}
+
+.panel {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px dashed var(--rule-strong);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field span {
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+
+.field input {
+  height: 42px;
+  padding: 0 12px;
+  background: var(--ink-2);
+  border: 1px solid var(--rule-strong);
+  outline: none;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+}
+
+.field input:focus {
+  border-color: var(--copper);
+}
+
+.warn {
+  margin: 0;
+  font-size: 13px;
+  color: #f0b195;
+}
+
+.confirm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.confirm p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 14px;
+  color: var(--bone-2);
+}
+
+.go,
+.cancel {
+  height: 42px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.go {
+  background: var(--bone);
+  color: var(--ink);
+}
+
+.go:disabled {
+  background: var(--ink-3);
+  color: var(--bone-faint);
+  cursor: not-allowed;
+}
+
+.cancel {
+  border: 1px solid var(--rule-strong);
+  color: var(--bone-dim);
+}
+
+.status {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--bone-2);
+}
+
+.status[data-stage="error"] {
+  color: #f0b195;
+}
+
+.status[data-stage="done"] {
+  color: var(--verdigris);
+}
+
+.status a {
+  color: var(--copper-hot);
+}

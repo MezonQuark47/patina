@@ -10,9 +10,11 @@ import { PieceCard } from "@/components/piece/PieceCard";
 import { short } from "@/lib/format";
 import { useHoldings } from "@/wallet/useHoldings";
 import { useBalances, useSession } from "@/wallet/useSession";
+import { useWatchlist } from "@/wallet/useWatchlist";
+import { Watching } from "./Watching";
 import s from "./Vault.module.css";
 
-type Tab = "held" | "listed" | "collections";
+type Tab = "held" | "listed" | "collections" | "watching";
 
 export function Vault({ usdMint }: { usdMint: string | null }) {
   const { address, signIn } = useSession();
@@ -22,6 +24,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
   const { data, loading, error, reload } = useHoldings(address);
   const [tab, setTab] = useState<Tab>("held");
   const [funding, setFunding] = useState<string | null>(null);
+  const { list: watched } = useWatchlist();
 
   if (!address) {
     return (
@@ -45,7 +48,12 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
     }
   };
 
-  const counts = { held: data?.held.length ?? 0, listed: data?.listed.length ?? 0, collections: data?.collections.length ?? 0 };
+  const counts = {
+    held: data?.held.length ?? 0,
+    listed: data?.listed.length ?? 0,
+    collections: data?.collections.length ?? 0,
+    watching: watched.length,
+  };
 
   return (
     <section className={s.vault}>
@@ -100,6 +108,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
             ["held", "In your wallet"],
             ["listed", "On the shelf"],
             ["collections", "Your collections"],
+            ["watching", "Watching"],
           ] as const
         ).map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
@@ -107,6 +116,8 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
           </button>
         ))}
       </div>
+
+      {tab === "watching" && <Watching />}
 
       {error && <p className={s.notice}>{error}</p>}
       {loading && !data && <p className={s.muted}>Reading your history from betanet…</p>}

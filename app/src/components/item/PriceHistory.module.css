@@ -1,0 +1,139 @@
+.chart {
+  display: grid;
+  gap: 10px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: var(--bone-dim);
+}
+
+.ask,
+.sold {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+}
+
+.ask {
+  border-radius: 50%;
+  background: #c27b4e;
+}
+
+.sold {
+  margin-left: 10px;
+  background: #41a98c;
+  transform: rotate(45deg);
+}
+
+.switch {
+  display: flex;
+  border: 1px solid var(--rule);
+}
+
+.switch button {
+  height: 26px;
+  padding: 0 10px;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--bone-dim);
+}
+
+.switch button[aria-checked="true"] {
+  background: var(--bone);
+  color: var(--ink);
+}
+
+.plot {
+  position: relative;
+  width: 100%;
+}
+
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--bone-faint);
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  text-anchor: end;
+  dominant-baseline: middle;
+}
+
+.line {
+  fill: none;
+  stroke: #c27b4e;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.cross {
+  stroke: var(--bone-faint);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.askMark {
+  fill: #c27b4e;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.saleMark {
+  fill: #41a98c;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.tip {
+  position: absolute;
+  display: grid;
+  gap: 2px;
+  min-width: 160px;
+  padding: 8px 12px;
+  background: var(--ink-2);
+  border: 1px solid var(--rule-strong);
+  pointer-events: none;
+  font-size: 12.5px;
+}
+
+.tip b {
+  font-family: var(--font-mono), monospace;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--bone);
+}
+
+.tip span {
+  color: var(--bone-dim);
+}
+
+.none {
+  margin: 0;
+  font-size: 14px;
+  color: var(--bone-dim);
+}
+
+.none b {
+  font-weight: 500;
+  color: var(--bone);
+}

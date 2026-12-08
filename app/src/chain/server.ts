@@ -246,31 +246,56 @@ async function provenance(nft: string): Promise<Mark[]> {
   return marks;
 }
 
+export type TraitStat = Trait & { count: number; share: number };
+
 export type PieceDetail = {
   piece: Piece;
   listing: ListingView | null;
-  collection: { address: string; authority: string; supply: string; nextId: string } | null;
+  collection: { address: string; authority: string; supply: string; nextId: string; name: string | null } | null;
   marks: Mark[];
+  rank: { position: number; of: number } | null;
+  traits: TraitStat[];
+  related: CollectionItem[];
 };
 
 export function getPiece(address: string): Promise<PieceDetail | null> {
   return cached(`detail:${address}`, 4_000, async () => {
     const p = await loadPiece(address);
     if (!p) return null;
-    const [listingAcc, mintAcc, marks] = await Promise.all([
+    const [listingAcc, marks, coll] = await Promise.all([
       raw(listingAddress(address)),
-      raw(p.mint),
       provenance(address),
+      getCollection(p.mint).catch(() => null),
     ]);
     const l = listingAcc?.owner === PROGRAM.market ? decodeListing(listingAcc.data) : null;
-    const m = mintAcc && mintAcc.data.length === NFT_MINT_SIZE ? decodeNftMint(mintAcc.data) : null;
+    const total = coll?.items.length ?? 0;
+    const self = coll?.items.find((i) => i.address === address);
+
+    const related = (coll?.items ?? [])
+      .filter((i) => i.address !== address)
+      .sort((a, b) => Number(Boolean(b.listing)) - Number(Boolean(a.listing)) || Math.abs(Number(a.id) - Number(p.id)) - Math.abs(Number(b.id) - Number(p.id)))
+      .slice(0, 6);
+
     return {
       piece: p,
       listing: l ? viewOf(listingAddress(address), l, p) : null,
-      collection: m ? { address: p.mint, authority: m.authority, supply: m.supply.toString(), nextId: m.nextId.toString() } : null,
+      collection: coll
+        ? { address: p.mint, authority: coll.authority, supply: String(coll.minted), nextId: String(total), name: coll.name }
+        : null,
       marks,
+      rank: self && total > 1 ? { position: self.rank, of: total } : null,
+      traits: p.traits.map((tr) => {
+        const count = coll?.traits[tr.type]?.[tr.value] ?? 1;
+        return { ...tr, count, share: total ? count / total : 1 };
+      }),
+      related,
     };
   });
+}
+
+export async function getPiecesByAddress(addresses: string[]): Promise<Piece[]> {
+  const rows = await pool(addresses.slice(0, 24), 8, (a) => piece(a));
+  return rows.filter((p): p is Piece => p !== null);
 }
 
 export async function getCollectionPieces(mint: string, max = 240): Promise<Piece[]> {
