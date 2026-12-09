@@ -36,7 +36,7 @@ app/scripts         betanet scripts: e2e run, demo seeding, config changes
 - `settle_auction` is open to anyone once the close has passed. With a bid, the vault pays the seller, the fee and the royalty, and the piece goes to the winner; without one, the piece goes back to the seller.
 - `cancel_auction` is the seller's, and only until the first bid.
 
-`npm run settle` settles every auction whose bidding has closed.
+With `PATINA_KEEPER_KEY` (a hex private key) in `app/.env.local`, the running server settles closed auctions itself every twenty seconds; `src/instrumentation.ts` starts the loop and the key only pays for the transactions. `npm run settle` runs one such pass by hand. On a host without a long-running process, call that pass from a scheduled job instead.
 
 ## Live updates and notices
 
@@ -67,7 +67,7 @@ npm run dev            # http://localhost:3000
 npm run dev:https      # passkeys stay inside the wallet iframe; asks to trust a local CA once
 ```
 
-`app/.env.local` holds `THRU_API_KEY` for server-side reads. It is only used by route handlers and server components and never shipped to the browser.
+`app/.env.local` holds `THRU_API_KEY` for server-side reads and, optionally, `PATINA_KEEPER_KEY` for settling auctions. Both are only read on the server and never shipped to the browser.
 
 ## Program
 
@@ -93,7 +93,7 @@ npm run offers                  # vault, royalties, offers
 npm run seed:offers             # demo royalties and offers
 npm run batch                   # the cart and bulk-tool builders, end to end
 npm run auctions                # auctions in both currencies, refunds, reverts, settlement
-npm run settle                  # settle every auction past its close
+npm run settle                  # one keeper pass: settle every auction past its close
 npm run seed                    # adds two demo collections to the shelf
 npm run configure -- <mint> 250 # change the fee (admin key only)
 npm run migrate:usd -- <mint>   # report what moving the dollar side to <mint> touches; add --apply to do it
@@ -112,4 +112,3 @@ Escrowed offers can only be refunded in the mint the config currently names, so 
 - Paying in THRU from a passkey wallet (buying or offering) goes through the wallet program's `transfer`; it has not been exercised end to end yet. EOA payments are covered by the scripts.
 - Signing sessions (cart checkout, bulk listing) have not been run from a passkey wallet yet. The builders they send are covered by `npm run batch`.
 - Auctions have been run end to end with script keys (`npm run auctions`), not yet from a passkey wallet. A THRU refund to an outbid passkey wallet goes through the same vault transfer as an offer refund.
-- Nothing settles auctions on its own yet: the winner, the seller or anyone else presses Settle on the piece page, or `npm run settle` sweeps them.
