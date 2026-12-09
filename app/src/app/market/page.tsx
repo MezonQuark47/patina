@@ -6,6 +6,7 @@ import { CollectionStrip } from "@/components/market/CollectionStrip";
 import { MarketGrid } from "@/components/market/MarketGrid";
 import { Colophon } from "@/components/shell/Colophon";
 import { PageHead } from "@/components/shell/PageHead";
+import { LiveRefresh } from "@/live/LiveRefresh";
 
 export const metadata: Metadata = { title: "Market" };
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function MarketPage() {
 
   return (
     <>
+      <LiveRefresh kinds={["listed", "repriced", "withdrawn", "sold", "auctioned", "bid", "unsold"]} />
       <main>
         <PageHead
           index="01"

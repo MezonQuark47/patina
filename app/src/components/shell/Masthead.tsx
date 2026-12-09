@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { CartButton, CartDrawer } from "@/components/cart/CartDrawer";
+import { Bell } from "@/live/Bell";
 import { WalletControl } from "./WalletControl";
 import s from "./Masthead.module.css";
 
@@ -44,6 +45,7 @@ export function Masthead() {
         </nav>
 
         <div className={s.end}>
+          <Bell />
           <CartButton />
           <WalletControl />
         </div>

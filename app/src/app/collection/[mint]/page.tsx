@@ -11,6 +11,7 @@ import { Avatar } from "@/components/shell/Avatar";
 import { Colophon } from "@/components/shell/Colophon";
 import { short } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
+import { LiveRefresh } from "@/live/LiveRefresh";
 import s from "./collection.module.css";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
 
   return (
     <>
+      <LiveRefresh mint={mint} />
       <main>
         <header className={s.head}>
           <div className={s.banner}>

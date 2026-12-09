@@ -28,7 +28,18 @@ const LABEL: Record<ActivityRow["kind"], string> = {
 
 type Filter = "all" | "sold" | "listed" | "auctioned" | "offered" | "withdrawn";
 
-export function ActivityList({ rows, filters = true, empty = "Nothing has happened here yet." }: { rows: ActivityRow[]; filters?: boolean; empty?: string }) {
+export function ActivityList({
+  rows,
+  filters = true,
+  empty = "Nothing has happened here yet.",
+  fresh,
+}: {
+  rows: ActivityRow[];
+  filters?: boolean;
+  empty?: string;
+  /** Rows that arrived live, keyed like the list keys them; they flash once. */
+  fresh?: Set<string>;
+}) {
   const [kind, setKind] = useState<Filter>("all");
 
   const shown = useMemo(
@@ -69,8 +80,9 @@ export function ActivityList({ rows, filters = true, empty = "Nothing has happen
         <ol className={s.list}>
           {shown.map((r) => {
             const name = r.piece?.meta.name ?? `Piece ${short(r.nft)}`;
+            const key = `${r.signature}-${r.kind}-${r.nft}`;
             return (
-              <li key={`${r.signature}-${r.kind}-${r.nft}`} className={s.row} data-kind={r.kind}>
+              <li key={key} className={s.row} data-kind={r.kind} data-fresh={fresh?.has(key) || undefined}>
                 <span className={s.kind}>{LABEL[r.kind]}</span>
                 <Link href={`/item/${r.nft}`} className={s.piece}>
                   <span className={s.thumb}>{r.piece && <Artwork meta={r.piece.meta} address={r.piece.address} size={120} alt="" />}</span>

@@ -18,6 +18,7 @@ import { Ago } from "@/components/shell/Ago";
 import { Colophon } from "@/components/shell/Colophon";
 import { accession, short, slot } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
+import { LiveRefresh } from "@/live/LiveRefresh";
 import s from "./item.module.css";
 
 export const dynamic = "force-dynamic";
@@ -75,6 +76,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
 
   return (
     <>
+      <LiveRefresh nft={piece.address} />
       <main className={s.item}>
         <div className={s.gallery}>
           <figure className={s.frame}>

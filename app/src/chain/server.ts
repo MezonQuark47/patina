@@ -43,7 +43,9 @@ const thru = createThruClient({ baseUrl: RPC_URL, apiKey: process.env.THRU_API_K
 
 type Entry = { at: number; value: Promise<unknown>; settled: boolean; refreshing: boolean };
 
-const memo = new Map<string, Entry>();
+// Kept on globalThis so every route handler and page in the process shares one
+// cache, and the live feed's invalidations reach whatever renders next.
+const memo: Map<string, Entry> = ((globalThis as { __patinaMemo?: Map<string, Entry> }).__patinaMemo ??= new Map());
 
 /** How long a value past its ttl may still be served while a fresh one loads behind it. */
 const STALE_MS = 5 * 60_000;
@@ -181,6 +183,9 @@ async function loadPiece(address: string, known?: Raw | null): Promise<Piece | n
 
 const piece = (address: string) => cached(`piece:${address}`, 5_000, () => loadPiece(address));
 
+/** A piece by address, from the short-lived cache. */
+export const pieceOf = piece;
+
 function viewOf(address: string, l: Listing, p: Piece): ListingView {
   return {
     ...l,
@@ -259,7 +264,7 @@ const EVENT_KIND: Record<number, Mark["kind"]> = {
 
 type MarketEvent = { kind: Mark["kind"]; currency: Currency | null; nft: string; actor: string; price: string };
 
-function decodeEvent(p: Uint8Array): MarketEvent | null {
+export function decodeEvent(p: Uint8Array): MarketEvent | null {
   if (p.length !== 74 || !EVENT_KIND[p[0]]) return null;
   return {
     kind: EVENT_KIND[p[0]],
@@ -532,6 +537,15 @@ export function forgetTrade({ nfts, owner }: { nfts: string[]; owner: string | n
   if (owner) keys.push(`holdings:${owner}`);
   for (const k of keys) memo.delete(k);
   for (const k of [...memo.keys()]) if (SHARED_PREFIXES.some((p) => k.startsWith(p))) memo.delete(k);
+}
+
+/**
+ * A market event names the piece and the one who acted, but a sale or a bid
+ * also changes what the other side holds, so every wallet's holdings go too.
+ */
+export function forgetEvent(nft: string, actor: string) {
+  forgetTrade({ nfts: [nft], owner: actor });
+  for (const k of [...memo.keys()]) if (k.startsWith("holdings:")) memo.delete(k);
 }
 
 export function getHeight(): Promise<string | null> {

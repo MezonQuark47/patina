@@ -62,8 +62,24 @@
   color: var(--verdigris);
 }
 
-.row[data-kind="withdrawn"] .kind {
+.row[data-kind="withdrawn"] .kind,
+.row[data-kind="unsold"] .kind {
   color: var(--bone-faint);
+}
+
+.row[data-kind="bid"] .kind,
+.row[data-kind="auctioned"] .kind {
+  color: var(--copper-hot);
+}
+
+.row[data-fresh] {
+  animation: landed 2.4s var(--ease-out);
+}
+
+@keyframes landed {
+  from {
+    background-color: rgba(194, 123, 78, 0.16);
+  }
 }
 
 .piece {

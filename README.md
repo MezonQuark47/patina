@@ -38,6 +38,14 @@ app/scripts         betanet scripts: e2e run, demo seeding, config changes
 
 `npm run settle` settles every auction whose bidding has closed.
 
+## Live updates and notices
+
+The server keeps one subscription to the market program's events (`thru.events.stream`, filtered by program) for as long as any tab listens, plus a minute after the last one leaves. Each event first drops the cached reads it changed, then goes out to every open tab over server-sent events at `/api/live`.
+
+- The activity page slots new events in on top; piece, market and collection pages refresh when an event touches them.
+- The bell in the masthead turns events into notices for the connected wallet: its piece sold, a bid or an offer on its piece, being outbid, its offer accepted, an auction won, and news on watched pieces. Whether an event concerns the wallet is decided in the browser against the wallet's holdings as they stood before the event.
+- Notices and the read marker are kept in the browser, per wallet. With desktop alerts allowed, a notice that lands while the tab is in the background shows as a system notification. Nothing is sent while no Patina tab is open.
+
 ## Several at once
 
 The cart lives in the browser. Checkout re-reads every listing first, flags pieces that sold or changed price, and checks both balances. With more than one piece the wallet is asked once for a fifteen-minute signing session; each purchase then goes through in turn, is checked again right before it is sent, and the session is revoked when the run ends. If the wallet cannot open a session, every step asks for its own approval.

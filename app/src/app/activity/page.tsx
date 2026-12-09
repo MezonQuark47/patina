@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 import { getActivity } from "@/chain/server";
-import { ActivityList } from "@/components/activity/ActivityList";
 import { Colophon } from "@/components/shell/Colophon";
 import { PageHead } from "@/components/shell/PageHead";
+import { LiveActivity } from "@/live/LiveActivity";
 import s from "./page.module.css";
 
 export const metadata: Metadata = { title: "Activity" };
@@ -31,7 +31,7 @@ export default async function ActivityPage() {
           </p>
         </PageHead>
         <section className={s.body}>
-          <ActivityList rows={rows} empty="The ledger is empty so far." />
+          <LiveActivity rows={rows} empty="The ledger is empty so far." />
         </section>
       </main>
       <Colophon />

@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@thru/wallet/react";
 
 import { fromRaw } from "@/chain/amount";
 import { explorer } from "@/chain/network";
 import { PieceCard } from "@/components/piece/PieceCard";
 import { short } from "@/lib/format";
+import { useLive } from "@/live/LiveProvider";
+import { stakesOf, touches } from "@/live/notices";
 import { useHoldings } from "@/wallet/useHoldings";
 import { useBalances, useSession } from "@/wallet/useSession";
 import { useWatchlist } from "@/wallet/useWatchlist";
@@ -27,6 +29,24 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
   const [tab, setTab] = useState<Tab>("held");
   const [funding, setFunding] = useState<string | null>(null);
   const { list: watched } = useWatchlist();
+  const catchUp = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (catchUp.current) clearTimeout(catchUp.current);
+    },
+    [],
+  );
+
+  // Someone buying, bidding on or making an offer for one of these pieces reshuffles the tabs.
+  useLive((row) => {
+    if (!address || !touches(row, address, stakesOf(address, data))) return;
+    if (catchUp.current) clearTimeout(catchUp.current);
+    catchUp.current = setTimeout(() => {
+      reload();
+      setRefresh((n) => n + 1);
+    }, 1_200);
+  });
 
   if (!address) {
     return (
