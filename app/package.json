@@ -13,7 +13,8 @@
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
     "configure": "tsx --env-file=.env.local scripts/configure.ts",
     "offers": "tsx --env-file=.env.local scripts/offers.ts",
-    "seed:offers": "tsx --env-file=.env.local scripts/seed-offers.ts"
+    "seed:offers": "tsx --env-file=.env.local scripts/seed-offers.ts",
+    "batch": "tsx --conditions=react-server --tsconfig tsconfig.json --env-file=.env.local scripts/batch.ts"
   },
   "dependencies": {
     "@thru/programs": "^0.5.5",

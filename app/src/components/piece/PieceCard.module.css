@@ -1,7 +1,16 @@
 .card {
+  position: relative;
+  color: var(--bone);
+}
+
+.hit {
   display: grid;
   gap: 16px;
-  color: var(--bone);
+}
+
+.card:hover [data-cart-chip] {
+  opacity: 1;
+  transform: none;
 }
 
 .card[data-tone="bone"] {

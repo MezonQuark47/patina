@@ -115,7 +115,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
           </dl>
 
           <TradePanel
-            piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name }}
+            piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name, meta: piece.meta }}
             listing={tradeListing}
             config={tradeConfig}
             royalty={royalty}
@@ -222,7 +222,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
           </header>
           <div className={s.relatedGrid}>
             {related.map((r) => (
-              <PieceCard key={r.address} piece={r} price={r.listing?.price} currency={r.listing?.currency} rank={r.rank} note={r.listing ? undefined : "Not listed"} />
+              <PieceCard key={r.address} piece={r} price={r.listing?.price} currency={r.listing?.currency} seller={r.listing?.seller} rank={r.rank} note={r.listing ? undefined : "Not listed"} />
             ))}
           </div>
         </section>

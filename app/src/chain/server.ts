@@ -415,6 +415,7 @@ export function getHoldings(owner: string): Promise<Holdings> {
 export function forget(...keys: string[]) {
   for (const k of keys) memo.delete(k);
   memo.delete("listings");
+  memo.delete("activity");
 }
 
 

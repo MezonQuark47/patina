@@ -53,7 +53,7 @@ export function ProfileView({ address, profile }: { address: string; profile: Pr
         (profile.listed.length ? (
           <div className={s.grid}>
             {profile.listed.map((l) => (
-              <PieceCard key={l.address} piece={l.piece} price={l.price} currency={l.currency} />
+              <PieceCard key={l.address} piece={l.piece} price={l.price} currency={l.currency} seller={l.seller} />
             ))}
           </div>
         ) : (

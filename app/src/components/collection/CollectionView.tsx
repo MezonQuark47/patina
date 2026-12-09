@@ -8,6 +8,7 @@ import { ActivityList } from "@/components/activity/ActivityList";
 import { PieceCard } from "@/components/piece/PieceCard";
 import { Avatar } from "@/components/shell/Avatar";
 import { short } from "@/lib/format";
+import { Sweep } from "./Sweep";
 import s from "./CollectionView.module.css";
 
 type Tab = "items" | "activity" | "holders";
@@ -107,6 +108,7 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
           </aside>
 
           <div>
+            <Sweep items={detail.items} />
             <div className={s.bar}>
               <span className={s.count}>
                 {items.length} of {detail.items.length}
@@ -130,6 +132,7 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
                     rank={i.rank}
                     price={i.listing?.price}
                     currency={i.listing?.currency}
+                    seller={i.listing?.seller}
                     note={i.listing ? undefined : "Not listed"}
                   />
                 ))}

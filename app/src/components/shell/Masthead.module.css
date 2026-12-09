@@ -90,3 +90,10 @@
   color: var(--copper);
   font-size: 9px;
 }
+
+.end {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

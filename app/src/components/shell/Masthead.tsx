@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { CartButton, CartDrawer } from "@/components/cart/CartDrawer";
 import { WalletControl } from "./WalletControl";
 import s from "./Masthead.module.css";
 
@@ -26,22 +27,28 @@ export function Masthead() {
   }, []);
 
   return (
-    <header className={s.bar} data-solid={solid || pathname !== "/"}>
-      <Link href="/" className={s.mark} aria-label="Patina home">
-        <span className={s.word}>Patina</span>
-        <span className={s.net}>betanet</span>
-      </Link>
+    <>
+      <header className={s.bar} data-solid={solid || pathname !== "/"}>
+        <Link href="/" className={s.mark} aria-label="Patina home">
+          <span className={s.word}>Patina</span>
+          <span className={s.net}>betanet</span>
+        </Link>
 
-      <nav className={s.nav}>
-        {NAV.map((item, i) => (
-          <Link key={item.href} href={item.href} className={s.link} data-active={pathname.startsWith(item.href)}>
-            <span className={s.index}>0{i + 1}</span>
-            {item.label}
-          </Link>
-        ))}
-      </nav>
+        <nav className={s.nav}>
+          {NAV.map((item, i) => (
+            <Link key={item.href} href={item.href} className={s.link} data-active={pathname.startsWith(item.href)}>
+              <span className={s.index}>0{i + 1}</span>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
 
-      <WalletControl />
-    </header>
+        <div className={s.end}>
+          <CartButton />
+          <WalletControl />
+        </div>
+      </header>
+      <CartDrawer />
+    </>
   );
 }

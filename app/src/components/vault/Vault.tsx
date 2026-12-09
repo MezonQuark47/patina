@@ -6,11 +6,11 @@ import { useWallet } from "@thru/wallet/react";
 
 import { fromRaw } from "@/chain/amount";
 import { explorer } from "@/chain/network";
-import { PieceCard } from "@/components/piece/PieceCard";
 import { short } from "@/lib/format";
 import { useHoldings } from "@/wallet/useHoldings";
 import { useBalances, useSession } from "@/wallet/useSession";
 import { useWatchlist } from "@/wallet/useWatchlist";
+import { HeldShelf, ListedShelf } from "./Bulk";
 import { OffersTab } from "./OffersTab";
 import { Watching } from "./Watching";
 import s from "./Vault.module.css";
@@ -74,9 +74,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
         </div>
         <div className={s.metal}>
           <span className={s.k}>THRUSD</span>
-          <span className={s.big}>
-            {balances?.usd != null ? fromRaw(balances.usd, "THRUSD") : balances ? "No account" : "…"}
-          </span>
+          <span className={s.big}>{balances?.usd != null ? fromRaw(balances.usd, "THRUSD") : balances ? "No account" : "…"}</span>
           <button className={s.small} onClick={addFunds}>
             Add funds in the wallet →
           </button>
@@ -127,32 +125,25 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
       {error && <p className={s.notice}>{error}</p>}
       {loading && !data && <p className={s.muted}>Reading your history from betanet…</p>}
 
-      {data && tab === "held" && (
-        data.held.length ? (
-          <div className={s.grid}>
-            {data.held.map((p) => (
-              <PieceCard key={p.address} piece={p} note="Yours · list it" />
-            ))}
-          </div>
+      {data &&
+        tab === "held" &&
+        (data.held.length ? (
+          <HeldShelf pieces={data.held} usdMint={usdMint} onChanged={reload} />
         ) : (
           <Empty text="Nothing in your wallet yet." href="/market" cta="Browse the market" />
-        )
-      )}
+        ))}
 
-      {data && tab === "listed" && (
-        data.listed.length ? (
-          <div className={s.grid}>
-            {data.listed.map((l) => (
-              <PieceCard key={l.address} piece={l.piece} price={l.price} currency={l.currency} />
-            ))}
-          </div>
+      {data &&
+        tab === "listed" &&
+        (data.listed.length ? (
+          <ListedShelf listings={data.listed} onChanged={reload} />
         ) : (
           <Empty text="You have nothing on the shelf." href="/studio" cta="Cast something to sell" />
-        )
-      )}
+        ))}
 
-      {data && tab === "collections" && (
-        data.collections.length ? (
+      {data &&
+        tab === "collections" &&
+        (data.collections.length ? (
           <ul className={s.colls}>
             {data.collections.map((c) => (
               <li key={c.address}>
@@ -169,8 +160,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
           </ul>
         ) : (
           <Empty text="You have not opened a collection." href="/studio" cta="Open one in the studio" />
-        )
-      )}
+        ))}
     </section>
   );
 }

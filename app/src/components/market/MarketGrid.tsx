@@ -86,7 +86,7 @@ export function MarketGrid({ listings, soldCount }: { listings: ListingView[]; s
       {rows.length ? (
         <div className={s.grid}>
           {rows.map((l) => (
-            <PieceCard key={l.address} piece={l.piece} price={l.price} currency={l.currency} />
+            <PieceCard key={l.address} piece={l.piece} price={l.price} currency={l.currency} seller={l.seller} />
           ))}
         </div>
       ) : (

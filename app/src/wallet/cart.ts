@@ -1,0 +1,96 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+import type { Currency } from "@/chain/network";
+
+export type CartItem = {
+  nft: string;
+  mint: string;
+  name: string;
+  collection: string | null;
+  image: string | null;
+  plate: string | null;
+  price: string;
+  currency: Currency;
+  seller: string;
+};
+
+type CartState = { items: CartItem[]; open: boolean };
+
+const KEY = "patina.cart";
+export const CART_LIMIT = 20;
+
+const listeners = new Set<() => void>();
+let state: CartState | null = null;
+
+function valid(v: unknown): v is CartItem {
+  const i = v as CartItem;
+  return Boolean(i) && typeof i.nft === "string" && typeof i.price === "string" && (i.currency === "THRU" || i.currency === "THRUSD");
+}
+
+function read(): CartState {
+  if (state) return state;
+  let items: CartItem[] = [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    if (Array.isArray(parsed)) items = parsed.filter(valid).slice(0, CART_LIMIT);
+  } catch {}
+  state = { items, open: false };
+  return state;
+}
+
+function set(next: Partial<CartState>) {
+  const prev = read();
+  state = { ...prev, ...next };
+  if (next.items) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next.items));
+    } catch {}
+  }
+  listeners.forEach((l) => l());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== KEY) return;
+    state = null;
+    listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+const SERVER: CartState = { items: [], open: false };
+
+export const cart = {
+  add(items: CartItem[]) {
+    const current = read().items;
+    const known = new Set(current.map((i) => i.nft));
+    const fresh = items.filter((i) => !known.has(i.nft));
+    set({ items: [...current, ...fresh].slice(0, CART_LIMIT) });
+    return Math.min(fresh.length, CART_LIMIT - current.length);
+  },
+  remove(nfts: string[]) {
+    const gone = new Set(nfts);
+    set({ items: read().items.filter((i) => !gone.has(i.nft)) });
+  },
+  reprice(nft: string, price: string, currency: Currency) {
+    set({ items: read().items.map((i) => (i.nft === nft ? { ...i, price, currency } : i)) });
+  },
+  clear() {
+    set({ items: [] });
+  },
+  show(open: boolean) {
+    set({ open });
+  },
+};
+
+/** The cart lives in this browser only, like the watchlist. */
+export function useCart() {
+  return useSyncExternalStore(subscribe, read, () => SERVER);
+}

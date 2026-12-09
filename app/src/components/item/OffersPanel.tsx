@@ -12,9 +12,10 @@ import type { OfferView } from "@/chain/server";
 import { Until } from "@/components/shell/Ago";
 import { Avatar } from "@/components/shell/Avatar";
 import { short } from "@/lib/format";
-import { nativePayProgram, openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
+import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
 import { useSession, useTx } from "@/wallet/useSession";
-import { royaltyTarget, Status, type TradeConfig, type TradeListing, type TradeRoyalty } from "./TradePanel";
+import { nativePayProgram, royaltyTarget, type TradeConfig, type TradeRoyalty } from "@/wallet/trade";
+import { Status, type TradeListing } from "./TradePanel";
 import s from "./OffersPanel.module.css";
 
 type Vault = { address: string; usdAccount: string } | null;
@@ -89,13 +90,15 @@ export function OffersPanel({
   const place = async () => {
     if (!thru || !address || !parsed) return;
     const offer = offerAddress(piece.address, address);
-    const exists = await thru.accounts.get(offer).then(() => true, () => false);
+    const exists = await thru.accounts.get(offer).then(
+      () => true,
+      () => false,
+    );
     const proof = exists ? undefined : (await thru.proofs.generate({ address: offer, proofType: 1 })).proof;
     const usdPay = currency === "THRUSD";
     const payFrom = usdPay ? usd!.address : address;
     const payProgram = usdPay ? PROGRAM.token : await nativePayProgram(thru, address);
-    const expirySlot =
-      days && clock ? BigInt(clock.height) + BigInt(Math.ceil((days * DAY_MS) / Math.max(1, clock.msPerSlot))) : 0n;
+    const expirySlot = days && clock ? BigInt(clock.height) + BigInt(Math.ceil((days * DAY_MS) / Math.max(1, clock.msPerSlot))) : 0n;
     const escrow = escrowFor(currency);
 
     await after(
@@ -275,8 +278,7 @@ export function OffersPanel({
             </select>
           </div>
           <p className={s.note}>
-            Your {currency} waits in the market vault until the owner accepts or you take it back. Nothing is charged
-            twice.
+            Your {currency} waits in the market vault until the owner accepts or you take it back. Nothing is charged twice.
           </p>
           {currency === "THRUSD" && needsUsdAccount ? (
             <button className={s.cta} onClick={openUsd} disabled={busy}>

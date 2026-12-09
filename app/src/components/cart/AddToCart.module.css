@@ -1,0 +1,109 @@
+.chip {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  background: rgba(18, 15, 12, 0.82);
+  border: 1px solid var(--rule-strong);
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-2);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.35s var(--ease-out),
+    transform 0.35s var(--ease-out),
+    border-color 0.3s ease;
+}
+
+.chip:focus-visible,
+.chip[data-on] {
+  opacity: 1;
+  transform: none;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--copper);
+}
+
+.chip[data-on] {
+  background: var(--bone);
+  border-color: var(--bone);
+  color: var(--ink);
+}
+
+.glyph {
+  position: relative;
+  width: 9px;
+  height: 9px;
+}
+
+.glyph::before,
+.glyph::after {
+  content: "";
+  position: absolute;
+  inset: 4px 0 auto;
+  height: 1px;
+  background: currentColor;
+  transition: transform 0.35s var(--ease-out);
+}
+
+.glyph::after {
+  transform: rotate(90deg);
+}
+
+.chip[data-on] .glyph::before {
+  transform: translate(1px, 1px) rotate(45deg) scaleX(0.55);
+  transform-origin: left;
+}
+
+.chip[data-on] .glyph::after {
+  transform: translate(3px, 3px) rotate(-45deg) scaleX(1);
+  transform-origin: left;
+}
+
+.wide {
+  display: flex;
+  gap: 10px;
+}
+
+.wide button {
+  flex: 1;
+  height: 46px;
+  border: 1px solid var(--rule-strong);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-2);
+  transition:
+    border-color 0.3s ease,
+    color 0.3s ease;
+}
+
+.wide button:hover:not(:disabled) {
+  border-color: var(--copper);
+  color: var(--copper-hot);
+}
+
+.wide button[aria-pressed="true"] {
+  color: var(--bone-dim);
+}
+
+.wide .view {
+  flex: 0 0 auto;
+  padding: 0 18px;
+  color: var(--copper-hot);
+}
+
+.wide button:disabled {
+  color: var(--bone-faint);
+  cursor: not-allowed;
+}

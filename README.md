@@ -29,6 +29,12 @@ app/scripts         betanet scripts: e2e run, demo seeding, config changes
 - `set_collection` lets a collection's mint authority set a royalty (up to 10%) and an on-chain name. The profile lives at `pda(market, sha256("patina.collection" || mint))`; `buy` and `accept_offer` derive that address themselves, so the royalty cannot be skipped.
 - `make_offer` moves the offer into the vault (THRU onto the vault account, THRUSD into its token account). `accept_offer` pays out of the vault and moves the piece, whether it sits in the seller's wallet or in its listing. `cancel_offer` refunds the buyer; anyone may sweep an expired offer, and the money still only goes back to the buyer.
 
+## Several at once
+
+The cart lives in the browser. Checkout re-reads every listing first, flags pieces that sold or changed price, and checks both balances. With more than one piece the wallet is asked once for a fifteen-minute signing session; each purchase then goes through in turn, is checked again right before it is sent, and the session is revoked when the run ends. If the wallet cannot open a session, every step asks for its own approval.
+
+A collection page can sweep its floor into the cart, and the vault lists or withdraws a selection of pieces the same way.
+
 The program reads its instruction bytes from the entry registers rather than the transaction body, so it behaves the same when the hosted wallet invokes it on a user's behalf.
 
 ## Running
@@ -64,6 +70,7 @@ thru abi codegen --files programs/market/patina_market.abi.yaml --language types
 npm run e2e                     # list / reprice / buy / cancel against betanet
 npm run offers                  # vault, royalties, offers
 npm run seed:offers             # demo royalties and offers
+npm run batch                   # the cart and bulk-tool builders, end to end
 npm run seed                    # adds two demo collections to the shelf
 npm run configure -- <mint> 250 # switch the THRUSD mint or the fee (admin key only)
 ```
@@ -74,4 +81,5 @@ Script keys live in `app/.keys` and are betanet-only.
 
 - The market currently settles THRUSD on a test mint (`PUSD`). Once the wallet's THRUSD mint is confirmed, run `npm run configure -- <mint>`.
 - Paying in THRU from a passkey wallet (buying or offering) goes through the wallet program's `transfer`; it has not been exercised end to end yet. EOA payments are covered by the scripts.
+- Signing sessions (cart checkout, bulk listing) have not been run from a passkey wallet yet. The builders they send are covered by `npm run batch`.
 - After switching the THRUSD mint, open a vault token account for the new mint and run `init_vault` again so new offers escrow there.
