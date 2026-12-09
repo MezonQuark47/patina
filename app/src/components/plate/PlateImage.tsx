@@ -26,13 +26,42 @@ function render(seed: string, size: number) {
   return url;
 }
 
+/**
+ * Each plate is a WebGL draw plus a JPEG encode. A grid mounts dozens at once,
+ * so they wait in line and each frame only spends a slice of its time on them.
+ */
+const queue: Array<() => void> = [];
+let pending = false;
+const FRAME_BUDGET_MS = 10;
+
+function drain() {
+  pending = false;
+  const start = performance.now();
+  while (queue.length && performance.now() - start < FRAME_BUDGET_MS) queue.shift()!();
+  if (queue.length) schedule();
+}
+
+function schedule() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(drain);
+}
+
+function enqueue(job: () => void) {
+  queue.push(job);
+  schedule();
+  return () => {
+    const i = queue.indexOf(job);
+    if (i >= 0) queue.splice(i, 1);
+  };
+}
+
 export function PlateImage({ seed, alt, size = 640, className }: { seed: string; alt: string; size?: number; className?: string }) {
   const [src, setSrc] = useState<string | null>(() => cache.get(`${seed}:${size}`) ?? null);
 
   useEffect(() => {
     if (src) return;
-    const id = requestAnimationFrame(() => setSrc(render(seed, size)));
-    return () => cancelAnimationFrame(id);
+    return enqueue(() => setSrc(render(seed, size)));
   }, [seed, size, src]);
 
   return src ? (

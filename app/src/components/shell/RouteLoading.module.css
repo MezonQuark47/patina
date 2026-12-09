@@ -1,0 +1,96 @@
+.wrap {
+  position: relative;
+  min-height: 100vh;
+  padding: 120px var(--gutter) 0;
+}
+
+.bar {
+  position: fixed;
+  top: 68px;
+  left: 0;
+  right: 0;
+  z-index: 49;
+  height: 1px;
+  overflow: hidden;
+}
+
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(90deg, rgba(194, 123, 78, 0), var(--copper-hot), rgba(194, 123, 78, 0));
+  animation: sweep 1.15s var(--ease-in-out) infinite;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(270%);
+  }
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  opacity: 0;
+  animation: show 0.4s ease 0.25s forwards;
+}
+
+.pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--copper);
+  animation: breathe 1s ease-in-out infinite;
+}
+
+.ghost {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 26px;
+  margin-top: 40px;
+  opacity: 0;
+  animation: show 0.6s ease 0.4s forwards;
+}
+
+.ghost span {
+  aspect-ratio: 4 / 5;
+  background: linear-gradient(110deg, var(--ink-2) 30%, var(--ink-3) 50%, var(--ink-2) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+@keyframes show {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar::after,
+  .ghost span,
+  .pip {
+    animation: none;
+  }
+}

@@ -1,8 +1,8 @@
 import "server-only";
 
-import { Filter, FilterParamValue, PageRequest, isThruRateLimitError } from "@thru/sdk";
+import { Filter, FilterParamValue, PageRequest, Transaction, isThruRateLimitError } from "@thru/sdk";
 import { createThruClient } from "@thru/sdk/client";
-import { encodeAddress, encodeSignature } from "@thru/sdk/helpers";
+import { decodeAddress, encodeAddress, encodeSignature } from "@thru/sdk/helpers";
 
 import {
   COLLECTION_SIZE,
@@ -22,24 +22,53 @@ import {
   type Listing,
   type MarketConfig,
 } from "./accounts";
-import { collectionProfileAddress, listingAddress, marketConfigAddress, nftAddress, vaultAddress } from "./addresses";
+import { collectionProfileAddress, listingAddress, marketConfigAddress, nftAddress, offerAddress, vaultAddress } from "./addresses";
 import { resolveMeta, type PieceMeta } from "./metadata";
 import { rarityScore, tally, traitsOf, type Trait, type TraitTable } from "./traits";
 import { CURRENCY_BY_CODE, PROGRAM, RPC_URL, type Currency } from "./network";
 
 const thru = createThruClient({ baseUrl: RPC_URL, apiKey: process.env.THRU_API_KEY });
 
-const memo = new Map<string, { at: number; value: Promise<unknown> }>();
+type Entry = { at: number; value: Promise<unknown>; settled: boolean; refreshing: boolean };
 
+const memo = new Map<string, Entry>();
+
+/** How long a value past its ttl may still be served while a fresh one loads behind it. */
+const STALE_MS = 5 * 60_000;
+const MEMO_LIMIT = 4_000;
+
+function remember(key: string, value: Promise<unknown>): Entry {
+  const entry: Entry = { at: Date.now(), value, settled: false, refreshing: false };
+  value.then(
+    () => (entry.settled = true),
+    () => memo.get(key) === entry && memo.delete(key),
+  );
+  memo.delete(key);
+  memo.set(key, entry);
+  if (memo.size > MEMO_LIMIT) memo.delete(memo.keys().next().value!);
+  return entry;
+}
+
+/**
+ * Within its ttl a value is served as is. After that, a value that loaded
+ * fine is still answered straight away while one refresh runs behind it, so
+ * a page never waits on the chain just because a timer ran out.
+ */
 function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
   const hit = memo.get(key);
-  if (hit && Date.now() - hit.at < ttlMs) return hit.value as Promise<T>;
-  const value = load().catch((err) => {
-    memo.delete(key);
-    throw err;
-  });
-  memo.set(key, { at: Date.now(), value });
-  return value;
+  const age = hit ? Date.now() - hit.at : Infinity;
+  if (hit && age < ttlMs) return hit.value as Promise<T>;
+  if (hit?.settled && age < STALE_MS) {
+    if (!hit.refreshing) {
+      hit.refreshing = true;
+      load().then(
+        (fresh) => memo.get(key) === hit && remember(key, Promise.resolve(fresh)),
+        () => (hit.refreshing = false),
+      );
+    }
+    return hit.value as Promise<T>;
+  }
+  return remember(key, load()).value as Promise<T>;
 }
 
 async function retry<T>(fn: () => Promise<T>): Promise<T> {
@@ -67,6 +96,9 @@ async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>
   return out;
 }
 
+/** Account reads in flight at once; the keyed endpoint takes this without throttling. */
+const READS = 16;
+
 type Raw = { owner: string | null; data: Uint8Array; balance: bigint };
 
 async function raw(address: string): Promise<Raw | null> {
@@ -78,6 +110,9 @@ async function raw(address: string): Promise<Raw | null> {
     throw err;
   }
 }
+
+/** A market account, kept briefly so a list rebuild only re-reads what a trade touched. */
+const account = (address: string) => cached(`raw:${address}`, 6_000, () => raw(address));
 
 async function addressesOwnedBy(program: string, size: number, max = 1000): Promise<string[]> {
   const filter = new Filter({
@@ -156,8 +191,8 @@ export function getConfig(): Promise<MarketConfig | null> {
 async function allListings(): Promise<ListingView[]> {
   return cached("listings", 6_000, async () => {
     const addresses = await addressesOwnedBy(PROGRAM.market, LISTING_SIZE);
-    const rows = await pool(addresses, 8, async (address) => {
-      const acc = await raw(address);
+    const rows = await pool(addresses, READS, async (address) => {
+      const acc = await account(address);
       const l = acc && decodeListing(acc.data);
       if (!l) return null;
       const p = await piece(l.nft);
@@ -235,30 +270,53 @@ function clock(): Promise<Clock | null> {
 const timeOf = (c: Clock | null, slot: string | bigint | undefined) =>
   c && slot !== undefined && slot !== "" ? Math.round(c.ms + (Number(slot) - c.slot) * c.msPerSlot) : null;
 
-const historyOf = (address: string) =>
-  retry(() => thru.transactions.listForAccount(address, { page: new PageRequest({ pageSize: 25 }) }))
-    .then((l) => l.transactions)
-    .catch(() => []);
+/**
+ * An account's recent transactions in a single request. The SDK's own helper
+ * throws away the bodies this call returns and fetches each one again.
+ */
+async function historyOf(address: string, pageSize = 30): Promise<Transaction[]> {
+  try {
+    const res = (await retry(() =>
+      thru.ctx.query.listTransactionsForAccount({ account: { value: decodeAddress(address) }, page: { pageSize } }),
+    )) as { transactions: Parameters<typeof Transaction.fromProto>[0][] };
+    return res.transactions.map((proto) => Transaction.fromProto(proto));
+  } catch {
+    return [];
+  }
+}
 
-/** Reprices only touch the listing account, so its history is merged in with the piece's own. */
+const failed = (tx: Transaction) =>
+  Boolean(tx.executionResult && (tx.executionResult.vmError !== 0 || tx.executionResult.userErrorCode !== 0n));
+
+/** Market events name the piece, so its trading record comes from the event index; the piece's own history adds the cast and plain transfers. */
 async function provenance(nft: string): Promise<Mark[]> {
-  const [own, listing, c] = await Promise.all([historyOf(nft), historyOf(listingAddress(nft)), clock()]);
+  const [own, events, c] = await Promise.all([historyOf(nft), marketEvents().catch(() => [] as MarketRow[]), clock()]);
+  const traded = events.filter((e) => e.nft === nft);
+  const bySignature = new Set(traded.map((e) => e.signature));
 
-  const seen = new Set<string>();
-  const marks: Mark[] = [];
-  for (const tx of [...own, ...listing]) {
+  const marks: Mark[] = traded.map((e) => ({
+    signature: e.signature,
+    slot: e.slot,
+    at: e.at,
+    kind: e.kind,
+    currency: e.currency,
+    actor: e.actor,
+    price: e.price,
+  }));
+  for (const tx of own) {
     const signature = tx.getSignature()?.toThruFmt() ?? "";
-    const result = tx.executionResult;
-    if (seen.has(signature) || (result && (result.vmError !== 0 || result.userErrorCode !== 0n))) continue;
-    seen.add(signature);
-    const slot = String(tx.slot ?? "");
-    const at = timeOf(c, tx.slot);
-    const events = (tx.executionResult?.events ?? []).map((e) => decodeEvent(e.payload)).filter((e) => e !== null);
-    if (events.length) {
-      for (const e of events) marks.push({ signature, slot, at, kind: e.kind, currency: e.currency, actor: e.actor, price: e.price });
-    } else {
-      marks.push({ signature, slot, at, kind: "moved", actor: tx.feePayer.toThruFmt(), price: null, currency: null });
-    }
+    if (failed(tx) || bySignature.has(signature)) continue;
+    // A market call whose events fell outside the window still names the program; leave it out rather than guess.
+    if (tx.program.toThruFmt() === PROGRAM.market) continue;
+    marks.push({
+      signature,
+      slot: String(tx.slot ?? ""),
+      at: timeOf(c, tx.slot),
+      kind: "moved",
+      actor: tx.feePayer.toThruFmt(),
+      price: null,
+      currency: null,
+    });
   }
   marks.sort((a, b) => Number(BigInt(a.slot || "0") - BigInt(b.slot || "0")));
   if (marks.length && marks[0].kind === "moved") marks[0] = { ...marks[0], kind: "minted" };
@@ -295,7 +353,11 @@ export function getPiece(address: string): Promise<PieceDetail | null> {
 
     const related = (coll?.items ?? [])
       .filter((i) => i.address !== address)
-      .sort((a, b) => Number(Boolean(b.listing)) - Number(Boolean(a.listing)) || Math.abs(Number(a.id) - Number(p.id)) - Math.abs(Number(b.id) - Number(p.id)))
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.listing)) - Number(Boolean(a.listing)) ||
+          Math.abs(Number(a.id) - Number(p.id)) - Math.abs(Number(b.id) - Number(p.id)),
+      )
       .slice(0, 6);
 
     return {
@@ -328,7 +390,7 @@ export async function getCollectionPieces(mint: string, max = 240): Promise<Piec
     const m = acc && decodeNftMint(acc.data);
     if (!m) return [];
     const ids = Array.from({ length: Math.min(Number(m.nextId), max) }, (_, i) => BigInt(i));
-    const pieces = await pool(ids, 8, (id) => piece(nftAddress(mint, id)));
+    const pieces = await pool(ids, READS, (id) => piece(nftAddress(mint, id)));
     return pieces.filter((p): p is Piece => p !== null);
   });
 }
@@ -358,17 +420,19 @@ export type Holdings = {
  */
 export function getHoldings(owner: string): Promise<Holdings> {
   return cached(`holdings:${owner}`, 5_000, async () => {
-    const list = await retry(() =>
-      thru.transactions.listForAccount(owner, { page: new PageRequest({ pageSize: 100 }) }),
-    ).catch(() => null);
-
+    // Pieces and collections only change hands in calls that reach the NFT program,
+    // so the rest of the history (token transfers, reprices, offers) is skipped unread.
     const touched = new Set<string>();
-    for (const tx of list?.transactions ?? []) {
+    for (const tx of await historyOf(owner, 100)) {
+      if (failed(tx)) continue;
+      const programs = [tx.program, ...(tx.readOnlyAccounts ?? [])].map((k) => k.toThruFmt());
+      if (!programs.includes(PROGRAM.nft)) continue;
       for (const k of tx.readWriteAccounts ?? []) touched.add(k.toThruFmt());
     }
     touched.delete(owner);
+    for (const known of [PROGRAM.market, marketConfigAddress(), vaultAddress()]) touched.delete(known);
 
-    const accounts = await pool([...touched], 8, async (address) => ({ address, acc: await raw(address) }));
+    const accounts = await pool([...touched], READS, async (address) => ({ address, acc: await raw(address) }));
     const held: Piece[] = [];
     const collections: Holdings["collections"] = [];
 
@@ -412,12 +476,25 @@ export function getHoldings(owner: string): Promise<Holdings> {
   });
 }
 
-export function forget(...keys: string[]) {
-  for (const k of keys) memo.delete(k);
-  memo.delete("listings");
-  memo.delete("activity");
-}
+/** Market-wide views built from the per-account reads; cheap to rebuild once those are warm. */
+const SHARED = ["listings", "market-events", "activity", "offers", "collections"];
+const SHARED_PREFIXES = ["collection-detail:", "collection:"];
 
+/**
+ * After a confirmed trade, drop exactly what it could have changed: the pieces,
+ * their listing accounts, the signer's offers and holdings, and the views over
+ * them. Everything else stays warm.
+ */
+export function forgetTrade({ nfts, owner }: { nfts: string[]; owner: string | null }) {
+  const keys = [...SHARED];
+  for (const nft of nfts) {
+    keys.push(`piece:${nft}`, `detail:${nft}`, `raw:${listingAddress(nft)}`);
+    if (owner) keys.push(`raw:${offerAddress(nft, owner)}`);
+  }
+  if (owner) keys.push(`holdings:${owner}`);
+  for (const k of keys) memo.delete(k);
+  for (const k of [...memo.keys()]) if (SHARED_PREFIXES.some((p) => k.startsWith(p))) memo.delete(k);
+}
 
 export function getHeight(): Promise<string | null> {
   return cached("height", 4_000, async () => {
@@ -438,28 +515,41 @@ export type ActivityRow = MarketEvent & {
  * program and payload size on the node, and stamps each event with its block
  * time, so one request covers the whole ledger.
  */
-export function getActivity(): Promise<ActivityRow[]> {
-  return cached("activity", 8_000, async () => {
+type MarketRow = Omit<ActivityRow, "piece">;
+
+/** Every market event, newest first, a few pages deep. */
+function marketEvents(): Promise<MarketRow[]> {
+  return cached("market-events", 8_000, async () => {
     const filter = new Filter({
       expression: "event.program.value == params.address && event.payload_size == uint(74)",
       params: { address: FilterParamValue.pubkey(PROGRAM.market) },
     });
-    const list = await retry(() => thru.events.list({ filter, page: new PageRequest({ pageSize: 100 }) }));
-
-    const rows: Omit<ActivityRow, "piece">[] = [];
-    for (const ev of list.events) {
-      const e = ev.payload ? decodeEvent(ev.payload) : null;
-      if (!e) continue;
-      rows.push({
-        ...e,
-        signature: ev.transactionSignature ? encodeSignature(ev.transactionSignature) : "",
-        slot: String(ev.slot ?? ""),
-        at: ev.blockTimestampNs ? Number(ev.blockTimestampNs / 1_000_000n) : null,
-      });
+    const rows: MarketRow[] = [];
+    let pageToken: string | undefined;
+    for (let page = 0; page < 5; page++) {
+      const list = await retry(() => thru.events.list({ filter, page: new PageRequest({ pageSize: 200, pageToken }) }));
+      for (const ev of list.events) {
+        const e = ev.payload ? decodeEvent(ev.payload) : null;
+        if (!e) continue;
+        rows.push({
+          ...e,
+          signature: ev.transactionSignature ? encodeSignature(ev.transactionSignature) : "",
+          slot: String(ev.slot ?? ""),
+          at: ev.blockTimestampNs ? Number(ev.blockTimestampNs / 1_000_000n) : null,
+        });
+      }
+      pageToken = list.page?.nextPageToken || undefined;
+      if (!pageToken) break;
     }
+    return rows;
+  });
+}
 
+export function getActivity(): Promise<ActivityRow[]> {
+  return cached("activity", 8_000, async () => {
+    const rows = (await marketEvents()).slice(0, 100);
     const pieces = new Map<string, Piece | null>();
-    await pool([...new Set(rows.map((r) => r.nft))], 8, async (nft) => pieces.set(nft, await piece(nft)));
+    await pool([...new Set(rows.map((r) => r.nft))], READS, async (nft) => pieces.set(nft, await piece(nft)));
     return rows.map((r) => ({ ...r, piece: pieces.get(r.nft) ?? null }));
   });
 }
@@ -602,13 +692,9 @@ export type OfferView = {
 /** Open offers across the market. Offers are few, so a full scan stays cheap. */
 export function getOffers(): Promise<OfferView[]> {
   return cached("offers", 6_000, async () => {
-    const [addresses, c, height] = await Promise.all([
-      addressesOwnedBy(PROGRAM.market, OFFER_SIZE),
-      clock(),
-      getHeight(),
-    ]);
-    const rows = await pool(addresses, 8, async (address) => {
-      const acc = await raw(address);
+    const [addresses, c, height] = await Promise.all([addressesOwnedBy(PROGRAM.market, OFFER_SIZE), clock(), getHeight()]);
+    const rows = await pool(addresses, READS, async (address) => {
+      const acc = await account(address);
       const o = acc && decodeOffer(acc.data);
       if (!o || !o.open) return null;
       if (o.expirySlot && height && o.expirySlot < BigInt(height)) return null;

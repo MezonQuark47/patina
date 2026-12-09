@@ -70,9 +70,22 @@ export function parseUri(uri: string): PieceMeta {
   return empty;
 }
 
-export async function resolveMeta(uri: string, fetchTimeoutMs = 2500): Promise<PieceMeta> {
+/** A URI's metadata rarely changes, and a host that timed out once is not asked again for a while. */
+const fetched = new Map<string, { at: number; value: Promise<PieceMeta> }>();
+const METADATA_TTL_MS = 15 * 60_000;
+
+export function resolveMeta(uri: string, fetchTimeoutMs = 2500): Promise<PieceMeta> {
   const meta = parseUri(uri);
-  if (!meta.json) return meta;
+  if (!meta.json) return Promise.resolve(meta);
+  const hit = fetched.get(uri);
+  if (hit && Date.now() - hit.at < METADATA_TTL_MS) return hit.value;
+  const value = fetchMeta({ ...meta, json: meta.json }, fetchTimeoutMs);
+  fetched.set(uri, { at: Date.now(), value });
+  if (fetched.size > 2_000) fetched.delete(fetched.keys().next().value!);
+  return value;
+}
+
+async function fetchMeta(meta: PieceMeta & { json: string }, fetchTimeoutMs: number): Promise<PieceMeta> {
   try {
     const res = await fetch(meta.json, { signal: AbortSignal.timeout(fetchTimeoutMs), next: { revalidate: 3600 } });
     if (!res.ok) return meta;
