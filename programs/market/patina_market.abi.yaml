@@ -2,7 +2,7 @@ abi:
   package: "patina.market"
   name: "Patina Market"
   abi-version: 1
-  package-version: "2.0.0"
+  package-version: "2.0.1"
   description: "Fixed-price NFT listings and escrowed offers settled in THRU or THRUSD, with creator royalties. Listed NFTs are held by their listing account; offer money waits in the market vault."
   imports: []
   options:

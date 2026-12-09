@@ -14,7 +14,7 @@ import { Avatar } from "@/components/shell/Avatar";
 import { short } from "@/lib/format";
 import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
 import { useSession, useTx } from "@/wallet/useSession";
-import { nativePayProgram, royaltyTarget, type TradeConfig, type TradeRoyalty } from "@/wallet/trade";
+import { creationProof, nativePayProgram, royaltyTarget, type TradeConfig, type TradeRoyalty } from "@/wallet/trade";
 import { Status, type TradeListing } from "./TradePanel";
 import s from "./OffersPanel.module.css";
 
@@ -94,7 +94,6 @@ export function OffersPanel({
       () => true,
       () => false,
     );
-    const proof = exists ? undefined : (await thru.proofs.generate({ address: offer, proofType: 1 })).proof;
     const usdPay = currency === "THRUSD";
     const payFrom = usdPay ? usd!.address : address;
     const payProgram = usdPay ? PROGRAM.token : await nativePayProgram(thru, address);
@@ -108,7 +107,7 @@ export function OffersPanel({
         readOnly: [configAddr, piece.address, piece.mint, payProgram],
         stateUnits: exists ? 0 : 1,
         label: `Offer ${fromRaw(parsed, currency)} ${currency} for ${piece.name}`,
-        build: (at) =>
+        build: async (at) =>
           makeOfferIx(at, {
             currency,
             config: configAddr,
@@ -122,7 +121,7 @@ export function OffersPanel({
             escrow,
             price: parsed,
             expirySlot,
-            proof,
+            proof: exists ? undefined : await creationProof(thru, offer),
           }),
       }),
     );

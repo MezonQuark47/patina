@@ -6,6 +6,7 @@ import { collectionProfileAddress, marketConfigAddress } from "@/chain/addresses
 import { setCollectionIx } from "@/chain/instructions";
 import { PROGRAM } from "@/chain/network";
 import type { HeldCollection } from "@/chain/server";
+import { creationProof } from "@/wallet/trade";
 import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
 import { useSession, useTx } from "@/wallet/useSession";
 import s from "./Studio.module.css";
@@ -35,8 +36,10 @@ export function CollectionSettings({
   const save = async () => {
     if (!thru || !usd) return;
     const profile = collectionProfileAddress(collection.address);
-    const exists = await thru.accounts.get(profile).then(() => true, () => false);
-    const proof = exists ? undefined : (await thru.proofs.generate({ address: profile, proofType: 1 })).proof;
+    const exists = await thru.accounts.get(profile).then(
+      () => true,
+      () => false,
+    );
     const config = marketConfigAddress();
     const sig = await run({
       program: PROGRAM.market,
@@ -44,7 +47,7 @@ export function CollectionSettings({
       readOnly: [config, collection.address, usd.address],
       stateUnits: exists ? 0 : 1,
       label: `Set ${bps / 100}% royalty on ${name.trim() || "collection"}`,
-      build: (at) =>
+      build: async (at) =>
         setCollectionIx(at, {
           config,
           collection: profile,
@@ -53,7 +56,7 @@ export function CollectionSettings({
           royaltyBps: bps,
           creator: address,
           name: name.trim(),
-          proof,
+          proof: exists ? undefined : await creationProof(thru, profile),
         }),
     });
     if (sig) onSaved();
@@ -80,7 +83,11 @@ export function CollectionSettings({
       <p className={s.muted}>
         Paid to you on every resale, in the currency of the sale. Patina enforces it; a buyer cannot route around it.
       </p>
-      {tooLong && <p className={s.status} data-stage="error">That name is longer than 48 bytes.</p>}
+      {tooLong && (
+        <p className={s.status} data-stage="error">
+          That name is longer than 48 bytes.
+        </p>
+      )}
       {needsUsd ? (
         <button className={s.save} onClick={openUsd} disabled={busy}>
           Open a THRUSD account for royalties

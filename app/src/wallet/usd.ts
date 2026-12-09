@@ -7,6 +7,7 @@ import { createInitializeAccountInstruction, deriveTokenAccountAddress, parseTok
 
 import { PROGRAM } from "@/chain/network";
 import type { WalletCall } from "./submit";
+import { creationProof } from "./trade";
 import { useSession } from "./useSession";
 
 export type UsdAccount = { address: string; balance: bigint | null };
@@ -33,21 +34,20 @@ export function useUsdAccount(owner: string | null, mint: string | null | undefi
   return info?.key === key ? info : null;
 }
 
-export async function openUsdAccountCall(thru: Thru, owner: string, mint: string, account: string): Promise<WalletCall> {
-  const proof = (await thru.proofs.generate({ address: account, proofType: 1 })).proof;
+export function openUsdAccountCall(thru: Thru, owner: string, mint: string, account: string): WalletCall {
   return {
     program: PROGRAM.token,
     readWrite: [account],
     readOnly: [mint],
     stateUnits: 1,
     label: "Open a THRUSD account",
-    build: (at) =>
+    build: async (at) =>
       createInitializeAccountInstruction({
         tokenAccountBytes: decodeAddress(account),
         mintAccountBytes: decodeAddress(mint),
         ownerAccountBytes: decodeAddress(owner),
         seedBytes: new Uint8Array(32),
-        stateProof: proof,
+        stateProof: await creationProof(thru, account),
       })({ getAccountIndex: (bytes: Uint8Array) => at(encodeAddress(bytes)) }),
   };
 }

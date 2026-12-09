@@ -35,6 +35,10 @@ The cart lives in the browser. Checkout re-reads every listing first, flags piec
 
 A collection page can sweep its floor into the cart, and the vault lists or withdraws a selection of pieces the same way.
 
+## Creating accounts
+
+Listing for the first time, making an offer, opening a THRUSD account and casting all create an account, and the state proof that goes with it is only accepted for roughly ninety slots (about thirteen seconds). An approval that takes longer, such as the new-window prompt the wallet uses on plain `http://localhost`, lets the proof go stale. So for these calls the wallet first approves a two-minute signing session, with no clock running, and the call is then built, proved and signed in one go. Proofs are always fetched inside `build`, right before signing.
+
 The program reads its instruction bytes from the entry registers rather than the transaction body, so it behaves the same when the hosted wallet invokes it on a user's behalf.
 
 ## Running

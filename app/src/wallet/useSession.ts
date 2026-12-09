@@ -5,7 +5,7 @@ import { useThru, useWallet } from "@thru/wallet/react";
 import { deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
 
 import { PROGRAM } from "@/chain/network";
-import { sendThroughWallet, TxError, type WalletCall } from "./submit";
+import { declined, sendThroughWallet, TxError, type WalletCall } from "./submit";
 
 export type TxState =
   | { stage: "idle" }
@@ -19,13 +19,12 @@ export function useSession() {
   const { thru } = useThru();
   const address = isConnected ? (selectedAccount?.address ?? null) : null;
 
-  const signIn = useCallback(
-    () => connect({ metadata: { appId: window.location.origin, appName: "Patina" } }),
-    [connect],
-  );
+  const signIn = useCallback(() => connect({ metadata: { appId: window.location.origin, appName: "Patina" } }), [connect]);
 
   return { address, thru, wallet, signIn, disconnect, isConnecting, openAccountMenu };
 }
+
+const CREATE_SESSION_SECONDS = 120;
 
 export function useTx() {
   const { wallet, thru, address } = useSession();
@@ -37,19 +36,40 @@ export function useTx() {
         setState({ stage: "error", message: "Connect a wallet first." });
         return null;
       }
+      let session: Awaited<ReturnType<typeof wallet.createSigningSession>> | null = null;
       try {
-        const signature = await sendThroughWallet(wallet, thru, address, call, (stage) => setState({ stage }));
+        // A call that creates an account carries a proof the network only accepts for a few
+        // seconds. The wallet approves a short session first, with no clock running, and the
+        // call is then built and signed in one go.
+        if (call.stateUnits) {
+          setState({ stage: "sign" });
+          session = await wallet
+            .createSigningSession({
+              walletAddress: address,
+              durationSeconds: CREATE_SESSION_SECONDS,
+              review: { appName: "Patina", instruction: call.label },
+            })
+            .catch((err) => {
+              if (declined(err)) throw err;
+              return null;
+            });
+        }
+        const send = (signer: Parameters<typeof sendThroughWallet>[0]) =>
+          sendThroughWallet(signer, thru, address, call, (stage) => setState({ stage }));
+        const signature = await send(session ?? wallet).catch((err) => {
+          // 92: the wallet program wants the passkey itself for this step, not a session key.
+          if (session && err instanceof TxError && err.code === 92n) return send(wallet);
+          throw err;
+        });
         setState({ stage: "done", signature });
         return signature;
       } catch (err) {
         const message =
-          err instanceof TxError
-            ? err.message
-            : /reject|denied|cancel/i.test(String(err))
-              ? "You declined in the wallet."
-              : String((err as Error)?.message ?? err);
+          err instanceof TxError ? err.message : declined(err) ? "You declined in the wallet." : String((err as Error)?.message ?? err);
         setState({ stage: "error", message, signature: err instanceof TxError ? err.signature : undefined });
         return null;
+      } finally {
+        session?.revoke().catch(() => undefined);
       }
     },
     [wallet, thru, address],

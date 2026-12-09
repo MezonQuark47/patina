@@ -269,10 +269,12 @@ move_nft( ushort nft_program_idx, ushort nft_idx, ushort dest_idx, ushort mint_i
   invoke( &ix, sizeof( ix ), nft_program_idx, escrow_idx );
 }
 
-/* From a buyer: only the program that owns the buyer's funds can move them. */
+/* From a buyer: only the program that owns the buyer's funds can move them.
+   A creator buying from their own collection owes the royalty to themselves,
+   so a payment whose two ends are the same account is skipped. */
 static void
 pay( uchar currency, ushort program_idx, ushort from_idx, ushort to_idx, ulong amount ) {
-  if( !amount ) return;
+  if( !amount || from_idx == to_idx ) return;
 
   if( currency == PATINA_CURRENCY_THRUSD ) {
     check( tsdk_is_program_at_idx( program_idx, &TOKEN_PROGRAM ), PATINA_ERR_BAD_PROGRAM );

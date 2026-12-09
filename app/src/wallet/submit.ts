@@ -4,6 +4,7 @@ import { buildWalletAccountContext, bytesToBase64 } from "@thru/programs/wallet"
 
 import type { IndexOf } from "@/chain/instructions";
 import { MARKET_ERRORS } from "@/chain/errors";
+import { PROGRAM } from "@/chain/network";
 
 type Signer = {
   signTransaction(intent: {
@@ -26,6 +27,32 @@ export type WalletCall = {
   stateUnits?: number;
   label: string;
 };
+
+const STALE =
+  "Creating a new account has to be approved within about ten seconds, and this approval took longer. Try again and confirm right away.";
+
+/** Turns a failed transaction's error into a sentence, by the program that raised it. */
+function explain(program: string | undefined, code: number, vmError: number) {
+  if (!code) return `The network rejected the transaction (VM error ${vmError}).`;
+  switch (program) {
+    case PROGRAM.market:
+      return code === 0x7010 ? STALE : (MARKET_ERRORS[code] ?? `The market program refused it (code ${code}).`);
+    case PROGRAM.token:
+      if (code === 4) return "Not enough THRUSD in your wallet.";
+      if (code === 17 || code === 20) return STALE;
+      return `The token program refused it (code ${code}).`;
+    case PROGRAM.wallet:
+      if (code === 91) return "Your wallet approval has expired. Reconnect and try again.";
+      if (code === 92) return "This step needs your passkey itself. Try again and approve it in the wallet.";
+      return `Your wallet refused it (code ${code}).`;
+    case PROGRAM.nft:
+      return code === 4 ? "This wallet is not allowed to do that with this piece." : `The NFT program refused it (code ${code}).`;
+    default:
+      return MARKET_ERRORS[code] ?? `The network rejected the transaction (code ${code}).`;
+  }
+}
+
+export const declined = (err: unknown) => /reject|denied|cancel|closed/i.test(String((err as Error)?.message ?? err));
 
 export class TxError extends Error {
   constructor(
@@ -77,10 +104,25 @@ export async function sendThroughWallet(
     if (!result) continue;
     const signature = update.signature ? encodeSignature(update.signature.value) : undefined;
     if (result.vmError !== 0 || result.userErrorCode !== 0n) {
-      const known = MARKET_ERRORS[Number(result.userErrorCode)];
-      throw new TxError(known ?? `The network rejected the transaction (${result.vmError || result.userErrorCode})`, signature, result.userErrorCode);
+      // Slot 0 is the fee payer and slot 1 the wallet program; our accounts follow.
+      const slots = [undefined, PROGRAM.wallet, ...ctx.readWriteAddresses, ...ctx.readOnlyAddresses];
+      const program = slots[(await failingProgram(thru, signature)) ?? -1];
+      throw new TxError(explain(program, Number(result.userErrorCode), result.vmError), signature, result.userErrorCode);
     }
     return signature ?? "";
   }
   throw new TxError("Sent, but the network did not confirm in time. Check your vault in a moment.");
+}
+
+/** The tracking stream leaves out which program failed; the stored transaction has it. */
+async function failingProgram(thru: Thru, signature: string | undefined) {
+  if (!signature) return undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return (await thru.transactions.get(signature)).executionResult?.errorProgramAccIdx;
+    } catch {
+      await new Promise((r) => setTimeout(r, 700));
+    }
+  }
+  return undefined;
 }

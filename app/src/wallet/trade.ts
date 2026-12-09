@@ -15,6 +15,14 @@ export type PieceRef = { address: string; mint: string; name: string };
 export const royaltyTarget = (royalty: TradeRoyalty, currency: Currency, fallback: string) =>
   royalty && royalty.bps ? (currency === "THRU" ? royalty.creator : royalty.creatorUsd) : fallback;
 
+/**
+ * Proof that an account does not exist yet. The network only accepts it for a
+ * few seconds, so calls fetch it inside `build`, right before signing.
+ */
+export async function creationProof(thru: Thru, address: string) {
+  return (await thru.proofs.generate({ address, proofType: 1 })).proof;
+}
+
 /** THRU leaves a wallet through whichever program owns it. */
 export async function nativePayProgram(thru: Thru, owner: string) {
   const acc = await thru.accounts.get(owner);
@@ -92,14 +100,23 @@ export async function listCall(thru: Thru, piece: PieceRef, price: bigint, curre
   const listing = listingAddress(piece.address);
   const config = marketConfigAddress();
   const exists = (await data(thru, listing)) !== null;
-  const proof = exists ? undefined : (await thru.proofs.generate({ address: listing, proofType: 1 })).proof;
   return {
     program: PROGRAM.market,
     readWrite: [listing, piece.address, piece.mint],
     readOnly: [config, PROGRAM.nft, payout],
     stateUnits: exists ? 0 : 1,
     label: `List ${piece.name} for ${fromRaw(price, currency)} ${currency}`,
-    build: (at) => listIx(at, { currency, config, listing, nft: piece.address, mint: piece.mint, payout, price, proof }),
+    build: async (at) =>
+      listIx(at, {
+        currency,
+        config,
+        listing,
+        nft: piece.address,
+        mint: piece.mint,
+        payout,
+        price,
+        proof: exists ? undefined : await creationProof(thru, listing),
+      }),
   };
 }
 

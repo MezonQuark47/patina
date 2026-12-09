@@ -11,6 +11,7 @@ import { explorer, PROGRAM } from "@/chain/network";
 import { LivePlate } from "@/components/plate/LivePlate";
 import { short } from "@/lib/format";
 import { useHoldings } from "@/wallet/useHoldings";
+import { creationProof } from "@/wallet/trade";
 import { useSession, useTx, type TxState } from "@/wallet/useSession";
 import { CollectionSettings } from "./CollectionSettings";
 import s from "./Studio.module.css";
@@ -85,13 +86,12 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
     if (!thru || !address || !newName.trim()) return;
     const seedBytes = crypto.getRandomValues(new Uint8Array(32));
     const mint = nftMintAddress(seedBytes);
-    const proof = (await thru.proofs.generate({ address: mint, proofType: 1 })).proof;
     const sig = await collectionTx.run({
       program: PROGRAM.nft,
       readWrite: [mint],
       stateUnits: 1,
       label: `Open collection “${newName.trim()}”`,
-      build: (at) => nftInitializeMintIx(at, { mint, authority: address, seed: seedBytes, proof }),
+      build: async (at) => nftInitializeMintIx(at, { mint, authority: address, seed: seedBytes, proof: await creationProof(thru, mint) }),
     });
     if (!sig) return;
     rememberName(mint, newName.trim());
@@ -118,14 +118,14 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
     const state = decodeNftMint(mintAcc.data?.data ?? new Uint8Array());
     if (!state) return;
     const nft = nftAddress(current.address, state.nextId);
-    const proof = (await thru.proofs.generate({ address: nft, proofType: 1 })).proof;
 
     const sig = await castTx.run({
       program: PROGRAM.nft,
       readWrite: [current.address, nft, address],
       stateUnits: 1,
       label: `Cast “${title.trim() || "Untitled"}” into ${collectionName}`,
-      build: (at) => nftMintToIx(at, { mint: current.address, nft, owner: address, uri, flags: 3n, proof }),
+      build: async (at) =>
+        nftMintToIx(at, { mint: current.address, nft, owner: address, uri, flags: 3n, proof: await creationProof(thru, nft) }),
     });
     if (!sig) return;
     setCast(nft);
@@ -166,13 +166,7 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
           <label htmlFor="coll" className={s.k}>
             Open a new collection
           </label>
-          <input
-            id="coll"
-            value={newName}
-            maxLength={48}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="e.g. Harbour Bells"
-          />
+          <input id="coll" value={newName} maxLength={48} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Harbour Bells" />
           <button onClick={openCollection} disabled={collectionTx.busy || !newName.trim()}>
             Open collection
           </button>
@@ -228,14 +222,18 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
           )}
 
           <p className={s.muted}>
-            Casting into <b>{current?.label ?? "—"}</b>. The piece is minted to your wallet with owner transfers on, so
-            you can list it right away.
+            Casting into <b>{current?.label ?? "—"}</b>. The piece is minted to your wallet with owner transfers on, so you can list it
+            right away.
           </p>
 
           <button className={s.cast} onClick={castPiece} disabled={castTx.busy || !current || (mode === "url" && !url.trim())}>
             Cast it
           </button>
-          {formError && <p className={s.status} data-stage="error">{formError}</p>}
+          {formError && (
+            <p className={s.status} data-stage="error">
+              {formError}
+            </p>
+          )}
           <StatusLine state={castTx.state} />
           {cast && castTx.state.stage === "done" && (
             <Link href={`/item/${cast}`} className={s.view}>

@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 
-import { sendThroughWallet, TxError, type WalletCall } from "./submit";
+import { declined, sendThroughWallet, TxError, type WalletCall } from "./submit";
 import { useSession } from "./useSession";
 
 export type StepState =
@@ -22,8 +22,6 @@ export type BatchPhase = "idle" | "session" | "running" | "done";
 
 /** Long enough for twenty purchases on a slow connection; the session is revoked as soon as the run ends. */
 const SESSION_SECONDS = 15 * 60;
-
-const declined = (err: unknown) => /reject|denied|cancel|closed/i.test(String((err as Error)?.message ?? err));
 
 function describe(err: unknown): { message: string; signature?: string } {
   if (err instanceof TxError) return { message: err.message, signature: err.signature };
