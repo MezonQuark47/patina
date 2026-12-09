@@ -6,14 +6,7 @@
  */
 import { randomBytes } from "node:crypto";
 
-import {
-  createInitializeAccountInstruction,
-  createInitializeMintInstruction,
-  createMintToInstruction,
-  deriveMintAddress,
-  deriveTokenAccountAddress,
-  parseTokenAccountData,
-} from "@thru/programs/token";
+import { createInitializeAccountInstruction, deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
 import { decodeAddress } from "@thru/sdk/helpers";
 
 import { decodeConfig, decodeListing, decodeNft, decodeNftMint } from "../src/chain/accounts";
@@ -28,7 +21,7 @@ import {
   nftMintToIx,
   repriceIx,
 } from "../src/chain/instructions";
-import { PROGRAM } from "../src/chain/network";
+import { PROGRAM, THRUSD_MINT } from "../src/chain/network";
 import { accountData, balance, check, creationProof, ensureAccount, key, send, step, thru, withRetry } from "./lib";
 
 const FEE_BPS = 250;
@@ -98,48 +91,16 @@ async function main() {
   check(bobThru >= 4_000n, `bob needs at least 4000 raw THRU for the THRU sale, has ${bobThru}`);
 
   step("usd mint");
-  let usdMint = process.env.NEXT_PUBLIC_THRUSD_MINT ?? "";
-  if (!usdMint) {
-    const seedHex = Buffer.from("patina.test.usd".padEnd(32, "\0")).toString("hex");
-    usdMint = deriveMintAddress(thru, admin.address, seedHex, PROGRAM.token).address;
-    if ((await accountData(usdMint)) === null) {
-      const proof = await creationProof(usdMint);
-      await send(admin, {
-        program: PROGRAM.token,
-        readWrite: [usdMint],
-        stateUnits: 1,
-        data: (_, byBytes) =>
-          createInitializeMintInstruction({
-            mintAccountBytes: decodeAddress(usdMint),
-            decimals: 6,
-            mintAuthorityBytes: decodeAddress(admin.address),
-            ticker: "PUSD",
-            seedHex,
-            stateProof: proof,
-          })({ getAccountIndex: byBytes }),
-      });
-    }
-    console.log(`  test mint ${usdMint} (set NEXT_PUBLIC_THRUSD_MINT to use the real one)`);
-  }
+  const usdMint = THRUSD_MINT;
   const usd = {
     admin: await tokenAccountFor(admin, usdMint),
     alice: await tokenAccountFor(alice, usdMint),
     bob: await tokenAccountFor(bob, usdMint),
   };
-  if (!process.env.NEXT_PUBLIC_THRUSD_MINT && (await tokenBalance(usd.bob)) < 10_000_000n) {
-    await send(admin, {
-      program: PROGRAM.token,
-      readWrite: [usdMint, usd.bob],
-      data: (_, byBytes) =>
-        createMintToInstruction({
-          mintAccountBytes: decodeAddress(usdMint),
-          destinationAccountBytes: decodeAddress(usd.bob),
-          authorityAccountBytes: decodeAddress(admin.address),
-          amount: 50_000_000n,
-        })({ getAccountIndex: byBytes }),
-    });
-  }
-  console.log(`  bob holds ${await tokenBalance(usd.bob)} raw USD`);
+  // Betanet's dollar only comes from the faucet, so top bob up by hand when this trips.
+  const bobUsd = await tokenBalance(usd.bob);
+  check(bobUsd >= 10_000_000n, `bob needs 10 THRUSD: thru faucet withdraw uusd ${usd.bob} 100`);
+  console.log(`  bob holds ${bobUsd} raw USD on ${usdMint}`);
 
   step("market config");
   const config = marketConfigAddress();

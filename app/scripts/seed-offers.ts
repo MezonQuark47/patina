@@ -3,18 +3,16 @@
  *
  *   npx tsx --env-file=.env.local scripts/seed-offers.ts
  */
-import { createMintToInstruction, deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
-import { decodeAddress } from "@thru/sdk/helpers";
+import { deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
 import { Filter, FilterParamValue, PageRequest } from "@thru/sdk";
 
-import { LISTING_SIZE, decodeConfig, decodeListing, decodeNftMint, decodeVault } from "../src/chain/accounts";
+import { LISTING_SIZE, decodeConfig, decodeListing, decodeNftMint, decodeOffer, decodeVault } from "../src/chain/accounts";
 import { collectionProfileAddress, marketConfigAddress, offerAddress, vaultAddress } from "../src/chain/addresses";
 import { makeOfferIx, setCollectionIx } from "../src/chain/instructions";
 import { PROGRAM } from "../src/chain/network";
 import { accountData, creationProof, key, send, step, thru, withRetry } from "./lib";
 
 async function main() {
-  const admin = await key("admin");
   const people = { alice: await key("alice"), bob: await key("bob") };
   const byAddress = new Map(Object.values(people).map((kp) => [kp.address, kp]));
 
@@ -36,24 +34,14 @@ async function main() {
     if (l?.open) open.push(l);
   }
 
-  // The demo THRUSD is a test mint the admin key controls, so top the testers up.
-  step("test THRUSD");
+  // Betanet's dollar only comes from the faucet; an offer the buyer cannot cover is skipped below.
+  step("THRUSD balances");
+  const funds = new Map<string, bigint>();
   for (const kp of Object.values(people)) {
     const account = usdOf(kp.address);
     const amount = parseTokenAccountData(await withRetry(() => thru.accounts.get(account))).amount;
-    if (amount >= 200_000_000n) continue;
-    await send(admin, {
-      program: PROGRAM.token,
-      readWrite: [cfg.usdMint, account],
-      data: (_, byBytes) =>
-        createMintToInstruction({
-          mintAccountBytes: decodeAddress(cfg.usdMint),
-          destinationAccountBytes: decodeAddress(account),
-          authorityAccountBytes: decodeAddress(admin.address),
-          amount: 300_000_000n,
-        })({ getAccountIndex: byBytes }),
-    });
-    console.log(`  minted 300 to ${kp.address.slice(0, 8)}…`);
+    funds.set(kp.address, amount);
+    console.log(`  ${kp === people.alice ? "alice" : "bob"} ${Number(amount) / 1e6} (top up: thru faucet withdraw uusd ${account} 100)`);
   }
 
   step("royalties");
@@ -90,13 +78,20 @@ async function main() {
   for (const l of usdListings) {
     const buyer = l.seller === people.alice.address ? people.bob : people.alice;
     const offer = offerAddress(l.nft, buyer.address);
-    if ((await accountData(offer)) !== null) continue;
+    const existing = await accountData(offer);
+    if (existing && decodeOffer(existing)?.open) continue;
     const price = (l.price * 7n) / 10n;
+    const left = funds.get(buyer.address) ?? 0n;
+    if (left < price) {
+      console.log(`  skipped ${l.nft.slice(0, 8)}…: buyer has ${Number(left) / 1e6}`);
+      continue;
+    }
+    funds.set(buyer.address, left - price);
     await send(buyer, {
       program: PROGRAM.market,
       readWrite: [offer, usdOf(buyer.address), v.usdAccount, vault],
       readOnly: [config, l.nft, l.mint, PROGRAM.token],
-      stateUnits: 1,
+      stateUnits: existing ? 0 : 1,
       data: async (at) =>
         makeOfferIx(at, {
           currency: "THRUSD",
@@ -111,7 +106,7 @@ async function main() {
           escrow: v.usdAccount,
           price,
           expirySlot: 0n,
-          proof: await creationProof(offer),
+          proof: existing ? undefined : await creationProof(offer),
         }),
     });
     console.log(`  ${buyer === people.alice ? "alice" : "bob"} offered ${Number(price) / 1e6} THRUSD on ${l.nft.slice(0, 8)}…`);

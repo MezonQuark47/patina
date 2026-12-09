@@ -49,7 +49,7 @@ async function main() {
     readWrite: [config],
     data: (at) => configureIx(at, { config, feeBps, treasury: current.treasury, treasuryUsd, usdMint }),
   });
-  console.log(`market now settles THRUSD on ${usdMint} with a ${feeBps} bps fee`);
+  console.log(`market now settles dollars on ${usdMint} with a ${feeBps} bps fee`);
 }
 
 main().catch((err) => {

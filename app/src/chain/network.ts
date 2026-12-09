@@ -10,7 +10,8 @@ export const PROGRAM = {
   wallet: "taPASSIvjIgz2kZ1CIIhvbT00XV9Ve5kZ2I9uDLanzIgbA",
 } as const;
 
-export const THRUSD_MINT = process.env.NEXT_PUBLIC_THRUSD_MINT ?? "";
+/** Betanet's dollar (ticker UUSD): what the wallet's deposits and the faucet pay out in. Trades follow the market config. */
+export const THRUSD_MINT = process.env.NEXT_PUBLIC_THRUSD_MINT || "tac_rV85xIbDw3lZ33fHXrW8K6I9NpbmPJBS58-tDWVPNj";
 
 export type Currency = "THRU" | "THRUSD";
 
