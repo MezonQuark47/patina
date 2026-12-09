@@ -1,0 +1,41 @@
+.shelf {
+  padding: 40px var(--gutter) 64px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display), serif;
+  font-weight: 400;
+  font-size: clamp(34px, 3.4vw, 52px);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.title em {
+  font-family: var(--font-caslon), serif;
+  color: var(--copper-hot);
+}
+
+.k {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 56px 28px;
+}

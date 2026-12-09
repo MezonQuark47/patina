@@ -15,6 +15,7 @@ static uchar const VAULT_SEED[ TN_SEED_SIZE ]  = "patina.vault";
 
 static char const COLLECTION_TAG[] = "patina.collection";
 static char const OFFER_TAG[]      = "patina.offer";
+static char const AUCTION_TAG[]    = "patina.auction";
 
 /* Layouts owned by other programs, taken from their published ABIs. */
 
@@ -196,6 +197,7 @@ load_own( ushort idx, uchar type, ulong sz, ulong err ) {
 #define load_listing( idx ) ( (patina_listing_t *)load_own( idx, PATINA_ACCOUNT_LISTING_V1, sizeof( patina_listing_t ), PATINA_ERR_BAD_LISTING ) )
 #define load_offer( idx )   ( (patina_offer_t *)load_own( idx, PATINA_ACCOUNT_OFFER_V1, sizeof( patina_offer_t ), PATINA_ERR_BAD_OFFER ) )
 #define load_vault( idx )   ( (patina_vault_t const *)load_own( idx, PATINA_ACCOUNT_VAULT_V1, sizeof( patina_vault_t ), PATINA_ERR_BAD_VAULT ) )
+#define load_auction( idx ) ( (patina_auction_t *)load_own( idx, PATINA_ACCOUNT_AUCTION_V1, sizeof( patina_auction_t ), PATINA_ERR_BAD_AUCTION ) )
 
 static nft_account_t const *
 load_nft( ushort idx, ushort mint_idx ) {
@@ -750,6 +752,196 @@ handle_accept_offer( uchar const * data, ulong sz ) {
   tsdk_return( TSDK_SUCCESS );
 }
 
+/* The buyer's side of a payment, checked the same way for offers and bids. */
+static void
+check_payer( uchar currency, ushort pay_from_idx, tn_pubkey_t const * payer, patina_config_t const * cfg ) {
+  if( currency == PATINA_CURRENCY_THRU ) {
+    check( same_key( addr_at( pay_from_idx ), payer ), PATINA_ERR_BAD_PAYOUT );
+  } else {
+    token_account_t const * from = load_usd_account( pay_from_idx, cfg, PATINA_ERR_BAD_PAYOUT );
+    check( same_key( &from->owner, payer ), PATINA_ERR_UNAUTHORIZED );
+  }
+}
+
+static void
+handle_create_auction( uchar const * data, ulong sz ) {
+  check( sz >= sizeof( patina_create_auction_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_create_auction_args_t const * args = (patina_create_auction_args_t const *)data;
+  check( sz == sizeof( patina_create_auction_args_t ) + args->proof_sz, PATINA_ERR_BAD_INSTRUCTION );
+
+  ushort const idxs[] = { args->config_idx, args->auction_idx, args->nft_idx,
+                          args->mint_idx, args->nft_program_idx, args->payout_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+  check( args->reserve > 0UL && args->step_bps <= PATINA_MAX_STEP_BPS, PATINA_ERR_BAD_PRICE );
+  check( args->duration_slots >= PATINA_MIN_AUCTION_SLOTS && args->duration_slots <= PATINA_MAX_AUCTION_SLOTS,
+         PATINA_ERR_BAD_DURATION );
+  check( tsdk_is_program_at_idx( args->nft_program_idx, &NFT_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
+
+  patina_config_t const * cfg    = load_config( args->config_idx );
+  nft_account_t const *   nft    = load_nft( args->nft_idx, args->mint_idx );
+  tn_pubkey_t             seller = nft->owner;
+  check( tsdk_is_account_authorized_by_pubkey( &seller ), PATINA_ERR_UNAUTHORIZED );
+  check_recipient( args->currency, args->payout_idx, &seller, cfg );
+
+  uchar seed[ TN_SEED_SIZE ];
+  hashed_seed( AUCTION_TAG, sizeof( AUCTION_TAG ) - 1UL, addr_at( args->nft_idx ), NULL, seed );
+
+  ushort idx = args->auction_idx;
+  check( is_derived( idx, seed ), PATINA_ERR_BAD_AUCTION );
+  patina_auction_t * auction;
+  if( tsdk_account_exists( idx ) ) {
+    auction = load_auction( idx );
+    check( auction->state == PATINA_AUCTION_CLOSED, PATINA_ERR_AUCTION_LIVE );
+    make_writable( idx );
+  } else {
+    auction = create_account( idx, seed, data + sizeof( *args ), args->proof_sz, sizeof( patina_auction_t ) );
+    auction->account_type = PATINA_ACCOUNT_AUCTION_V1;
+  }
+
+  ulong now = now_slot( );
+  auction->state      = PATINA_AUCTION_OPEN;
+  auction->currency   = args->currency;
+  auction->step_bps   = args->step_bps;
+  auction->nft        = *addr_at( args->nft_idx );
+  auction->mint       = *addr_at( args->mint_idx );
+  auction->seller     = seller;
+  auction->payout     = *addr_at( args->payout_idx );
+  auction->reserve    = args->reserve;
+  auction->start_slot = now;
+  auction->end_slot   = now + args->duration_slots;
+  auction->bid        = 0UL;
+  auction->bid_count  = 0UL;
+  memset( &auction->bidder, 0, sizeof( tn_pubkey_t ) );
+  memset( &auction->refund, 0, sizeof( tn_pubkey_t ) );
+
+  move_nft( args->nft_program_idx, args->nft_idx, idx, args->mint_idx, 0U );
+
+  emit( PATINA_EVENT_AUCTION_STARTED, args->currency, &auction->nft, &seller, args->reserve );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_bid( uchar const * data, ulong sz ) {
+  check( sz == sizeof( patina_bid_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_bid_args_t const * args = (patina_bid_args_t const *)data;
+
+  ushort const idxs[] = { args->config_idx, args->auction_idx, args->bidder_idx, args->pay_from_idx,
+                          args->pay_program_idx, args->vault_idx, args->escrow_idx, args->prev_refund_idx,
+                          args->token_program_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+
+  patina_config_t const * cfg     = load_config( args->config_idx );
+  patina_auction_t *      auction = load_auction( args->auction_idx );
+  ulong                   now     = now_slot( );
+  check( auction->state == PATINA_AUCTION_OPEN, PATINA_ERR_AUCTION_CLOSED );
+  check( now <= auction->end_slot, PATINA_ERR_AUCTION_ENDED );
+
+  tn_pubkey_t const * bidder = addr_at( args->bidder_idx );
+  check( tsdk_is_account_authorized_by_idx( args->bidder_idx ), PATINA_ERR_UNAUTHORIZED );
+  check( !same_key( bidder, &auction->seller ), PATINA_ERR_SELF_TRADE );
+  check_escrow( auction->currency, args->vault_idx, args->escrow_idx );
+  check_payer( auction->currency, args->pay_from_idx, bidder, cfg );
+
+  ulong need = auction->reserve;
+  if( auction->bid ) {
+    ulong step = share_of( auction->bid, auction->step_bps );
+    need = auction->bid + ( step ? step : 1UL );
+  }
+  check( args->amount >= need, PATINA_ERR_BID_TOO_LOW );
+
+  /* Take the new bid before handing the old one back, so the vault never
+     pays out money it has not got. */
+  pay( auction->currency, args->pay_program_idx, args->pay_from_idx, args->escrow_idx, args->amount );
+  if( auction->bid ) {
+    check( same_key( addr_at( args->prev_refund_idx ), &auction->refund ), PATINA_ERR_BAD_PAYOUT );
+    pay_from_vault( auction->currency, args->vault_idx, args->escrow_idx, args->token_program_idx,
+                    args->prev_refund_idx, auction->bid );
+  }
+
+  make_writable( args->auction_idx );
+  auction->bidder     = *bidder;
+  auction->refund     = *addr_at( args->pay_from_idx );
+  auction->bid        = args->amount;
+  auction->bid_count += 1UL;
+  if( auction->end_slot - now < PATINA_AUCTION_EXTEND_SLOTS ) auction->end_slot = now + PATINA_AUCTION_EXTEND_SLOTS;
+
+  emit( PATINA_EVENT_BID, auction->currency, &auction->nft, bidder, args->amount );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_settle_auction( uchar const * data, ulong sz ) {
+  check( sz == sizeof( patina_settle_auction_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_settle_auction_args_t const * args = (patina_settle_auction_args_t const *)data;
+
+  ushort const idxs[] = { args->config_idx, args->auction_idx, args->nft_idx, args->mint_idx,
+                          args->nft_program_idx, args->recipient_idx, args->vault_idx, args->escrow_idx,
+                          args->payout_idx, args->treasury_idx, args->collection_idx, args->royalty_idx,
+                          args->token_program_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+  check( tsdk_is_program_at_idx( args->nft_program_idx, &NFT_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
+
+  patina_config_t const * cfg     = load_config( args->config_idx );
+  patina_auction_t *      auction = load_auction( args->auction_idx );
+  check( auction->state == PATINA_AUCTION_OPEN, PATINA_ERR_AUCTION_CLOSED );
+  check( now_slot( ) > auction->end_slot, PATINA_ERR_AUCTION_LIVE );
+  check( same_key( &auction->nft, addr_at( args->nft_idx ) ), PATINA_ERR_BAD_NFT );
+  check( same_key( &auction->mint, addr_at( args->mint_idx ) ), PATINA_ERR_BAD_NFT );
+
+  make_writable( args->auction_idx );
+  auction->state = PATINA_AUCTION_CLOSED;
+
+  if( !auction->bid ) {
+    check( same_key( addr_at( args->recipient_idx ), &auction->seller ), PATINA_ERR_BAD_PAYOUT );
+    move_nft( args->nft_program_idx, args->nft_idx, args->recipient_idx, args->mint_idx, args->auction_idx );
+    emit( PATINA_EVENT_AUCTION_CLOSED, auction->currency, &auction->nft, &auction->seller, auction->reserve );
+    tsdk_return( TSDK_SUCCESS );
+  }
+
+  check( same_key( addr_at( args->recipient_idx ), &auction->bidder ), PATINA_ERR_BAD_PAYOUT );
+  check( same_key( addr_at( args->payout_idx ), &auction->payout ), PATINA_ERR_BAD_PAYOUT );
+  check_escrow( auction->currency, args->vault_idx, args->escrow_idx );
+  check_treasury( auction->currency, args->treasury_idx, cfg );
+
+  patina_collection_t const * coll = load_collection( args->collection_idx, &auction->mint );
+  check_royalty_recipient( auction->currency, args->royalty_idx, coll );
+
+  split_t s = split( auction->bid, cfg, coll );
+  pay_from_vault( auction->currency, args->vault_idx, args->escrow_idx, args->token_program_idx, args->payout_idx, s.seller );
+  pay_from_vault( auction->currency, args->vault_idx, args->escrow_idx, args->token_program_idx, args->treasury_idx, s.fee );
+  pay_from_vault( auction->currency, args->vault_idx, args->escrow_idx, args->token_program_idx, args->royalty_idx, s.royalty );
+
+  move_nft( args->nft_program_idx, args->nft_idx, args->recipient_idx, args->mint_idx, args->auction_idx );
+
+  emit( PATINA_EVENT_SOLD, auction->currency, &auction->nft, &auction->bidder, auction->bid );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_cancel_auction( uchar const * data, ulong sz ) {
+  check( sz == sizeof( patina_cancel_auction_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_cancel_auction_args_t const * args = (patina_cancel_auction_args_t const *)data;
+
+  ushort const idxs[] = { args->auction_idx, args->nft_idx, args->mint_idx, args->nft_program_idx, args->seller_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+  check( tsdk_is_program_at_idx( args->nft_program_idx, &NFT_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
+
+  patina_auction_t * auction = load_auction( args->auction_idx );
+  check( auction->state == PATINA_AUCTION_OPEN, PATINA_ERR_AUCTION_CLOSED );
+  check( !auction->bid, PATINA_ERR_AUCTION_LIVE );
+  check( same_key( &auction->nft, addr_at( args->nft_idx ) ), PATINA_ERR_BAD_NFT );
+  check( same_key( &auction->mint, addr_at( args->mint_idx ) ), PATINA_ERR_BAD_NFT );
+  check( same_key( &auction->seller, addr_at( args->seller_idx ) ), PATINA_ERR_UNAUTHORIZED );
+  check( tsdk_is_account_authorized_by_idx( args->seller_idx ), PATINA_ERR_UNAUTHORIZED );
+
+  make_writable( args->auction_idx );
+  auction->state = PATINA_AUCTION_CLOSED;
+  move_nft( args->nft_program_idx, args->nft_idx, args->seller_idx, args->mint_idx, args->auction_idx );
+
+  emit( PATINA_EVENT_AUCTION_CLOSED, auction->currency, &auction->nft, &auction->seller, auction->reserve );
+  tsdk_return( TSDK_SUCCESS );
+}
+
 /* The VM hands every frame its own instruction bytes in a0/a1. Reading them
    from the transaction instead would break as soon as the wallet program
    invokes us, since the transaction body then holds the wallet's payload. */
@@ -768,6 +960,10 @@ start( uchar const * data, ulong sz ) {
     case PATINA_IX_MAKE_OFFER:     handle_make_offer( data, sz );     break;
     case PATINA_IX_CANCEL_OFFER:   handle_cancel_offer( data, sz );   break;
     case PATINA_IX_ACCEPT_OFFER:   handle_accept_offer( data, sz );   break;
+    case PATINA_IX_CREATE_AUCTION: handle_create_auction( data, sz ); break;
+    case PATINA_IX_BID:            handle_bid( data, sz );            break;
+    case PATINA_IX_SETTLE_AUCTION: handle_settle_auction( data, sz ); break;
+    case PATINA_IX_CANCEL_AUCTION: handle_cancel_auction( data, sz ); break;
     default: break;
   }
   tsdk_revert( PATINA_ERR_BAD_INSTRUCTION );

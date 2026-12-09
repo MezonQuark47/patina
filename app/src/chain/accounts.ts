@@ -183,6 +183,72 @@ export function decodeOffer(data: Uint8Array): Offer | null {
   };
 }
 
+export const AUCTION_SIZE = 237;
+
+export type Auction = {
+  open: boolean;
+  currency: Currency;
+  stepBps: number;
+  nft: string;
+  mint: string;
+  seller: string;
+  payout: string;
+  reserve: bigint;
+  startSlot: bigint;
+  endSlot: bigint;
+  /** Empty until the first bid lands. */
+  bidder: string | null;
+  refund: string | null;
+  bid: bigint;
+  bids: bigint;
+};
+
+const EMPTY_KEY = encodeAddress(new Uint8Array(32));
+
+export function decodeAuction(data: Uint8Array): Auction | null {
+  if (data.length !== AUCTION_SIZE || data[0] !== 6) return null;
+  const r = new Reader(data);
+  r.u8();
+  const open = r.u8() === 1;
+  const currency = CURRENCY_BY_CODE[r.u8()] ?? "THRU";
+  const stepBps = r.u16();
+  const nft = r.key();
+  const mint = r.key();
+  const seller = r.key();
+  const payout = r.key();
+  const reserve = r.u64();
+  const startSlot = r.u64();
+  const endSlot = r.u64();
+  const bidder = r.key();
+  const refund = r.key();
+  const bid = r.u64();
+  const bids = r.u64();
+  return {
+    open,
+    currency,
+    stepBps,
+    nft,
+    mint,
+    seller,
+    payout,
+    reserve,
+    startSlot,
+    endSlot,
+    bidder: bid > 0n && bidder !== EMPTY_KEY ? bidder : null,
+    refund: bid > 0n && refund !== EMPTY_KEY ? refund : null,
+    bid,
+    bids,
+  };
+}
+
+/** The least the next bid may be: the reserve, then the leading bid plus its step (at least one raw unit). */
+export function nextBid(a: Pick<Auction, "bid" | "reserve" | "stepBps">): bigint {
+  if (a.bid === 0n) return a.reserve;
+  const b = BigInt(a.stepBps);
+  const step = (a.bid / 10_000n) * b + ((a.bid % 10_000n) * b) / 10_000n;
+  return a.bid + (step > 0n ? step : 1n);
+}
+
 export function decodeVault(data: Uint8Array): { usdAccount: string } | null {
   if (data.length !== VAULT_SIZE || data[0] !== 5) return null;
   const r = new Reader(data);

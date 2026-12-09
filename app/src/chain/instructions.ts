@@ -1,15 +1,19 @@
 import {
   AcceptOfferArgs,
+  BidArgs,
   BuyArgs,
   CancelArgs,
+  CancelAuctionArgs,
   CancelOfferArgs,
   ConfigureArgs,
+  CreateAuctionArgs,
   InitVaultArgs,
   ListArgs,
   MakeOfferArgs,
   MarketInstruction,
   RepriceArgs,
   SetCollectionArgs,
+  SettleAuctionArgs,
 } from "./generated/patina/market/types";
 import {
   NftInitializeMintWithProof,
@@ -319,4 +323,112 @@ export function acceptOfferIx(at: IndexOf, p: AcceptOfferParams) {
     .set_price(p.price)
     .build();
   return market("accept_offer", args);
+}
+
+export type CreateAuctionParams = {
+  currency: Currency;
+  config: string;
+  auction: string;
+  nft: string;
+  mint: string;
+  payout: string;
+  reserve: bigint;
+  stepBps: number;
+  durationSlots: bigint;
+  /** Creation proof for the auction account. Omit when it already exists. */
+  proof?: Uint8Array;
+};
+
+export function createAuctionIx(at: IndexOf, p: CreateAuctionParams) {
+  const args = CreateAuctionArgs.builder()
+    .set_currency(CURRENCY_CODE[p.currency])
+    .set_config_idx(at(p.config))
+    .set_auction_idx(at(p.auction))
+    .set_nft_idx(at(p.nft))
+    .set_mint_idx(at(p.mint))
+    .set_nft_program_idx(at(PROGRAM.nft))
+    .set_payout_idx(at(p.payout))
+    .set_step_bps(p.stepBps)
+    .set_reserve(p.reserve)
+    .set_duration_slots(p.durationSlots)
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
+    .build();
+  return market("create_auction", args);
+}
+
+export type BidParams = {
+  config: string;
+  auction: string;
+  bidder: string;
+  /** The bidder for THRU, the bidder's THRUSD token account for THRUSD. */
+  payFrom: string;
+  payProgram: string;
+  vault: string;
+  escrow: string;
+  /** Where the outbid leader's money goes back to; any account on the first bid. */
+  prevRefund: string;
+  amount: bigint;
+};
+
+export function bidIx(at: IndexOf, p: BidParams) {
+  const args = BidArgs.builder()
+    .set_config_idx(at(p.config))
+    .set_auction_idx(at(p.auction))
+    .set_bidder_idx(at(p.bidder))
+    .set_pay_from_idx(at(p.payFrom))
+    .set_pay_program_idx(at(p.payProgram))
+    .set_vault_idx(at(p.vault))
+    .set_escrow_idx(at(p.escrow))
+    .set_prev_refund_idx(at(p.prevRefund))
+    .set_token_program_idx(at(PROGRAM.token))
+    .set_amount(p.amount)
+    .build();
+  return market("bid", args);
+}
+
+export type SettleAuctionParams = {
+  config: string;
+  auction: string;
+  nft: string;
+  mint: string;
+  /** The winner, or the seller when nobody bid. */
+  recipient: string;
+  vault: string;
+  escrow: string;
+  payout: string;
+  treasury: string;
+  collection: string;
+  royalty: string;
+};
+
+export function settleAuctionIx(at: IndexOf, p: SettleAuctionParams) {
+  const args = SettleAuctionArgs.builder()
+    .set_config_idx(at(p.config))
+    .set_auction_idx(at(p.auction))
+    .set_nft_idx(at(p.nft))
+    .set_mint_idx(at(p.mint))
+    .set_nft_program_idx(at(PROGRAM.nft))
+    .set_recipient_idx(at(p.recipient))
+    .set_vault_idx(at(p.vault))
+    .set_escrow_idx(at(p.escrow))
+    .set_payout_idx(at(p.payout))
+    .set_treasury_idx(at(p.treasury))
+    .set_collection_idx(at(p.collection))
+    .set_royalty_idx(at(p.royalty))
+    .set_token_program_idx(at(PROGRAM.token))
+    .build();
+  return market("settle_auction", args);
+}
+
+export function cancelAuctionIx(at: IndexOf, p: { auction: string; nft: string; mint: string; seller: string }) {
+  const args = CancelAuctionArgs.builder()
+    .set_auction_idx(at(p.auction))
+    .set_nft_idx(at(p.nft))
+    .set_mint_idx(at(p.mint))
+    .set_nft_program_idx(at(PROGRAM.nft))
+    .set_seller_idx(at(p.seller))
+    .build();
+  return market("cancel_auction", args);
 }

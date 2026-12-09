@@ -1,9 +1,9 @@
 import type { Thru } from "@thru/sdk/client";
 
-import { decodeCollection, decodeConfig, decodeListing, type Listing } from "@/chain/accounts";
+import { decodeAuction, decodeCollection, decodeConfig, decodeListing, type Auction, type Listing } from "@/chain/accounts";
 import { fromRaw } from "@/chain/amount";
-import { collectionProfileAddress, listingAddress, marketConfigAddress } from "@/chain/addresses";
-import { buyIx, cancelIx, listIx } from "@/chain/instructions";
+import { auctionAddress, collectionProfileAddress, listingAddress, marketConfigAddress } from "@/chain/addresses";
+import { bidIx, buyIx, cancelAuctionIx, cancelIx, createAuctionIx, listIx, settleAuctionIx } from "@/chain/instructions";
 import { PROGRAM, type Currency } from "@/chain/network";
 import type { WalletCall } from "./submit";
 
@@ -117,6 +117,120 @@ export async function listCall(thru: Thru, piece: PieceRef, price: bigint, curre
         price,
         proof: exists ? undefined : await creationProof(thru, listing),
       }),
+  };
+}
+
+export async function readAuction(thru: Thru, nft: string): Promise<Auction | null> {
+  const bytes = await data(thru, auctionAddress(nft));
+  return bytes ? decodeAuction(bytes) : null;
+}
+
+export type Vault = { address: string; usdAccount: string };
+
+const escrowOf = (vault: Vault, currency: Currency) => (currency === "THRU" ? vault.address : vault.usdAccount);
+
+export type AuctionTerms = { currency: Currency; reserve: bigint; stepBps: number; durationSlots: bigint; payout: string };
+
+export async function auctionCall(thru: Thru, piece: PieceRef, terms: AuctionTerms): Promise<WalletCall> {
+  const auction = auctionAddress(piece.address);
+  const config = marketConfigAddress();
+  const exists = (await data(thru, auction)) !== null;
+  return {
+    program: PROGRAM.market,
+    readWrite: [auction, piece.address, piece.mint],
+    readOnly: [config, PROGRAM.nft, terms.payout],
+    stateUnits: exists ? 0 : 1,
+    label: `Auction ${piece.name} from ${fromRaw(terms.reserve, terms.currency)} ${terms.currency}`,
+    build: async (at) =>
+      createAuctionIx(at, {
+        currency: terms.currency,
+        config,
+        auction,
+        nft: piece.address,
+        mint: piece.mint,
+        payout: terms.payout,
+        reserve: terms.reserve,
+        stepBps: terms.stepBps,
+        durationSlots: terms.durationSlots,
+        proof: exists ? undefined : await creationProof(thru, auction),
+      }),
+  };
+}
+
+/** The current leader's refund rides along so the program can hand it back in the same transaction. */
+export async function bidCall(
+  thru: Thru,
+  bidder: string,
+  piece: PieceRef,
+  auction: Pick<Auction, "currency" | "refund">,
+  amount: bigint,
+  vault: Vault,
+  usdAccount: string | null,
+): Promise<WalletCall> {
+  const usdPay = auction.currency === "THRUSD";
+  const payProgram = usdPay ? PROGRAM.token : await nativePayProgram(thru, bidder);
+  const payFrom = usdPay ? (usdAccount ?? "") : bidder;
+  const escrow = escrowOf(vault, auction.currency);
+  const prevRefund = auction.refund ?? payFrom;
+  const address = auctionAddress(piece.address);
+  const config = marketConfigAddress();
+
+  return {
+    program: PROGRAM.market,
+    readWrite: [address, bidder, payFrom, vault.address, escrow, prevRefund],
+    readOnly: [config, payProgram, PROGRAM.token],
+    label: `Bid ${fromRaw(amount, auction.currency)} ${auction.currency} on ${piece.name}`,
+    build: (at) =>
+      bidIx(at, { config, auction: address, bidder, payFrom, payProgram, vault: vault.address, escrow, prevRefund, amount }),
+  };
+}
+
+/** Anyone can close an auction once bidding is over; with no bids the piece goes home. */
+export function settleCall(
+  piece: PieceRef,
+  auction: Pick<Auction, "currency" | "seller" | "payout" | "bidder">,
+  market: TradeConfig,
+  royalty: TradeRoyalty,
+  vault: Vault,
+): WalletCall {
+  const recipient = auction.bidder ?? auction.seller;
+  const treasury = auction.currency === "THRU" ? market.treasury : market.treasuryUsd;
+  const royaltyTo = royaltyTarget(royalty, auction.currency, treasury);
+  const escrow = escrowOf(vault, auction.currency);
+  const address = auctionAddress(piece.address);
+  const profile = collectionProfileAddress(piece.mint);
+  const config = marketConfigAddress();
+
+  return {
+    program: PROGRAM.market,
+    readWrite: [address, piece.address, piece.mint, recipient, vault.address, escrow, auction.payout, treasury, royaltyTo],
+    readOnly: [config, PROGRAM.nft, PROGRAM.token, profile],
+    label: auction.bidder ? `Settle the auction of ${piece.name}` : `Return ${piece.name} to its seller`,
+    build: (at) =>
+      settleAuctionIx(at, {
+        config,
+        auction: address,
+        nft: piece.address,
+        mint: piece.mint,
+        recipient,
+        vault: vault.address,
+        escrow,
+        payout: auction.payout,
+        treasury,
+        collection: profile,
+        royalty: royaltyTo,
+      }),
+  };
+}
+
+export function cancelAuctionCall(seller: string, piece: PieceRef): WalletCall {
+  const auction = auctionAddress(piece.address);
+  return {
+    program: PROGRAM.market,
+    readWrite: [auction, piece.address, piece.mint, seller],
+    readOnly: [PROGRAM.nft],
+    label: `Call off the auction of ${piece.name}`,
+    build: (at) => cancelAuctionIx(at, { auction, nft: piece.address, mint: piece.mint, seller }),
   };
 }
 

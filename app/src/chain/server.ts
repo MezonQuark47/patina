@@ -5,12 +5,14 @@ import { createThruClient } from "@thru/sdk/client";
 import { decodeAddress, encodeAddress, encodeSignature } from "@thru/sdk/helpers";
 
 import {
+  AUCTION_SIZE,
   COLLECTION_SIZE,
   CONFIG_SIZE,
   LISTING_SIZE,
   NFT_MINT_SIZE,
   NFT_SIZE,
   OFFER_SIZE,
+  decodeAuction,
   decodeCollection,
   decodeConfig,
   decodeListing,
@@ -18,11 +20,21 @@ import {
   decodeNftMint,
   decodeOffer,
   decodeVault,
+  nextBid,
+  type Auction,
   type CollectionProfile,
   type Listing,
   type MarketConfig,
 } from "./accounts";
-import { collectionProfileAddress, listingAddress, marketConfigAddress, nftAddress, offerAddress, vaultAddress } from "./addresses";
+import {
+  auctionAddress,
+  collectionProfileAddress,
+  listingAddress,
+  marketConfigAddress,
+  nftAddress,
+  offerAddress,
+  vaultAddress,
+} from "./addresses";
 import { resolveMeta, type PieceMeta } from "./metadata";
 import { rarityScore, tally, traitsOf, type Trait, type TraitTable } from "./traits";
 import { CURRENCY_BY_CODE, PROGRAM, RPC_URL, type Currency } from "./network";
@@ -216,7 +228,18 @@ export type Mark = {
   signature: string;
   slot: string;
   at: number | null;
-  kind: "minted" | "listed" | "repriced" | "withdrawn" | "sold" | "offered" | "unoffered" | "moved";
+  kind:
+    | "minted"
+    | "listed"
+    | "repriced"
+    | "withdrawn"
+    | "sold"
+    | "offered"
+    | "unoffered"
+    | "auctioned"
+    | "bid"
+    | "unsold"
+    | "moved";
   actor: string | null;
   price: string | null;
   currency: Currency | null;
@@ -229,6 +252,9 @@ const EVENT_KIND: Record<number, Mark["kind"]> = {
   4: "sold",
   5: "offered",
   6: "unoffered",
+  7: "auctioned",
+  8: "bid",
+  9: "unsold",
 };
 
 type MarketEvent = { kind: Mark["kind"]; currency: Currency | null; nft: string; actor: string; price: string };
@@ -335,19 +361,25 @@ export type PieceDetail = {
   related: CollectionItem[];
   offers: OfferView[];
   profile: CollectionProfile | null;
+  /** Set while the piece is up for auction, including after bidding ends and before anyone settles it. */
+  auction: AuctionView | null;
 };
 
 export function getPiece(address: string): Promise<PieceDetail | null> {
   return cached(`detail:${address}`, 4_000, async () => {
     const p = await loadPiece(address);
     if (!p) return null;
-    const [listingAcc, marks, coll, offers] = await Promise.all([
+    const [listingAcc, auctionAcc, marks, coll, offers, c, height] = await Promise.all([
       raw(listingAddress(address)),
+      raw(auctionAddress(address)),
       provenance(address),
       getCollection(p.mint).catch(() => null),
       getOffers().catch(() => [] as OfferView[]),
+      clock(),
+      getHeight(),
     ]);
     const l = listingAcc?.owner === PROGRAM.market ? decodeListing(listingAcc.data) : null;
+    const a = auctionAcc?.owner === PROGRAM.market ? decodeAuction(auctionAcc.data) : null;
     const total = coll?.items.length ?? 0;
     const self = coll?.items.find((i) => i.address === address);
 
@@ -373,8 +405,9 @@ export function getPiece(address: string): Promise<PieceDetail | null> {
         return { ...tr, count, share: total ? count / total : 1 };
       }),
       related,
-      offers: offers.filter((o) => o.nft === address).sort((a, b) => Number(BigInt(b.price) - BigInt(a.price))),
+      offers: offers.filter((o) => o.nft === address).sort((x, y) => Number(BigInt(y.price) - BigInt(x.price))),
       profile: coll?.profile ?? null,
+      auction: a?.open ? auctionView(auctionAddress(address), a, p, c, height) : null,
     };
   });
 }
@@ -412,6 +445,8 @@ export type Holdings = {
   collections: HeldCollection[];
   offersMade: OfferWithPiece[];
   offersReceived: OfferWithPiece[];
+  /** Auctions this wallet runs, or is leading. */
+  auctions: AuctionView[];
 };
 
 /**
@@ -460,9 +495,12 @@ export function getHoldings(owner: string): Promise<Holdings> {
       }
     }
 
-    const [listed, offers] = await Promise.all([
+    const [listed, offers, auctions] = await Promise.all([
       getOpenListings().then((rows) => rows.filter((l) => l.seller === owner)),
       getOffers().catch(() => [] as OfferView[]),
+      getAuctions()
+        .then((rows) => rows.filter((a) => a.seller === owner || a.bidder === owner))
+        .catch(() => [] as AuctionView[]),
     ]);
     held.sort((a, b) => a.mint.localeCompare(b.mint) || Number(BigInt(a.id) - BigInt(b.id)));
 
@@ -472,12 +510,12 @@ export function getHoldings(owner: string): Promise<Holdings> {
       Promise.all(offers.filter((o) => o.buyer === owner).map(withPiece)),
       Promise.all(offers.filter((o) => mine.has(o.nft) && o.buyer !== owner).map(withPiece)),
     ]);
-    return { held, listed, collections, offersMade, offersReceived };
+    return { held, listed, collections, offersMade, offersReceived, auctions };
   });
 }
 
 /** Market-wide views built from the per-account reads; cheap to rebuild once those are warm. */
-const SHARED = ["listings", "market-events", "activity", "offers", "collections"];
+const SHARED = ["listings", "market-events", "activity", "offers", "auctions", "collections"];
 const SHARED_PREFIXES = ["collection-detail:", "collection:"];
 
 /**
@@ -488,7 +526,7 @@ const SHARED_PREFIXES = ["collection-detail:", "collection:"];
 export function forgetTrade({ nfts, owner }: { nfts: string[]; owner: string | null }) {
   const keys = [...SHARED];
   for (const nft of nfts) {
-    keys.push(`piece:${nft}`, `detail:${nft}`, `raw:${listingAddress(nft)}`);
+    keys.push(`piece:${nft}`, `detail:${nft}`, `raw:${listingAddress(nft)}`, `raw:${auctionAddress(nft)}`);
     if (owner) keys.push(`raw:${offerAddress(nft, owner)}`);
   }
   if (owner) keys.push(`holdings:${owner}`);
@@ -561,6 +599,7 @@ const sumOf = (values: bigint[]) => values.reduce((a, b) => a + b, 0n).toString(
 
 export type CollectionItem = Piece & {
   listing: { address: string; price: string; currency: Currency; seller: string } | null;
+  auction: { address: string; bid: string; reserve: string; currency: Currency; endsAt: number | null } | null;
   holder: string;
   rank: number;
 };
@@ -582,14 +621,16 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
     const m = acc && acc.owner === PROGRAM.nft ? decodeNftMint(acc.data) : null;
     if (!m) return null;
 
-    const [pieces, listings, activity, profile] = await Promise.all([
+    const [pieces, listings, activity, profile, auctions] = await Promise.all([
       getCollectionPieces(mint),
       allListings(),
       getActivity().catch(() => [] as ActivityRow[]),
       getCollectionProfile(mint),
+      getAuctions().catch(() => [] as AuctionView[]),
     ]);
 
     const open = new Map(listings.filter((l) => l.open && l.mint === mint).map((l) => [l.nft, l]));
+    const live = new Map(auctions.filter((a) => a.mint === mint).map((a) => [a.nft, a]));
     const table = tally(pieces.map((p) => p.traits));
 
     const scored = pieces.map((p) => ({ p, score: rarityScore(p.traits, table, pieces.length) }));
@@ -597,10 +638,12 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
 
     const items: CollectionItem[] = pieces.map((p) => {
       const l = open.get(p.address);
+      const a = live.get(p.address);
       return {
         ...p,
         listing: l ? { address: l.address, price: l.price, currency: l.currency, seller: l.seller } : null,
-        holder: l ? l.seller : p.owner,
+        auction: a ? { address: a.address, bid: a.bid, reserve: a.reserve, currency: a.currency, endsAt: a.endsAt } : null,
+        holder: l ? l.seller : a ? a.seller : p.owner,
         rank: ranks.get(p.address) ?? pieces.length,
       };
     });
@@ -711,6 +754,69 @@ export function getOffers(): Promise<OfferView[]> {
       };
     });
     return rows.filter((r): r is OfferView => r !== null);
+  });
+}
+
+export type AuctionView = {
+  address: string;
+  nft: string;
+  mint: string;
+  seller: string;
+  payout: string;
+  currency: Currency;
+  stepBps: number;
+  reserve: string;
+  bid: string;
+  bids: string;
+  bidder: string | null;
+  refund: string | null;
+  /** The least the next bid may be. */
+  next: string;
+  startSlot: string;
+  endSlot: string;
+  endsAt: number | null;
+  /** Past its end slot at read time; waiting for anyone to settle it. */
+  ended: boolean;
+  piece: Piece;
+};
+
+function auctionView(address: string, a: Auction, p: Piece, c: Clock | null, height: string | null): AuctionView {
+  return {
+    address,
+    nft: a.nft,
+    mint: a.mint,
+    seller: a.seller,
+    payout: a.payout,
+    currency: a.currency,
+    stepBps: a.stepBps,
+    reserve: a.reserve.toString(),
+    bid: a.bid.toString(),
+    bids: a.bids.toString(),
+    bidder: a.bidder,
+    refund: a.refund,
+    next: nextBid(a).toString(),
+    startSlot: a.startSlot.toString(),
+    endSlot: a.endSlot.toString(),
+    endsAt: timeOf(c, a.endSlot),
+    ended: height !== null && BigInt(height) > a.endSlot,
+    piece: p,
+  };
+}
+
+/** Open auctions, soonest to close first. Ones past their end stay until someone settles them. */
+export function getAuctions(): Promise<AuctionView[]> {
+  return cached("auctions", 6_000, async () => {
+    const [addresses, c, height] = await Promise.all([addressesOwnedBy(PROGRAM.market, AUCTION_SIZE), clock(), getHeight()]);
+    const rows = await pool(addresses, READS, async (address) => {
+      const acc = await account(address);
+      const a = acc && decodeAuction(acc.data);
+      if (!a?.open) return null;
+      const p = await piece(a.nft);
+      return p ? auctionView(address, a, p, c, height) : null;
+    });
+    return rows
+      .filter((r): r is AuctionView => r !== null)
+      .sort((x, y) => Number(x.ended) - Number(y.ended) || Number(BigInt(x.endSlot) - BigInt(y.endSlot)));
   });
 }
 

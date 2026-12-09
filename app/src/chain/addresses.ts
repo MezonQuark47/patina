@@ -45,5 +45,9 @@ export const collectionProfileAddress = (mint: string) =>
 export const offerAddress = (nft: string, buyer: string) =>
   pda(PROGRAM.market, deriveAddress([text("patina.offer"), decodeAddress(nft), decodeAddress(buyer)]).bytes);
 
+/** One auction account per piece; the same account is reused after it settles. */
+export const auctionAddress = (nft: string) =>
+  pda(PROGRAM.market, deriveAddress([text("patina.auction"), decodeAddress(nft)]).bytes);
+
 export const VAULT_SEED = seed32("patina.vault");
 export const vaultAddress = () => pda(PROGRAM.market, VAULT_SEED);

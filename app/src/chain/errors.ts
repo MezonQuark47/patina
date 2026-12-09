@@ -23,4 +23,10 @@ export const MARKET_ERRORS: Record<number, string> = {
   0x7016: "This offer was already accepted or withdrawn.",
   0x7017: "This offer has expired.",
   0x7018: "You already have an open offer on this piece.",
+  0x7019: "That auction does not belong to this piece.",
+  0x701a: "This auction has already been settled or cancelled.",
+  0x701b: "Bidding has closed. The auction only needs settling now.",
+  0x701c: "The auction is still running, or it already has a bid.",
+  0x701d: "Someone bid while you were signing. Your bid no longer clears the leading one.",
+  0x701e: "Pick an auction length between about ten seconds and a month.",
 };

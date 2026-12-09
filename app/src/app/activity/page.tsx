@@ -26,7 +26,7 @@ export default async function ActivityPage() {
           }
         >
           <p>
-            Every listing, price change, withdrawal and sale on Patina, read straight from the market program&rsquo;s
+            Every listing, bid, price change, withdrawal and sale on Patina, read straight from the market program&rsquo;s
             history on betanet. {sales ? `${sales} sales in the latest ${rows.length} events.` : ""}
           </p>
         </PageHead>

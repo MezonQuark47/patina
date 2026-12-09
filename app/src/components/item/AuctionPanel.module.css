@@ -1,0 +1,134 @@
+.lot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.lot div {
+  padding: 12px 0;
+}
+
+.lot div + div {
+  padding-left: 16px;
+  border-left: 1px solid var(--rule);
+}
+
+.lot dt {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+
+.lot dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--bone-2);
+}
+
+.clock {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock[data-late="true"] {
+  color: var(--copper-hot);
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12.5px;
+}
+
+.who:hover {
+  color: var(--copper-hot);
+}
+
+.cur {
+  align-self: center;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--copper-hot);
+}
+
+.fine {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--bone-faint);
+}
+
+.lengths {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--rule-strong);
+}
+
+.lengths button {
+  height: 38px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--bone-dim);
+}
+
+.lengths button + button {
+  border-left: 1px solid var(--rule-strong);
+}
+
+.lengths button[aria-checked="true"] {
+  background: var(--bone);
+  color: var(--ink);
+}
+
+.ladder {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.ladder li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ladder li:first-child .amt {
+  color: var(--bone);
+}
+
+.amt {
+  font-family: var(--font-display), serif;
+  font-size: 19px;
+  color: var(--bone-dim);
+}
+
+.amt small {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  color: var(--bone-faint);
+}
+
+.by,
+.when {
+  font-family: var(--font-mono), monospace;
+  font-size: 11.5px;
+  color: var(--bone-faint);
+}
+
+.when:hover {
+  color: var(--copper-hot);
+}

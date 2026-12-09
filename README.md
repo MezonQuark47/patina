@@ -1,6 +1,6 @@
 # Patina
 
-An NFT market on [Thru](https://thru.org). Pieces are listed in THRU or THRUSD, held by a per-piece listing account while on sale, and settled in one transaction: payment to the seller, a 2.5% fee to the treasury, the creator's royalty, and the piece to the buyer. Anyone can also make an escrowed offer on any piece, listed or not.
+An NFT market on [Thru](https://thru.org). Pieces are listed in THRU or THRUSD, held by a per-piece listing account while on sale, and settled in one transaction: payment to the seller, a 2.5% fee to the treasury, the creator's royalty, and the piece to the buyer. Anyone can also make an escrowed offer on any piece, listed or not, and owners can put a piece up for a timed auction instead of a fixed price.
 
 Runs on **betanet**.
 
@@ -28,6 +28,15 @@ app/scripts         betanet scripts: e2e run, demo seeding, config changes
 - `cancel` and `reprice` are seller-only. The listing keeps the last buyer, last price and sale count.
 - `set_collection` lets a collection's mint authority set a royalty (up to 10%) and an on-chain name. The profile lives at `pda(market, sha256("patina.collection" || mint))`; `buy` and `accept_offer` derive that address themselves, so the royalty cannot be skipped.
 - `make_offer` moves the offer into the vault (THRU onto the vault account, THRUSD into its token account). `accept_offer` pays out of the vault and moves the piece, whether it sits in the seller's wallet or in its listing. `cancel_offer` refunds the buyer; anyone may sweep an expired offer, and the money still only goes back to the buyer.
+
+## Auctions
+
+- `create_auction` moves the piece into its auction account at `pda(market, sha256("patina.auction" || nft))`, with a reserve, a minimum raise (`step_bps`) and a length in slots (60 to 20,000,000).
+- `bid` takes the new bid into the vault and, in the same transaction, refunds the bid it beats to the account it came from. The first bid must meet the reserve; each later one must clear the leader by the step, and at least one raw unit. A bid inside the last 400 slots (about a minute) pushes the close out to 400 slots from that bid.
+- `settle_auction` is open to anyone once the close has passed. With a bid, the vault pays the seller, the fee and the royalty, and the piece goes to the winner; without one, the piece goes back to the seller.
+- `cancel_auction` is the seller's, and only until the first bid.
+
+`npm run settle` settles every auction whose bidding has closed.
 
 ## Several at once
 
@@ -75,15 +84,24 @@ npm run e2e                     # list / reprice / buy / cancel against betanet
 npm run offers                  # vault, royalties, offers
 npm run seed:offers             # demo royalties and offers
 npm run batch                   # the cart and bulk-tool builders, end to end
+npm run auctions                # auctions in both currencies, refunds, reverts, settlement
+npm run settle                  # settle every auction past its close
 npm run seed                    # adds two demo collections to the shelf
-npm run configure -- <mint> 250 # switch the THRUSD mint or the fee (admin key only)
+npm run configure -- <mint> 250 # change the fee (admin key only)
+npm run migrate:usd -- <mint>   # report what moving the dollar side to <mint> touches; add --apply to do it
 ```
 
 Script keys live in `app/.keys` and are betanet-only.
 
+## The dollar side
+
+On betanet the dollar is the token with ticker `UUSD` (`tac_rV85xIbDw3lZ33fHXrW8K6I9NpbmPJBS58-tDWVPNj`, 6 decimals). It is what the wallet's deposits and the faucet pay out, and the wallet shows it as plain dollars; the site calls it THRUSD. Testers top up with `thru faucet withdraw uusd <token-account> 100`.
+
+Escrowed offers can only be refunded in the mint the config currently names, so `migrate:usd` withdraws open dollar offers before it switches, then opens new treasury, vault and creator accounts, re-points royalties and moves listing payouts. It refuses to switch while another wallet still has a dollar offer open.
+
 ## Known gaps
 
-- The market currently settles THRUSD on a test mint (`PUSD`). Once the wallet's THRUSD mint is confirmed, run `npm run configure -- <mint>`.
 - Paying in THRU from a passkey wallet (buying or offering) goes through the wallet program's `transfer`; it has not been exercised end to end yet. EOA payments are covered by the scripts.
 - Signing sessions (cart checkout, bulk listing) have not been run from a passkey wallet yet. The builders they send are covered by `npm run batch`.
-- After switching the THRUSD mint, open a vault token account for the new mint and run `init_vault` again so new offers escrow there.
+- Auctions have been run end to end with script keys (`npm run auctions`), not yet from a passkey wallet. A THRU refund to an outbid passkey wallet goes through the same vault transfer as an offer refund.
+- Nothing settles auctions on its own yet: the winner, the seller or anyone else presses Settle on the piece page, or `npm run settle` sweeps them.

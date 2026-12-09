@@ -34,7 +34,7 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
     const active = Object.entries(picked).filter(([, values]) => values.size);
     const filtered = detail.items.filter(
       (i) =>
-        (!onlyListed || i.listing) &&
+        (!onlyListed || i.listing || i.auction) &&
         active.every(([type, values]) => i.traits.some((t) => t.type === type && values.has(t.value))),
     );
     return [...filtered].sort((a, b) => {
@@ -81,7 +81,7 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
               <p className={s.k}>Status</p>
               <label className={s.check}>
                 <input type="checkbox" checked={onlyListed} onChange={(e) => setOnlyListed(e.target.checked)} />
-                <span>Only listed</span>
+                <span>Only for sale</span>
               </label>
             </div>
             {traitTypes.map(([type, values]) => (
@@ -133,6 +133,7 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
                     price={i.listing?.price}
                     currency={i.listing?.currency}
                     seller={i.listing?.seller}
+                    auction={i.auction}
                     note={i.listing ? undefined : "Not listed"}
                   />
                 ))}

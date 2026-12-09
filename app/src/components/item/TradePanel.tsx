@@ -47,12 +47,16 @@ export function TradePanel({
   listing,
   config,
   royalty,
+  auctionForm,
 }: {
   piece: TradePiece;
   listing: TradeListing | null;
   config: TradeConfig | null;
   royalty: TradeRoyalty;
+  /** Offered to the owner next to a fixed-price listing. */
+  auctionForm?: React.ReactNode;
 }) {
+  const [mode, setMode] = useState<"fixed" | "auction">("fixed");
   const router = useRouter();
   const { address, thru, signIn } = useSession();
   const { state, run, busy, reset } = useTx();
@@ -247,8 +251,24 @@ export function TradePanel({
   } else if (isOwner) {
     body = piece.transferable ? (
       <>
-        <p className={s.note}>You own this piece. Set a price and it moves onto the shelf.</p>
-        {priceForm("List for sale", list)}
+        {auctionForm && (
+          <div className={s.modes} role="radiogroup" aria-label="How to sell">
+            <button role="radio" aria-checked={mode === "fixed"} onClick={() => setMode("fixed")}>
+              Fixed price
+            </button>
+            <button role="radio" aria-checked={mode === "auction"} onClick={() => setMode("auction")}>
+              Auction
+            </button>
+          </div>
+        )}
+        {mode === "auction" && auctionForm ? (
+          auctionForm
+        ) : (
+          <>
+            <p className={s.note}>You own this piece. Set a price and it moves onto the shelf.</p>
+            {priceForm("List for sale", list)}
+          </>
+        )}
       </>
     ) : (
       <p className={s.note}>This piece was minted without owner transfers, so it cannot be listed.</p>

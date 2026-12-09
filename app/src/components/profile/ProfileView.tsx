@@ -13,11 +13,13 @@ type Tab = "held" | "listed" | "collections" | "activity";
 
 export function ProfileView({ address, profile }: { address: string; profile: Profile }) {
   const { address: me } = useSession();
-  const [tab, setTab] = useState<Tab>(profile.held.length || !profile.listed.length ? "held" : "listed");
+  const selling = profile.auctions.filter((a) => a.seller === address);
+  const onShelf = profile.listed.length + selling.length;
+  const [tab, setTab] = useState<Tab>(profile.held.length || !onShelf ? "held" : "listed");
 
   const tabs: [Tab, string, number][] = [
     ["held", "Holding", profile.held.length],
-    ["listed", "On the shelf", profile.listed.length],
+    ["listed", "On the shelf", onShelf],
     ["collections", "Collections", profile.collections.length],
     ["activity", "Activity", profile.activity.length],
   ];
@@ -50,8 +52,11 @@ export function ProfileView({ address, profile }: { address: string; profile: Pr
         ))}
 
       {tab === "listed" &&
-        (profile.listed.length ? (
+        (onShelf ? (
           <div className={s.grid}>
+            {selling.map((a) => (
+              <PieceCard key={a.address} piece={a.piece} auction={{ bid: a.bid, reserve: a.reserve, currency: a.currency, endsAt: a.endsAt }} />
+            ))}
             {profile.listed.map((l) => (
               <PieceCard key={l.address} piece={l.piece} price={l.price} currency={l.currency} seller={l.seller} />
             ))}

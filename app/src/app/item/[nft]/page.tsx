@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { fromRaw } from "@/chain/amount";
 import { explorer } from "@/chain/network";
 import { getChainClock, getConfig, getPiece, getVault, type Mark } from "@/chain/server";
+import { AuctionPanel, StartAuction } from "@/components/item/AuctionPanel";
 import { GiftPanel } from "@/components/item/GiftPanel";
 import { OffersPanel } from "@/components/item/OffersPanel";
 import { PriceHistory } from "@/components/item/PriceHistory";
@@ -35,6 +36,9 @@ const VERB: Record<Mark["kind"], string> = {
   sold: "Sold",
   offered: "Offer made",
   unoffered: "Offer pulled",
+  auctioned: "Auction opened",
+  bid: "Bid",
+  unsold: "Auction closed unsold",
   moved: "Moved",
 };
 
@@ -50,9 +54,17 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
   ]);
   if (!detail) notFound();
 
-  const { piece, listing, collection, marks, rank, traits, related, offers, profile } = detail;
+  const { piece, listing, collection, marks, rank, traits, related, offers, profile, auction } = detail;
   const name = pieceName(piece);
   const open = listing?.open ?? false;
+  const seller = auction?.seller ?? (open ? listing!.seller : null);
+  const pieceRef = { address: piece.address, mint: piece.mint, name };
+  const bids = auction
+    ? marks
+        .filter((m) => m.kind === "bid" && BigInt(m.slot || "0") >= BigInt(auction.startSlot))
+        .reverse()
+        .map((m) => ({ signature: m.signature, actor: m.actor, price: m.price, at: m.at }))
+    : [];
   const tradeListing = listing
     ? { open: listing.open, seller: listing.seller, payout: listing.payout, price: listing.price, currency: listing.currency }
     : null;
@@ -95,9 +107,9 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
 
           <dl className={s.people}>
             <div>
-              <dt>{open ? "Seller" : "Owner"}</dt>
+              <dt>{seller ? "Seller" : "Owner"}</dt>
               <dd>
-                <Link href={`/u/${open ? listing!.seller : piece.owner}`}>{short(open ? listing!.seller : piece.owner, 6, 6)}</Link>
+                <Link href={`/u/${seller ?? piece.owner}`}>{short(seller ?? piece.owner, 6, 6)}</Link>
               </dd>
             </div>
             <div>
@@ -114,26 +126,37 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
             </div>
           </dl>
 
-          <TradePanel
-            piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name, meta: piece.meta }}
-            listing={tradeListing}
-            config={tradeConfig}
-            royalty={royalty}
-          />
+          {auction ? (
+            <AuctionPanel piece={pieceRef} auction={auction} config={tradeConfig} royalty={royalty} vault={vault} history={bids} />
+          ) : (
+            <TradePanel
+              piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name, meta: piece.meta }}
+              listing={tradeListing}
+              config={tradeConfig}
+              royalty={royalty}
+              auctionForm={
+                tradeConfig && vault ? <StartAuction piece={pieceRef} config={tradeConfig} royalty={royalty} clock={clock} /> : undefined
+              }
+            />
+          )}
 
           <section className={s.block}>
             <h2 className={s.h2}>
               Offers {offers.length > 0 && <sup className={s.count}>{offers.length}</sup>}
             </h2>
-            <OffersPanel
-              piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, name }}
-              listing={tradeListing}
-              offers={offers}
-              config={tradeConfig}
-              royalty={royalty}
-              vault={vault}
-              clock={clock}
-            />
+            {auction ? (
+              <p className={s.muted}>Offers open again once the auction closes. Any already made stay in the vault until withdrawn.</p>
+            ) : (
+              <OffersPanel
+                piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, name }}
+                listing={tradeListing}
+                offers={offers}
+                config={tradeConfig}
+                royalty={royalty}
+                vault={vault}
+                clock={clock}
+              />
+            )}
           </section>
 
           <GiftPanel piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name }} />

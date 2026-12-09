@@ -12,9 +12,12 @@
     "e2e": "tsx --env-file=.env.local scripts/e2e.ts",
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
     "configure": "tsx --env-file=.env.local scripts/configure.ts",
+    "migrate:usd": "tsx --env-file=.env.local scripts/migrate-usd.ts",
     "offers": "tsx --env-file=.env.local scripts/offers.ts",
     "seed:offers": "tsx --env-file=.env.local scripts/seed-offers.ts",
-    "batch": "tsx --conditions=react-server --tsconfig tsconfig.json --env-file=.env.local scripts/batch.ts"
+    "batch": "tsx --conditions=react-server --tsconfig tsconfig.json --env-file=.env.local scripts/batch.ts",
+    "auctions": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/auctions.ts",
+    "settle": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/settle-ended.ts"
   },
   "dependencies": {
     "@thru/programs": "^0.5.5",

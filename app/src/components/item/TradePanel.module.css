@@ -80,8 +80,37 @@
   color: var(--ink);
 }
 
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.modes button {
+  padding: 0 0 12px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  text-align: left;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.25s;
+}
+
+.modes button:hover {
+  color: var(--bone-2);
+}
+
+.modes button[aria-checked="true"] {
+  color: var(--bone);
+  border-bottom-color: var(--copper);
+}
+
 .amount {
   flex: 1;
+  min-width: 0;
   height: 50px;
   padding: 0 16px;
   background: var(--ink-2);

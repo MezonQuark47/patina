@@ -20,10 +20,13 @@ const LABEL: Record<ActivityRow["kind"], string> = {
   sold: "Sale",
   offered: "Offer",
   unoffered: "Offer pulled",
+  auctioned: "Auction",
+  bid: "Bid",
+  unsold: "No sale",
   moved: "Moved",
 };
 
-type Filter = "all" | "sold" | "listed" | "offered" | "withdrawn";
+type Filter = "all" | "sold" | "listed" | "auctioned" | "offered" | "withdrawn";
 
 export function ActivityList({ rows, filters = true, empty = "Nothing has happened here yet." }: { rows: ActivityRow[]; filters?: boolean; empty?: string }) {
   const [kind, setKind] = useState<Filter>("all");
@@ -35,6 +38,7 @@ export function ActivityList({ rows, filters = true, empty = "Nothing has happen
           kind === "all" ||
           r.kind === kind ||
           (kind === "listed" && r.kind === "repriced") ||
+          (kind === "auctioned" && (r.kind === "bid" || r.kind === "unsold")) ||
           (kind === "offered" && r.kind === "unoffered"),
       ),
     [rows, kind],
@@ -49,6 +53,7 @@ export function ActivityList({ rows, filters = true, empty = "Nothing has happen
               ["all", "Everything"],
               ["sold", "Sales"],
               ["listed", "Listings"],
+              ["auctioned", "Auctions"],
               ["offered", "Offers"],
               ["withdrawn", "Withdrawals"],
             ] as const
@@ -86,7 +91,7 @@ export function ActivityList({ rows, filters = true, empty = "Nothing has happen
                 <Link href={`/u/${r.actor}`} className={s.actor}>
                   <Avatar address={r.actor} size={22} />
                   <span>
-                    <small>{r.kind === "sold" ? "bought by" : r.kind === "offered" ? "offered by" : "by"}</small> {short(r.actor)}
+                    <small>{r.kind === "sold" ? "bought by" : r.kind === "offered" ? "offered by" : r.kind === "bid" ? "bid by" : "by"}</small> {short(r.actor)}
                   </span>
                 </Link>
                 <a href={explorer.tx(r.signature)} target="_blank" rel="noreferrer" className={s.when}>

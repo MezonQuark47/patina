@@ -6,6 +6,7 @@ import { useWallet } from "@thru/wallet/react";
 
 import { fromRaw } from "@/chain/amount";
 import { explorer } from "@/chain/network";
+import { PieceCard } from "@/components/piece/PieceCard";
 import { short } from "@/lib/format";
 import { useHoldings } from "@/wallet/useHoldings";
 import { useBalances, useSession } from "@/wallet/useSession";
@@ -15,7 +16,7 @@ import { OffersTab } from "./OffersTab";
 import { Watching } from "./Watching";
 import s from "./Vault.module.css";
 
-type Tab = "held" | "listed" | "offers" | "collections" | "watching";
+type Tab = "held" | "listed" | "auctions" | "offers" | "collections" | "watching";
 
 export function Vault({ usdMint }: { usdMint: string | null }) {
   const { address, signIn } = useSession();
@@ -52,6 +53,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
   const counts = {
     held: data?.held.length ?? 0,
     listed: data?.listed.length ?? 0,
+    auctions: data?.auctions.length ?? 0,
     offers: (data?.offersMade.length ?? 0) + (data?.offersReceived.length ?? 0),
     collections: data?.collections.length ?? 0,
     watching: watched.length,
@@ -107,6 +109,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
           [
             ["held", "In your wallet"],
             ["listed", "On the shelf"],
+            ["auctions", "Auctions"],
             ["offers", "Offers"],
             ["collections", "Your collections"],
             ["watching", "Watching"],
@@ -139,6 +142,23 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
           <ListedShelf listings={data.listed} onChanged={reload} />
         ) : (
           <Empty text="You have nothing on the shelf." href="/studio" cta="Cast something to sell" />
+        ))}
+
+      {data &&
+        tab === "auctions" &&
+        (data.auctions.length ? (
+          <div className={s.grid}>
+            {data.auctions.map((a) => (
+              <PieceCard
+                key={a.address}
+                piece={a.piece}
+                auction={{ bid: a.bid, reserve: a.reserve, currency: a.currency, endsAt: a.endsAt }}
+                note={a.seller === address ? "Your auction" : "You lead"}
+              />
+            ))}
+          </div>
+        ) : (
+          <Empty text="No auctions running or leading." href="/market" cta="See what is under the hammer" />
         ))}
 
       {data &&

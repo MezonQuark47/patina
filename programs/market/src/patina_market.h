@@ -13,6 +13,10 @@
 #define PATINA_IX_MAKE_OFFER     (7)
 #define PATINA_IX_CANCEL_OFFER   (8)
 #define PATINA_IX_ACCEPT_OFFER   (9)
+#define PATINA_IX_CREATE_AUCTION (10)
+#define PATINA_IX_BID            (11)
+#define PATINA_IX_SETTLE_AUCTION (12)
+#define PATINA_IX_CANCEL_AUCTION (13)
 
 #define PATINA_CURRENCY_THRU   ((uchar)0)
 #define PATINA_CURRENCY_THRUSD ((uchar)1)
@@ -23,6 +27,7 @@
 #define PATINA_ACCOUNT_COLLECTION_V1 ((uchar)3)
 #define PATINA_ACCOUNT_OFFER_V1      ((uchar)4)
 #define PATINA_ACCOUNT_VAULT_V1      ((uchar)5)
+#define PATINA_ACCOUNT_AUCTION_V1    ((uchar)6)
 
 #define PATINA_LISTING_CLOSED ((uchar)0)
 #define PATINA_LISTING_OPEN   ((uchar)1)
@@ -30,12 +35,24 @@
 #define PATINA_OFFER_CLOSED ((uchar)0)
 #define PATINA_OFFER_OPEN   ((uchar)1)
 
+#define PATINA_AUCTION_CLOSED ((uchar)0)
+#define PATINA_AUCTION_OPEN   ((uchar)1)
+
+/* Bounds on how long bidding runs, and how far a late bid pushes the end out. */
+#define PATINA_MIN_AUCTION_SLOTS    (60UL)
+#define PATINA_MAX_AUCTION_SLOTS    (20000000UL)
+#define PATINA_AUCTION_EXTEND_SLOTS (400UL)
+#define PATINA_MAX_STEP_BPS         ((ushort)5000)
+
 #define PATINA_EVENT_LISTED          ((uchar)1)
 #define PATINA_EVENT_REPRICED        ((uchar)2)
 #define PATINA_EVENT_CANCELLED       ((uchar)3)
 #define PATINA_EVENT_SOLD            ((uchar)4)
 #define PATINA_EVENT_OFFER_MADE      ((uchar)5)
 #define PATINA_EVENT_OFFER_WITHDRAWN ((uchar)6)
+#define PATINA_EVENT_AUCTION_STARTED ((uchar)7)
+#define PATINA_EVENT_BID             ((uchar)8)
+#define PATINA_EVENT_AUCTION_CLOSED  ((uchar)9)
 
 #define PATINA_MAX_FEE_BPS     ((ushort)1000)
 #define PATINA_MAX_ROYALTY_BPS ((ushort)1000)
@@ -65,6 +82,12 @@
 #define PATINA_ERR_OFFER_CLOSED      (0x7016UL)
 #define PATINA_ERR_OFFER_EXPIRED     (0x7017UL)
 #define PATINA_ERR_OFFER_OPEN        (0x7018UL)
+#define PATINA_ERR_BAD_AUCTION       (0x7019UL)
+#define PATINA_ERR_AUCTION_CLOSED    (0x701AUL)
+#define PATINA_ERR_AUCTION_ENDED     (0x701BUL)
+#define PATINA_ERR_AUCTION_LIVE      (0x701CUL)
+#define PATINA_ERR_BID_TOO_LOW       (0x701DUL)
+#define PATINA_ERR_BAD_DURATION      (0x701EUL)
 
 typedef struct __attribute__(( packed )) {
   uchar       account_type;
@@ -118,6 +141,27 @@ typedef struct __attribute__(( packed )) {
   uchar       account_type;
   tn_pubkey_t usd_account;
 } patina_vault_t;
+
+/* One per piece, reused once settled. The piece sits on this account while
+   bidding runs; the leading bid waits in the vault like an offer, and refund
+   is where it goes back to when someone outbids it. */
+typedef struct __attribute__(( packed )) {
+  uchar       account_type;
+  uchar       state;
+  uchar       currency;
+  ushort      step_bps;
+  tn_pubkey_t nft;
+  tn_pubkey_t mint;
+  tn_pubkey_t seller;
+  tn_pubkey_t payout;
+  ulong       reserve;
+  ulong       start_slot;
+  ulong       end_slot;
+  tn_pubkey_t bidder;
+  tn_pubkey_t refund;
+  ulong       bid;
+  ulong       bid_count;
+} patina_auction_t;
 
 typedef struct __attribute__(( packed )) {
   uchar       kind;
@@ -259,5 +303,64 @@ typedef struct __attribute__(( packed )) {
   ushort token_program_idx;
   ulong  price;
 } patina_accept_offer_args_t;
+
+/* step_bps is how far each bid must clear the one before it. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  uchar  currency;
+  ushort config_idx;
+  ushort auction_idx;
+  ushort nft_idx;
+  ushort mint_idx;
+  ushort nft_program_idx;
+  ushort payout_idx;
+  ushort step_bps;
+  ulong  reserve;
+  ulong  duration_slots;
+  uint   proof_sz;
+} patina_create_auction_args_t;
+
+/* prev_refund is the outbid bidder's refund account; ignored on the first bid. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  ushort config_idx;
+  ushort auction_idx;
+  ushort bidder_idx;
+  ushort pay_from_idx;
+  ushort pay_program_idx;
+  ushort vault_idx;
+  ushort escrow_idx;
+  ushort prev_refund_idx;
+  ushort token_program_idx;
+  ulong  amount;
+} patina_bid_args_t;
+
+/* Anyone may settle once bidding is over. recipient is the winner, or the
+   seller when nobody bid. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  ushort config_idx;
+  ushort auction_idx;
+  ushort nft_idx;
+  ushort mint_idx;
+  ushort nft_program_idx;
+  ushort recipient_idx;
+  ushort vault_idx;
+  ushort escrow_idx;
+  ushort payout_idx;
+  ushort treasury_idx;
+  ushort collection_idx;
+  ushort royalty_idx;
+  ushort token_program_idx;
+} patina_settle_auction_args_t;
+
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  ushort auction_idx;
+  ushort nft_idx;
+  ushort mint_idx;
+  ushort nft_program_idx;
+  ushort seller_idx;
+} patina_cancel_auction_args_t;
 
 #endif /* PATINA_MARKET_H */
