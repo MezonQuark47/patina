@@ -1,5 +1,7 @@
 import { DECIMALS, type Currency } from "./network";
 
+const U64_MAX = (1n << 64n) - 1n;
+
 export function toRaw(value: string, currency: Currency): bigint {
   const decimals = DECIMALS[currency];
   const clean = value.trim().replace(/,/g, "");
@@ -10,7 +12,11 @@ export function toRaw(value: string, currency: Currency): bigint {
   if (frac.length > decimals) {
     throw new Error(`${currency} has ${decimals} decimal places`);
   }
-  return BigInt(whole || "0") * 10n ** BigInt(decimals) + BigInt(frac.padEnd(decimals, "0") || "0");
+  const raw = BigInt(whole || "0") * 10n ** BigInt(decimals) + BigInt(frac.padEnd(decimals, "0") || "0");
+  // Instruction encoders write u64 fields modulo 2^64, so an oversized price would
+  // silently wrap to a tiny one on chain.
+  if (raw > U64_MAX) throw new Error("That number is too large");
+  return raw;
 }
 
 export function fromRaw(raw: bigint, currency: Currency, maxFraction = 4): string {

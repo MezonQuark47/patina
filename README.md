@@ -32,11 +32,18 @@ app/scripts         betanet scripts: e2e run, demo seeding, config changes
 ## Auctions
 
 - `create_auction` moves the piece into its auction account at `pda(market, sha256("patina.auction" || nft))`, with a reserve, a minimum raise (`step_bps`) and a length in slots (60 to 20,000,000).
-- `bid` takes the new bid into the vault and, in the same transaction, refunds the bid it beats to the account it came from. The first bid must meet the reserve; each later one must clear the leader by the step, and at least one raw unit. A bid inside the last 400 slots (about a minute) pushes the close out to 400 slots from that bid.
+- `bid` takes the new bid into the vault and, in the same transaction, refunds the bid it beats. The first bid must meet the reserve; each later one must clear the leader by the step, and at least one raw unit. A bid inside the last 400 slots (about a minute) pushes the close out to 400 slots from that bid.
 - `settle_auction` is open to anyone once the close has passed. With a bid, the vault pays the seller, the fee and the royalty, and the piece goes to the winner; without one, the piece goes back to the seller.
 - `cancel_auction` is the seller's, and only until the first bid.
+- `withdraw_claim` pays out THRU the vault is holding for someone (see below).
 
-With `PATINA_KEEPER_KEY` (a hex private key) in `app/.env.local`, the running server settles closed auctions itself every twenty seconds; `src/instrumentation.ts` starts the loop and the key only pays for the transactions. `npm run settle` runs one such pass by hand. On a host without a long-running process, call that pass from a scheduled job instead.
+Nobody other than the bidder, seller and creator should be able to stall an auction, so money leaving the vault for someone who is not signing never depends on one particular account of theirs:
+
+- A THRUSD refund, payout or royalty may land on any THRUSD account the party owns. Closing the account a bid came from therefore cannot make the bidder impossible to outbid; whoever outbids or settles opens a fresh account for them if they have none (anyone can).
+- THRU goes to the party's own account. If that account is gone or cannot take native transfers, it waits in the party's claim at `pda(market, sha256("patina.claim" || owner))` instead, and the vault page offers to withdraw it. An unpayable THRU royalty stays with the seller.
+- A collection's mint authority can move or burn any piece it issued, including one in escrow. If the piece leaves an auction before settlement, settling refunds the winning bid in full; a listing whose piece is gone can still be withdrawn.
+
+With `PATINA_KEEPER_KEY` (a hex private key) in `app/.env.local`, the running server settles closed auctions that hold a bid every twenty seconds, ten at a time; `src/instrumentation.ts` starts the loop and the key only pays for the transactions (and for opening a THRUSD account when a party has none). Unsold auctions are left to their sellers, so a flood of empty auctions cannot run the keeper's costs up. `npm run settle` runs one pass by hand. On a host without a long-running process, call that pass from a scheduled job instead.
 
 ## Live updates and notices
 
@@ -45,6 +52,22 @@ The server keeps one subscription to the market program's events (`thru.events.s
 - The activity page slots new events in on top; piece, market and collection pages refresh when an event touches them.
 - The bell in the masthead turns events into notices for the connected wallet: its piece sold, a bid or an offer on its piece, being outbid, its offer accepted, an auction won, and news on watched pieces. Whether an event concerns the wallet is decided in the browser against the wallet's holdings as they stood before the event.
 - Notices and the read marker are kept in the browser, per wallet. With desktop alerts allowed, a notice that lands while the tab is in the background shows as a system notification. Nothing is sent while no Patina tab is open.
+
+## Security notes
+
+What the program trusts:
+
+- The upgrade key (the WSL CLI's default key) can replace the program, and with it every rule here, including those guarding escrowed pieces and money. The config admin (`app/.keys/admin`) can set the fee up to 10%, change the treasury and the dollar mint, and re-point the vault's THRUSD account (only to an account the vault owns). Both keys live on one machine; before real money they belong behind a multisig or hardware key, or the program should be frozen.
+- Collection authorities can move, burn or rewrite any piece they issued, even while it is listed or at auction. The piece page says so; the program keeps that from locking anyone's money (above), but it cannot stop a creator taking back a piece. A creator can also change the royalty (up to 10%) while an auction runs.
+
+What the site does about input it does not control:
+
+- Piece metadata is fetched by the server only from public HTTPS hosts: no redirects, no private, loopback or link-local addresses (checked after DNS), 2 s timeout, 64 KB cap. Images are shown only from HTTPS or IPFS; the share card inlines them through the same guard.
+- Names from metadata are stripped of control and direction-override characters and quoted before they reach a wallet approval prompt.
+- Every page is sent with `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `nosniff` and a strict referrer policy. The image optimizer is off.
+- Route handlers are rate limited per client address (`x-vercel-forwarded-for`, then `x-real-ip`, then `x-forwarded-for`; only trustworthy behind Vercel or a proxy that overwrites them). The limiter is in memory, so on a host with many instances it only blunts abuse; the host's own firewall should carry the real limits, including for pages, which read the chain on every cache miss.
+- `/api/refresh` can be called by anyone; it always drops the caches for the pieces it names, but the market-wide views at most once every two seconds.
+- Amounts above 2^64 − 1 raw units are refused before they reach an encoder, since the encoders would wrap them.
 
 ## Several at once
 
@@ -111,4 +134,7 @@ Escrowed offers can only be refunded in the mint the config currently names, so 
 
 - Paying in THRU from a passkey wallet (buying or offering) goes through the wallet program's `transfer`; it has not been exercised end to end yet. EOA payments are covered by the scripts.
 - Signing sessions (cart checkout, bulk listing) have not been run from a passkey wallet yet. The builders they send are covered by `npm run batch`.
-- Auctions have been run end to end with script keys (`npm run auctions`), not yet from a passkey wallet. A THRU refund to an outbid passkey wallet goes through the same vault transfer as an offer refund.
+- Auctions have been run end to end with script keys (`npm run auctions`, including the attacks above). A THRUSD bid from a passkey wallet has gone through; a THRU refund to an outbid passkey wallet goes through the same vault transfer as an offer refund and has not been seen yet.
+- The claim path (THRU held for a party whose account is gone) is in the program but has not run on chain: the scripts have no way to delete an EOA account to set it up.
+- Invalid piece and profile addresses render the not-found page with status 200, because the route's loading state has already streamed.
+- "Closes in" is a time estimate from slots; it is anchored on the market config's last write, so it drifts a little when the chain's pace changes.

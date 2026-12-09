@@ -35,7 +35,8 @@ import {
   offerAddress,
   vaultAddress,
 } from "./addresses";
-import { resolveMeta, type PieceMeta } from "./metadata";
+import type { PieceMeta } from "./metadata";
+import { resolveMeta } from "./resolve";
 import { rarityScore, tally, traitsOf, type Trait, type TraitTable } from "./traits";
 import { CURRENCY_BY_CODE, PROGRAM, RPC_URL, type Currency } from "./network";
 
@@ -213,7 +214,9 @@ async function allListings(): Promise<ListingView[]> {
       const l = acc && decodeListing(acc.data);
       if (!l) return null;
       const p = await piece(l.nft);
-      return p ? viewOf(address, l, p) : null;
+      // An open listing whose piece is gone (its collection's authority took it) cannot be bought.
+      if (!p || (l.open && p.owner !== address)) return null;
+      return viewOf(address, l, p);
     });
     return rows.filter((r): r is ListingView => r !== null);
   });
@@ -528,15 +531,26 @@ const SHARED_PREFIXES = ["collection-detail:", "collection:"];
  * their listing accounts, the signer's offers and holdings, and the views over
  * them. Everything else stays warm.
  */
+/**
+ * Anyone can call the refresh route, so the market-wide views are dropped at
+ * most this often; otherwise a loop of refreshes would make every page load
+ * rebuild them from the chain. Per-piece keys always go.
+ */
+const SHARED_EVERY_MS = 2_000;
+let sharedDroppedAt = 0;
+
 export function forgetTrade({ nfts, owner }: { nfts: string[]; owner: string | null }) {
-  const keys = [...SHARED];
+  const now = Date.now();
+  const dropShared = now - sharedDroppedAt >= SHARED_EVERY_MS;
+  if (dropShared) sharedDroppedAt = now;
+  const keys = dropShared ? [...SHARED] : [];
   for (const nft of nfts) {
     keys.push(`piece:${nft}`, `detail:${nft}`, `raw:${listingAddress(nft)}`, `raw:${auctionAddress(nft)}`);
     if (owner) keys.push(`raw:${offerAddress(nft, owner)}`);
   }
   if (owner) keys.push(`holdings:${owner}`);
   for (const k of keys) memo.delete(k);
-  for (const k of [...memo.keys()]) if (SHARED_PREFIXES.some((p) => k.startsWith(p))) memo.delete(k);
+  if (dropShared) for (const k of [...memo.keys()]) if (SHARED_PREFIXES.some((p) => k.startsWith(p))) memo.delete(k);
 }
 
 /**
@@ -791,6 +805,8 @@ export type AuctionView = {
   endsAt: number | null;
   /** Past its end slot at read time; waiting for anyone to settle it. */
   ended: boolean;
+  /** Whether the piece is still on the auction account; its collection's authority can take it out. */
+  held: boolean;
   piece: Piece;
 };
 
@@ -813,6 +829,7 @@ function auctionView(address: string, a: Auction, p: Piece, c: Clock | null, hei
     endSlot: a.endSlot.toString(),
     endsAt: timeOf(c, a.endSlot),
     ended: height !== null && BigInt(height) > a.endSlot,
+    held: p.owner === address,
     piece: p,
   };
 }

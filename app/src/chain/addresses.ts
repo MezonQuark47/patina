@@ -49,5 +49,9 @@ export const offerAddress = (nft: string, buyer: string) =>
 export const auctionAddress = (nft: string) =>
   pda(PROGRAM.market, deriveAddress([text("patina.auction"), decodeAddress(nft)]).bytes);
 
+/** THRU the vault holds for one owner when it could not hand it straight back. */
+export const claimAddress = (owner: string) =>
+  pda(PROGRAM.market, deriveAddress([text("patina.claim"), decodeAddress(owner)]).bytes);
+
 export const VAULT_SEED = seed32("patina.vault");
 export const vaultAddress = () => pda(PROGRAM.market, VAULT_SEED);

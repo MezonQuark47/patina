@@ -6,6 +6,7 @@ import { useState } from "react";
 import { nftTransferIx } from "@/chain/instructions";
 import { explorer, PROGRAM } from "@/chain/network";
 import { short } from "@/lib/format";
+import { quoted } from "@/wallet/trade";
 import { useSession, useTx } from "@/wallet/useSession";
 import s from "./GiftPanel.module.css";
 
@@ -34,7 +35,7 @@ export function GiftPanel({ piece }: { piece: { address: string; mint: string; o
     const sig = await run({
       program: PROGRAM.nft,
       readWrite: [piece.address, target, piece.mint],
-      label: `Send ${piece.name} to ${short(target)}`,
+      label: `Send ${quoted(piece.name)} to ${short(target)}`,
       build: (at) => nftTransferIx(at, { nft: piece.address, to: target, mint: piece.mint }),
     });
     setArmed(false);

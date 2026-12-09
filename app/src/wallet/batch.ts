@@ -71,30 +71,33 @@ export function useBatch() {
 
       setPhase("running");
       const done: string[] = [];
-      for (let i = 0; i < list.length; i++) {
-        const step = list[i];
-        const mark = (next: StepState) => setSteps((prev) => ({ ...prev, [step.key]: next }));
-        try {
-          const call = await step.prepare();
-          if (typeof call === "string") {
-            mark({ stage: "skipped", message: call });
-            continue;
-          }
-          const signature = await sendThroughWallet(signer, thru, address, call, (stage) => mark({ stage }));
-          mark({ stage: "done", signature });
-          done.push(step.key);
-        } catch (err) {
-          mark({ stage: "error", ...describe(err) });
-          // Declining one approval when there is no session means "stop", not "skip this one".
-          if (!session && declined(err)) {
-            const rest = list.slice(i + 1).map((s) => [s.key, { stage: "skipped", message: "Stopped" }] as const);
-            setSteps((prev) => ({ ...prev, ...Object.fromEntries(rest) }));
-            break;
+      // A live session signs without asking; it must not outlast the run, whatever happens in it.
+      try {
+        for (let i = 0; i < list.length; i++) {
+          const step = list[i];
+          const mark = (next: StepState) => setSteps((prev) => ({ ...prev, [step.key]: next }));
+          try {
+            const call = await step.prepare();
+            if (typeof call === "string") {
+              mark({ stage: "skipped", message: call });
+              continue;
+            }
+            const signature = await sendThroughWallet(signer, thru, address, call, (stage) => mark({ stage }));
+            mark({ stage: "done", signature });
+            done.push(step.key);
+          } catch (err) {
+            mark({ stage: "error", ...describe(err) });
+            // Declining one approval when there is no session means "stop", not "skip this one".
+            if (!session && declined(err)) {
+              const rest = list.slice(i + 1).map((s) => [s.key, { stage: "skipped", message: "Stopped" }] as const);
+              setSteps((prev) => ({ ...prev, ...Object.fromEntries(rest) }));
+              break;
+            }
           }
         }
+      } finally {
+        if (session) await session.revoke().catch(() => undefined);
       }
-
-      if (session) await session.revoke().catch(() => undefined);
       setPhase("done");
       return done;
     },

@@ -24,9 +24,26 @@ export const CART_LIMIT = 20;
 const listeners = new Set<() => void>();
 let state: CartState | null = null;
 
+const ADDRESS = /^ta[A-Za-z0-9_-]{44}$/;
+const text = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
+const optional = (v: unknown, max: number) => v === null || text(v, max);
+
+/** Whatever sits in storage is checked field by field before it is rendered or priced. */
 function valid(v: unknown): v is CartItem {
   const i = v as CartItem;
-  return Boolean(i) && typeof i.nft === "string" && typeof i.price === "string" && (i.currency === "THRU" || i.currency === "THRUSD");
+  return (
+    Boolean(i) &&
+    typeof i === "object" &&
+    ADDRESS.test(String(i.nft)) &&
+    ADDRESS.test(String(i.mint)) &&
+    ADDRESS.test(String(i.seller)) &&
+    /^\d{1,20}$/.test(String(i.price)) &&
+    (i.currency === "THRU" || i.currency === "THRUSD") &&
+    text(i.name, 200) &&
+    optional(i.collection, 200) &&
+    optional(i.plate, 200) &&
+    (i.image === null || (text(i.image, 2_000) && i.image.startsWith("https://")))
+  );
 }
 
 function read(): CartState {

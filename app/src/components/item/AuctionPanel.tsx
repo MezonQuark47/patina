@@ -11,10 +11,11 @@ import { Avatar } from "@/components/shell/Avatar";
 import { short } from "@/lib/format";
 import {
   auctionCall,
-  bidCall,
+  bidPlan,
   cancelAuctionCall,
-  settleCall,
+  settlePlan,
   type PieceRef,
+  type Plan,
   type TradeConfig,
   type TradeRoyalty,
   type Vault,
@@ -38,6 +39,8 @@ export type AuctionInfo = {
   next: string;
   endsAt: number | null;
   ended: boolean;
+  /** False once the collection's authority has taken the piece back out. */
+  held: boolean;
 };
 
 export type BidMark = { signature: string; actor: string | null; price: string | null; at: number | null };
@@ -126,13 +129,23 @@ export function AuctionPanel({
   const lacking = usdPay && parsed !== null && (usd?.balance ?? 0n) < parsed;
   const tooLow = parsed !== null && parsed < next;
 
+  // Someone else's missing THRUSD account is opened first; that costs one extra approval and is rare.
+  const runPlan = async (plan: Plan) => {
+    if (!thru) return null;
+    for (const open of plan.opens) {
+      if (!(await run(openUsdAccountCall(thru, open.owner, config.usdMint, open.account)))) return null;
+    }
+    return run(plan.call);
+  };
+
   const placeBid = async () => {
     if (!thru || !address || !parsed || tooLow) return;
-    const call = await bidCall(thru, address, piece, { currency, refund: auction.refund }, parsed, vault, usd?.address ?? null);
-    await after(await run(call));
+    const terms = { currency, bidder: auction.bidder, refund: auction.refund };
+    await after(await runPlan(await bidPlan(thru, address, piece, terms, parsed, vault, config, usd?.address ?? null)));
   };
   const settle = async () => {
-    await after(await run(settleCall(piece, auction, config, royalty, vault)));
+    if (!thru) return;
+    await after(await runPlan(await settlePlan(thru, piece, auction, config, royalty, vault)));
   };
   const callOff = async () => {
     if (address) await after(await run(cancelAuctionCall(address, piece)));
@@ -144,7 +157,28 @@ export function AuctionPanel({
   const net = bid - feeFor(bid, config.feeBps) - feeFor(bid, royalty?.bps ?? 0);
 
   let action: React.ReactNode;
-  if (closed) {
+  if (!auction.held && !closed) {
+    action = (
+      <p className={t.warn}>
+        The collection&rsquo;s authority has taken this piece back out of the auction, which its mint authority can do to
+        any piece it issued. Bidding is pointless now: once the clock runs out, settling returns the leading bid in full.
+      </p>
+    );
+  } else if (closed && !auction.held) {
+    action = (
+      <>
+        <p className={t.note}>
+          The piece left the auction before it closed, so nothing can be sold.{" "}
+          {bid ? "Settling returns the leading bid in full; the market settles it on its own shortly." : "Settling just closes it."}
+        </p>
+        {address && (
+          <button className={t.cta} onClick={settle} disabled={busy}>
+            {bid ? "Refund the leading bid" : "Close the auction"}
+          </button>
+        )}
+      </>
+    );
+  } else if (closed) {
     const verb = !bid
       ? isSeller
         ? "Take the piece back"

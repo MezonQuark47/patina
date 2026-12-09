@@ -14,6 +14,7 @@ import { useHoldings } from "@/wallet/useHoldings";
 import { useBalances, useSession } from "@/wallet/useSession";
 import { useWatchlist } from "@/wallet/useWatchlist";
 import { HeldShelf, ListedShelf } from "./Bulk";
+import { HeldFunds } from "./HeldFunds";
 import { OffersTab } from "./OffersTab";
 import { Watching } from "./Watching";
 import s from "./Vault.module.css";
@@ -123,6 +124,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
         </div>
       </div>
       {funding && <p className={s.notice}>{funding}</p>}
+      <HeldFunds refresh={refresh} />
 
       <div className={s.tabs} role="tablist">
         {(

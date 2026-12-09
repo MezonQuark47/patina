@@ -29,4 +29,5 @@ export const MARKET_ERRORS: Record<number, string> = {
   0x701c: "The auction is still running, or it already has a bid.",
   0x701d: "Someone bid while you were signing. Your bid no longer clears the leading one.",
   0x701e: "Pick an auction length between about ten seconds and a month.",
+  0x701f: "The market could not open or find the account it holds THRU in for you. Try again.",
 };

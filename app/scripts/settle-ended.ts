@@ -1,5 +1,5 @@
 /**
- * One keeper pass by hand: settles every auction whose bidding has closed,
+ * One keeper pass by hand: settles auctions whose bidding has closed with a bid in,
  * paying with PATINA_KEEPER_KEY from .env.local. The running server does the
  * same every twenty seconds when that key is set.
  *

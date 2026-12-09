@@ -6,6 +6,7 @@ import { fromRaw } from "@/chain/amount";
 import { getPiece } from "@/chain/server";
 import { accession } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
+import { safeFetch } from "@/lib/safe-fetch";
 import { seedFrom } from "@/lib/plate-params";
 
 export const alt = "A piece on Patina";
@@ -13,6 +14,15 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 const font = (file: string) => readFile(join(process.cwd(), "assets/fonts", file));
+
+/** The card is drawn on our server, so the piece's image is fetched with the same guard as its metadata and inlined. */
+async function inline(url: string | null) {
+  if (!url) return null;
+  const res = await safeFetch(url, { timeoutMs: 2500, maxBytes: 2_000_000, accept: "image/png, image/jpeg, image/gif" });
+  const type = res?.type.split(";")[0].trim() ?? "";
+  if (!res || !/^image\/(png|jpeg|gif)$/.test(type)) return null;
+  return `data:${type};base64,${Buffer.from(res.body).toString("base64")}`;
+}
 
 /** Satori cannot run the shader, so the card paints the plate's palette with gradients instead. */
 function plateBackground(seed: string) {
@@ -37,6 +47,7 @@ export default async function Image({ params }: { params: Promise<{ nft: string 
   const detail = isAddress(nft) ? await getPiece(nft).catch(() => null) : null;
 
   const piece = detail?.piece;
+  const art = await inline(piece?.meta.image ?? null);
   const name = piece?.meta.name ?? (piece ? `Untitled no. ${piece.id}` : "Patina");
   const listing = detail?.listing?.open ? detail.listing : null;
   const price = listing ? `${fromRaw(BigInt(listing.price), listing.currency)} ${listing.currency}` : "Not listed";
@@ -54,9 +65,9 @@ export default async function Image({ params }: { params: Promise<{ nft: string 
             border: "1px solid rgba(236,228,212,0.16)",
           }}
         >
-          {piece?.meta.image ? (
+          {art ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={piece.meta.image} alt="" width={388} height={494} style={{ objectFit: "cover" }} />
+            <img src={art} alt="" width={388} height={494} style={{ objectFit: "cover" }} />
           ) : (
             <div style={{ width: "100%", height: "100%", display: "flex", backgroundImage: plateBackground(piece?.meta.plate ?? nft) }} />
           )}

@@ -78,7 +78,11 @@ async function run(control: AbortController) {
   }
 }
 
-export function subscribe(listener: Listener): () => void {
+/** Open event streams one process will hold; past this, new ones are turned away. */
+export const MAX_LISTENERS = 500;
+
+export function subscribe(listener: Listener): (() => void) | null {
+  if (hub.listeners.size >= MAX_LISTENERS) return null;
   hub.listeners.add(listener);
   if (hub.idle) {
     clearTimeout(hub.idle);

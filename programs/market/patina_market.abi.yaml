@@ -2,7 +2,7 @@ abi:
   package: "patina.market"
   name: "Patina Market"
   abi-version: 1
-  package-version: "2.1.0"
+  package-version: "2.2.0"
   description: "Fixed-price NFT listings, escrowed offers and timed auctions settled in THRU or THRUSD, with creator royalties. Listed and auctioned NFTs are held by their listing or auction account; offer and bid money waits in the market vault."
   imports: []
   options:
@@ -114,6 +114,11 @@ types:
                     variant-type:
                       type-ref:
                         name: "CancelAuctionArgs"
+                  - name: "withdraw_claim"
+                    tag-value: 14
+                    variant-type:
+                      type-ref:
+                        name: "WithdrawClaimArgs"
 
   - name: "ConfigureArgs"
     kind:
@@ -530,7 +535,8 @@ types:
                 element-type:
                   primitive: u8
 
-  # prev_refund_idx: the outbid bidder's refund account; any account on the first bid.
+  # prev_refund_idx: the outbid bidder (THRU) or any THRUSD account they own; any account on the first bid.
+  # claim_idx: the outbid bidder's claim account, used only when a THRU refund cannot land.
   - name: "BidArgs"
     kind:
       struct:
@@ -563,11 +569,41 @@ types:
           - name: "token_program_idx"
             field-type:
               primitive: u16
+          - name: "claim_idx"
+            field-type:
+              primitive: u16
           - name: "amount"
             field-type:
               primitive: u64
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  - name: "WithdrawClaimArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "claim_idx"
+            field-type:
+              primitive: u16
+          - name: "vault_idx"
+            field-type:
+              primitive: u16
+          - name: "to_idx"
+            field-type:
+              primitive: u16
 
   # recipient_idx: the winner, or the seller when nobody bid.
+  # payout_idx: the seller (or any THRUSD account they own); the winner's refund when the piece left the auction.
   - name: "SettleAuctionArgs"
     kind:
       struct:
@@ -612,6 +648,20 @@ types:
           - name: "token_program_idx"
             field-type:
               primitive: u16
+          - name: "claim_idx"
+            field-type:
+              primitive: u16
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
 
   - name: "CancelAuctionArgs"
     kind:
@@ -686,6 +736,20 @@ types:
             field-type:
               primitive: u64
           - name: "bid_count"
+            field-type:
+              primitive: u64
+
+  # Payload of claim_v1. Address: pda(market, sha256("patina.claim" || owner)). THRU the vault holds for owner.
+  - name: "Claim"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "owner"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "amount"
             field-type:
               primitive: u64
 
@@ -885,6 +949,11 @@ types:
                     variant-type:
                       type-ref:
                         name: "Auction"
+                  - name: "claim_v1"
+                    tag-value: 7
+                    variant-type:
+                      type-ref:
+                        name: "Claim"
 
   - name: "MarketEventData"
     kind:
@@ -964,6 +1033,16 @@ types:
                         name: "MarketEventData"
                   - name: "auction_closed"
                     tag-value: 9
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "held"
+                    tag-value: 10
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "claimed"
+                    tag-value: 11
                     variant-type:
                       type-ref:
                         name: "MarketEventData"
@@ -1103,4 +1182,8 @@ types:
                   - name: "bad_duration"
                     tag-value: 28702
                     comment: "Auction length is outside the allowed range."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_claim"
+                    tag-value: 28703
+                    comment: "The claim account is not this owner's, is empty, or needs a creation proof."
                     variant-type: { struct: { fields: [] } }

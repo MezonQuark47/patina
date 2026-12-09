@@ -1,31 +1,44 @@
 /**
  * Auctions on betanet, through the same call builders the site uses: a THRU
  * and a THRUSD auction run side by side, bids outbid and refunded, the
- * reverts that should happen, settlement with fee and royalty, and two
- * auctions left running on the shelf.
+ * reverts that should happen, settlement with fee and royalty, and the
+ * attacks a hostile bidder or collection could try: closing the account a bid
+ * came from, and pulling the piece out of a live auction or a listing.
  *
  *   npm run auctions
  */
 import { randomBytes } from "node:crypto";
 
-import { deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
+import {
+  buildTokenInstructionBytes,
+  createInitializeAccountInstruction,
+  createTransferInstruction,
+  deriveTokenAccountAddress,
+  parseTokenAccountData,
+} from "@thru/programs/token";
+import { decodeAddress } from "@thru/sdk/helpers";
 
 import { decodeNft, decodeNftMint } from "../src/chain/accounts";
-import { feeFor, toRaw } from "../src/chain/amount";
+import { feeFor } from "../src/chain/amount";
 import { collectionProfileAddress, marketConfigAddress, nftAddress, nftMintAddress, seed32, vaultAddress } from "../src/chain/addresses";
-import { nftInitializeMintIx, nftMintToIx, setCollectionIx } from "../src/chain/instructions";
+import { nftInitializeMintIx, nftMintToIx, nftTransferIx, setCollectionIx } from "../src/chain/instructions";
 import { plateUri } from "../src/chain/metadata";
 import { PROGRAM, type Currency } from "../src/chain/network";
 import type { WalletCall } from "../src/wallet/submit";
 import {
   auctionCall,
-  bidCall,
+  bidPlan,
   cancelAuctionCall,
+  listCall,
+  openUsdAccountCall,
   readAuction,
   readConfig,
+  readListing,
   readRoyalty,
-  settleCall,
+  settlePlan,
+  withdrawCall,
   type PieceRef,
+  type Plan,
 } from "../src/wallet/trade";
 import { accountData, balance, check, creationProof, key, send, step, thru, withRetry } from "./lib";
 
@@ -53,6 +66,21 @@ async function reverts(label: string, code: number, run: () => Promise<unknown>)
     return;
   }
   throw new Error(`${label} should have reverted`);
+}
+
+const execPlan = async (who: Keys, plan: Plan, mint: string) => {
+  for (const open of plan.opens) await exec(who, openUsdAccountCall(thru, open.owner, mint, open.account));
+  return exec(who, plan.call);
+};
+
+/** close_account: the token account, where its native balance goes, and the owner signing for it. */
+function closePayload(account: number, owner: number) {
+  const out = new Uint8Array(6);
+  const view = new DataView(out.buffer);
+  view.setUint16(0, account, true);
+  view.setUint16(2, owner, true);
+  view.setUint16(4, owner, true);
+  return out;
 }
 
 const ownerOf = async (nft: string) => decodeNft((await accountData(nft))!)!.owner;
@@ -132,9 +160,9 @@ async function main() {
   check((await ownerOf(lotThru.address)) !== bob.address, "the auction holds the piece");
   console.log("  Lot A in THRU from 1000 raw, Lot B in THRUSD from 2, Lot C in THRU");
 
-  const bid = async (who: Keys, piece: PieceRef, amount: bigint) => {
+  const bid = async (who: Keys, piece: PieceRef, amount: bigint, from = usdOf(who)) => {
     const a = (await readAuction(thru, piece.address))!;
-    return exec(who, await bidCall(thru, who.address, piece, a, amount, vault, usdOf(who)));
+    return execPlan(who, await bidPlan(thru, who.address, piece, a, amount, vault, config, from), config.usdMint);
   };
 
   step("bids in THRU");
@@ -162,15 +190,84 @@ async function main() {
   await exec(bob, cancelAuctionCall(bob.address, lotCancel));
   check((await ownerOf(lotCancel.address)) === bob.address, "Lot C back with bob");
 
+  step("attack: close the account a bid came from, so it cannot be refunded");
+  const lotX = await cast("Lot X");
+  await open(lotX, "THRUSD", 1_000_000n, 500, 90n);
+  const spareSeed = randomBytes(32);
+  const spare = deriveTokenAccountAddress(thru, alice.address, config.usdMint, PROGRAM.token, spareSeed).address;
+  await send(alice, {
+    program: PROGRAM.token,
+    readWrite: [spare],
+    readOnly: [config.usdMint],
+    stateUnits: 1,
+    data: async (_, byBytes) =>
+      createInitializeAccountInstruction({
+        tokenAccountBytes: decodeAddress(spare),
+        mintAccountBytes: decodeAddress(config.usdMint),
+        ownerAccountBytes: decodeAddress(alice.address),
+        seedBytes: spareSeed,
+        stateProof: await creationProof(spare),
+      })({ getAccountIndex: byBytes }),
+  });
+  await send(alice, {
+    program: PROGRAM.token,
+    readWrite: [usdOf(alice), spare],
+    data: (_, byBytes) =>
+      createTransferInstruction({
+        sourceAccountBytes: decodeAddress(usdOf(alice)),
+        destinationAccountBytes: decodeAddress(spare),
+        amount: 1_000_000n,
+      })({ getAccountIndex: byBytes }),
+  });
+  await bid(alice, lotX, 1_000_000n, spare);
+  await send(alice, {
+    program: PROGRAM.token,
+    readWrite: [spare, alice.address],
+    data: (_, byBytes) =>
+      buildTokenInstructionBytes("close_account", closePayload(byBytes(decodeAddress(spare)), byBytes(decodeAddress(alice.address)))),
+  });
+  // A closed token account stays behind zeroed, so it no longer reads as a token account.
+  const isTokenAccount = async (address: string) => (await accountData(address))?.[0] === 2;
+  for (let i = 0; i < 10 && (await isTokenAccount(spare)); i++) await sleep(1_000);
+  check(!(await isTokenAccount(spare)), "alice closed the account her bid came from");
+  const aliceBack = await usdBalance(alice);
+  await bid(admin, lotX, 1_050_000n);
+  check((await usdBalance(alice)) - aliceBack === 1_000_000n, "admin could still outbid; alice got her 1 THRUSD on her main account");
+
+  step("attack: the collection takes the piece back out of a live auction");
+  const lotY = await cast("Lot Y");
+  await open(lotY, "THRU", 1_000n, 1000, 90n);
+  await bid(admin, lotY, 1_000n);
+  await send(alice, {
+    program: PROGRAM.nft,
+    readWrite: [lotY.address, alice.address, mint],
+    data: (at) => nftTransferIx(at, { nft: lotY.address, to: alice.address, mint }),
+  });
+  check((await ownerOf(lotY.address)) === alice.address, "the mint authority pulled Lot Y out of its auction");
+
+  step("a listing whose piece was taken can still be withdrawn");
+  const lotZ = await cast("Lot Z");
+  await exec(bob, await listCall(thru, lotZ, 5_000n, "THRU", bob.address));
+  await send(alice, {
+    program: PROGRAM.nft,
+    readWrite: [lotZ.address, alice.address, mint],
+    data: (at) => nftTransferIx(at, { nft: lotZ.address, to: alice.address, mint }),
+  });
+  await exec(bob, withdrawCall(bob.address, lotZ));
+  check((await readListing(thru, lotZ.address))?.open === false, "bob closed the empty listing");
+
   step("settling");
   const royalty = await readRoyalty(thru, mint);
-  const settleOf = async (piece: PieceRef) => settleCall(piece, (await readAuction(thru, piece.address))!, config, royalty, vault);
-  await reverts("settle while bidding runs", 0x701c, async () => exec(alice, await settleOf(lotThru)));
+  const settleOf = async (piece: PieceRef) => settlePlan(thru, piece, (await readAuction(thru, piece.address))!, config, royalty, vault);
+  await reverts("settle while bidding runs", 0x701c, async () => execPlan(alice, await settleOf(lotThru), config.usdMint));
 
-  const lotB = (await readAuction(thru, lotUsd.address))!;
-  const closes = afterThru.endSlot > lotB.endSlot ? afterThru.endSlot : lotB.endSlot;
-  process.stdout.write(`  waiting for slot ${closes}`);
-  while ((await height()) <= closes + 2n) {
+  let last = 0n;
+  for (const p of [lotThru, lotUsd, lotX, lotY]) {
+    const end = (await readAuction(thru, p.address))!.endSlot;
+    if (end > last) last = end;
+  }
+  process.stdout.write(`  waiting for slot ${last}`);
+  while ((await height()) <= last + 2n) {
     await sleep(3_000);
     process.stdout.write(".");
   }
@@ -179,26 +276,24 @@ async function main() {
   await reverts("bid after the close", 0x701b, () => bid(alice, lotThru, 5_000n));
 
   const bobThru = await balance(bob.address);
-  await exec(alice, await settleOf(lotThru));
+  await execPlan(alice, await settleOf(lotThru), config.usdMint);
   check((await ownerOf(lotThru.address)) === admin.address, "Lot A delivered to admin");
   const net = (p: bigint) => p - feeFor(p, config.feeBps) - feeFor(p, ROYALTY_BPS);
   check((await balance(bob.address)) - bobThru === net(1_100n), `bob received ${net(1_100n)} raw THRU after fee and royalty`);
 
   const [bobUsd, aliceUsd2] = [await usdBalance(bob), await usdBalance(alice)];
-  await exec(bob, await settleOf(lotUsd));
+  await execPlan(bob, await settleOf(lotUsd), config.usdMint);
   check((await ownerOf(lotUsd.address)) === admin.address, "Lot B delivered to admin");
   check((await usdBalance(bob)) - bobUsd === net(2_100_000n), "bob received his THRUSD less fee and royalty");
   check((await usdBalance(alice)) - aliceUsd2 === feeFor(2_100_000n, ROYALTY_BPS), "alice received the 5% royalty");
-  await reverts("settle twice", 0x701a, async () => exec(bob, await settleOf(lotUsd)));
+  await reverts("settle twice", 0x701a, async () => execPlan(bob, await settleOf(lotUsd), config.usdMint));
 
-  step("two auctions left running for the shelf");
-  const day = 86_400_000n / 150n;
-  const lot1 = await cast("Lot 1, Bell Bronze");
-  const lot2 = await cast("Lot 2, Speculum");
-  await exec(bob, await auctionCall(thru, lot1, { currency: "THRUSD", reserve: toRaw("5", "THRUSD"), stepBps: 500, durationSlots: 2n * day, payout: usdOf(bob) }));
-  await exec(bob, await auctionCall(thru, lot2, { currency: "THRU", reserve: toRaw("0.000002", "THRU"), stepBps: 1000, durationSlots: day, payout: bob.address }));
-  await bid(alice, lot1, toRaw("5", "THRUSD"));
-  console.log("  Lot 1 in THRUSD for two days (alice leads at 5), Lot 2 in THRU for a day");
+  const adminThru = await balance(admin.address);
+  await execPlan(bob, await settleOf(lotY), config.usdMint);
+  check((await balance(admin.address)) - adminThru === 1_000n, "with the piece gone, settling refunded admin in full");
+  check((await readAuction(thru, lotY.address))?.open === false, "Lot Y auction closed");
+  await execPlan(bob, await settleOf(lotX), config.usdMint);
+  check((await ownerOf(lotX.address)) === admin.address, "Lot X delivered to admin");
 
   console.log("\nall auction checks passed");
 }

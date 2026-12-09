@@ -12,7 +12,7 @@ import { createThruClient } from "@thru/sdk/client";
 import { decodeAddress, encodeAddress, encodeSignature } from "@thru/sdk/helpers";
 
 import type { WalletCall } from "../wallet/submit";
-import { readConfig, readRoyalty, settleCall } from "../wallet/trade";
+import { openUsdAccountCall, readConfig, readRoyalty, settlePlan } from "../wallet/trade";
 import { AUCTION_SIZE, decodeAuction } from "./accounts";
 import { vaultAddress } from "./addresses";
 import { PROGRAM, RPC_URL } from "./network";
@@ -21,6 +21,12 @@ type Signer = { address: string; privateKey: Uint8Array };
 type Keeper = { timer: ReturnType<typeof setInterval> | null; busy: boolean; failures: Map<string, number> };
 
 const EVERY_MS = 20_000;
+/**
+ * Settling costs the keeper a transaction each, and opening an auction is
+ * cheap, so it only settles auctions that hold someone's bid (a seller can
+ * take back an unsold piece themselves) and only so many per pass.
+ */
+const PER_PASS = 10;
 /** An auction that keeps failing to settle is left alone after this many tries, until the process restarts. */
 const GIVE_UP = 5;
 
@@ -51,9 +57,9 @@ async function closedAuctions() {
   for (const row of listed.accounts) {
     const acc = await thru.accounts.get(row.address.toThruFmt());
     const a = acc.data?.data ? decodeAuction(acc.data.data) : null;
-    if (a?.open && height.finalized > a.endSlot) out.push(a);
+    if (a?.open && a.bid > 0n && height.finalized > a.endSlot) out.push(a);
   }
-  return out;
+  return out.sort((x, y) => Number(x.endSlot - y.endSlot)).slice(0, PER_PASS);
 }
 
 async function submit(by: Signer, call: WalletCall) {
@@ -64,7 +70,7 @@ async function submit(by: Signer, call: WalletCall) {
   const signed = await thru.transactions.buildAndSign({
     feePayer: { publicKey: by.address, privateKey: by.privateKey },
     program: call.program,
-    header: { fee: 0n, computeUnits: 1_000_000, memoryUnits: 10_000, stateUnits: 0 },
+    header: { fee: 0n, computeUnits: 1_000_000, memoryUnits: 10_000, stateUnits: call.stateUnits ?? 0 },
     accounts: { readWrite, readOnly },
     instructionData: async ({ getAccountIndex }) => call.build((address) => getAccountIndex(decodeAddress(address))),
   });
@@ -96,7 +102,10 @@ export async function settleClosed(): Promise<string[]> {
     if ((keeper.failures.get(a.nft) ?? 0) >= GIVE_UP) continue;
     try {
       const piece = { address: a.nft, mint: a.mint, name: a.nft };
-      await submit(by, settleCall(piece, a, config, await readRoyalty(thru, a.mint), vault));
+      const plan = await settlePlan(thru, piece, a, config, await readRoyalty(thru, a.mint), vault);
+      // A seller, winner or creator with no THRUSD account left gets one opened on their behalf.
+      for (const open of plan.opens) await submit(by, openUsdAccountCall(thru, open.owner, config.usdMint, open.account));
+      await submit(by, plan.call);
       keeper.failures.delete(a.nft);
       settled.push(a.nft);
     } catch (err) {

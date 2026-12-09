@@ -3,7 +3,9 @@ import { PieceCard } from "@/components/piece/PieceCard";
 import s from "./AuctionShelf.module.css";
 
 /** Live auctions, soonest to close first, ahead of the fixed-price shelf. */
-export function AuctionShelf({ auctions }: { auctions: AuctionView[] }) {
+export function AuctionShelf({ auctions: all }: { auctions: AuctionView[] }) {
+  // A piece its collection took back, with nobody's money on it, is nothing to show.
+  const auctions = all.filter((a) => a.held || a.bid !== "0");
   if (!auctions.length) return null;
   return (
     <section className={s.shelf} aria-labelledby="hammer">

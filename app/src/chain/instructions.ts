@@ -14,6 +14,7 @@ import {
   RepriceArgs,
   SetCollectionArgs,
   SettleAuctionArgs,
+  WithdrawClaimArgs,
 } from "./generated/patina/market/types";
 import {
   NftInitializeMintWithProof,
@@ -369,7 +370,11 @@ export type BidParams = {
   escrow: string;
   /** Where the outbid leader's money goes back to; any account on the first bid. */
   prevRefund: string;
+  /** The outbid leader's claim account, used only when THRU cannot land on their account. */
+  claim: string;
   amount: bigint;
+  /** Creation proof for the claim account, when it has to be opened. */
+  proof?: Uint8Array;
 };
 
 export function bidIx(at: IndexOf, p: BidParams) {
@@ -383,9 +388,22 @@ export function bidIx(at: IndexOf, p: BidParams) {
     .set_escrow_idx(at(p.escrow))
     .set_prev_refund_idx(at(p.prevRefund))
     .set_token_program_idx(at(PROGRAM.token))
+    .set_claim_idx(at(p.claim))
     .set_amount(p.amount)
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
     .build();
   return market("bid", args);
+}
+
+export function withdrawClaimIx(at: IndexOf, p: { claim: string; vault: string; to: string }) {
+  const args = WithdrawClaimArgs.builder()
+    .set_claim_idx(at(p.claim))
+    .set_vault_idx(at(p.vault))
+    .set_to_idx(at(p.to))
+    .build();
+  return market("withdraw_claim", args);
 }
 
 export type SettleAuctionParams = {
@@ -397,10 +415,14 @@ export type SettleAuctionParams = {
   recipient: string;
   vault: string;
   escrow: string;
+  /** The seller's account, or the winner's refund when the piece has left the auction. */
   payout: string;
   treasury: string;
   collection: string;
   royalty: string;
+  /** Claim account of whoever `payout` belongs to; only used when THRU cannot land. */
+  claim: string;
+  proof?: Uint8Array;
 };
 
 export function settleAuctionIx(at: IndexOf, p: SettleAuctionParams) {
@@ -418,6 +440,10 @@ export function settleAuctionIx(at: IndexOf, p: SettleAuctionParams) {
     .set_collection_idx(at(p.collection))
     .set_royalty_idx(at(p.royalty))
     .set_token_program_idx(at(PROGRAM.token))
+    .set_claim_idx(at(p.claim))
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
     .build();
   return market("settle_auction", args);
 }

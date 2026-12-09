@@ -249,6 +249,15 @@ export function nextBid(a: Pick<Auction, "bid" | "reserve" | "stepBps">): bigint
   return a.bid + (step > 0n ? step : 1n);
 }
 
+export const CLAIM_SIZE = 41;
+
+export function decodeClaim(data: Uint8Array): { owner: string; amount: bigint } | null {
+  if (data.length !== CLAIM_SIZE || data[0] !== 7) return null;
+  const r = new Reader(data);
+  r.u8();
+  return { owner: r.key(), amount: r.u64() };
+}
+
 export function decodeVault(data: Uint8Array): { usdAccount: string } | null {
   if (data.length !== VAULT_SIZE || data[0] !== 5) return null;
   const r = new Reader(data);

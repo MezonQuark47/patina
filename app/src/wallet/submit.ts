@@ -80,10 +80,11 @@ export async function sendThroughWallet(
 ): Promise<string> {
   // The wallet wraps our instruction in its own program and picks the fee
   // payer, so slot 0 and 1 are spoken for. This context mirrors that layout.
+  // The wallet's own account is always in the transaction; listing it again as read-only would clash.
   const ctx = buildWalletAccountContext({
     walletAddress,
     readWriteAccounts: call.readWrite.map((a) => decodeAddress(a)),
-    readOnlyAccounts: [call.program, ...(call.readOnly ?? [])].map((a) => decodeAddress(a)),
+    readOnlyAccounts: [call.program, ...(call.readOnly ?? [])].filter((a) => a !== walletAddress).map((a) => decodeAddress(a)),
   });
   const data = await call.build((address) => ctx.getAccountIndex(decodeAddress(address)));
 

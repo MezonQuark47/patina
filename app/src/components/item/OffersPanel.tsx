@@ -14,7 +14,7 @@ import { Avatar } from "@/components/shell/Avatar";
 import { short } from "@/lib/format";
 import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
 import { useSession, useTx } from "@/wallet/useSession";
-import { creationProof, nativePayProgram, royaltyTarget, type TradeConfig, type TradeRoyalty } from "@/wallet/trade";
+import { creationProof, nativePayProgram, quoted, royaltyTarget, type TradeConfig, type TradeRoyalty } from "@/wallet/trade";
 import { Status, type TradeListing } from "./TradePanel";
 import s from "./OffersPanel.module.css";
 
@@ -106,7 +106,7 @@ export function OffersPanel({
         readWrite: [offer, payFrom, escrow, vault.address],
         readOnly: [configAddr, piece.address, piece.mint, payProgram],
         stateUnits: exists ? 0 : 1,
-        label: `Offer ${fromRaw(parsed, currency)} ${currency} for ${piece.name}`,
+        label: `Offer ${fromRaw(parsed, currency)} ${currency} for ${quoted(piece.name)}`,
         build: async (at) =>
           makeOfferIx(at, {
             currency,
@@ -136,7 +136,7 @@ export function OffersPanel({
         program: PROGRAM.market,
         readWrite: [o.address, vault.address, escrow, refund],
         readOnly: [configAddr, PROGRAM.token],
-        label: `Withdraw your offer on ${piece.name}`,
+        label: `Withdraw your offer on ${quoted(piece.name)}`,
         build: (at) => cancelOfferIx(at, { config: configAddr, offer: o.address, vault: vault.address, escrow, refund }),
       }),
     );
@@ -157,7 +157,7 @@ export function OffersPanel({
         program: PROGRAM.market,
         readWrite: [o.address, piece.address, piece.mint, address, listingRef, o.buyer, vault.address, escrow, payout, treasury, royaltyTo],
         readOnly: [configAddr, PROGRAM.nft, PROGRAM.token, profileAddr],
-        label: `Accept ${fromRaw(BigInt(o.price), o.currency)} ${o.currency} for ${piece.name}`,
+        label: `Accept ${fromRaw(BigInt(o.price), o.currency)} ${o.currency} for ${quoted(piece.name)}`,
         build: (at) =>
           acceptOfferIx(at, {
             config: configAddr,

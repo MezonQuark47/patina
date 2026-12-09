@@ -228,6 +228,19 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                 <dd>{profile?.royaltyBps ? `${profile.royaltyBps / 100}% on every resale` : "None set"}</dd>
               </div>
               <div>
+                <dt>Collection authority</dt>
+                <dd>
+                  {collection ? (
+                    <>
+                      <Link href={`/u/${collection.authority}`}>{short(collection.authority, 6, 6)}</Link>
+                      <span className={s.muted}> · can move, burn or rewrite any piece it issued, even one on sale</span>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              <div>
                 <dt>Owner transfers</dt>
                 <dd>{piece.transferable ? "Allowed" : "Locked by the collection"}</dd>
               </div>

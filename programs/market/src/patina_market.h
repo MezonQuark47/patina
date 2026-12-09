@@ -17,6 +17,7 @@
 #define PATINA_IX_BID            (11)
 #define PATINA_IX_SETTLE_AUCTION (12)
 #define PATINA_IX_CANCEL_AUCTION (13)
+#define PATINA_IX_WITHDRAW_CLAIM (14)
 
 #define PATINA_CURRENCY_THRU   ((uchar)0)
 #define PATINA_CURRENCY_THRUSD ((uchar)1)
@@ -28,6 +29,7 @@
 #define PATINA_ACCOUNT_OFFER_V1      ((uchar)4)
 #define PATINA_ACCOUNT_VAULT_V1      ((uchar)5)
 #define PATINA_ACCOUNT_AUCTION_V1    ((uchar)6)
+#define PATINA_ACCOUNT_CLAIM_V1      ((uchar)7)
 
 #define PATINA_LISTING_CLOSED ((uchar)0)
 #define PATINA_LISTING_OPEN   ((uchar)1)
@@ -53,6 +55,8 @@
 #define PATINA_EVENT_AUCTION_STARTED ((uchar)7)
 #define PATINA_EVENT_BID             ((uchar)8)
 #define PATINA_EVENT_AUCTION_CLOSED  ((uchar)9)
+#define PATINA_EVENT_HELD            ((uchar)10)
+#define PATINA_EVENT_CLAIMED         ((uchar)11)
 
 #define PATINA_MAX_FEE_BPS     ((ushort)1000)
 #define PATINA_MAX_ROYALTY_BPS ((ushort)1000)
@@ -88,6 +92,7 @@
 #define PATINA_ERR_AUCTION_LIVE      (0x701CUL)
 #define PATINA_ERR_BID_TOO_LOW       (0x701DUL)
 #define PATINA_ERR_BAD_DURATION      (0x701EUL)
+#define PATINA_ERR_BAD_CLAIM         (0x701FUL)
 
 typedef struct __attribute__(( packed )) {
   uchar       account_type;
@@ -162,6 +167,15 @@ typedef struct __attribute__(( packed )) {
   ulong       bid;
   ulong       bid_count;
 } patina_auction_t;
+
+/* THRU the vault could not hand back because the owner's account was gone or
+   could not take native transfers; the owner withdraws it later. Address:
+   pda(market, sha256("patina.claim" || owner)). */
+typedef struct __attribute__(( packed )) {
+  uchar       account_type;
+  tn_pubkey_t owner;
+  ulong       amount;
+} patina_claim_t;
 
 typedef struct __attribute__(( packed )) {
   uchar       kind;
@@ -320,7 +334,10 @@ typedef struct __attribute__(( packed )) {
   uint   proof_sz;
 } patina_create_auction_args_t;
 
-/* prev_refund is the outbid bidder's refund account; ignored on the first bid. */
+/* prev_refund takes the outbid bid back: the outbid bidder for THRU, any
+   THRUSD account they own for THRUSD; ignored on the first bid. claim is that
+   bidder's claim account, only touched when a THRU refund cannot be delivered
+   (with a creation proof if it does not exist yet). */
 typedef struct __attribute__(( packed )) {
   uchar  tag;
   ushort config_idx;
@@ -332,11 +349,16 @@ typedef struct __attribute__(( packed )) {
   ushort escrow_idx;
   ushort prev_refund_idx;
   ushort token_program_idx;
+  ushort claim_idx;
   ulong  amount;
+  uint   proof_sz;
 } patina_bid_args_t;
 
 /* Anyone may settle once bidding is over. recipient is the winner, or the
-   seller when nobody bid. */
+   seller when nobody bid. payout is where the money goes: the seller (or any
+   THRUSD account the seller owns), or the winner's refund when the piece has
+   left the auction. claim is the claim account of whoever payout belongs to,
+   only touched when THRU cannot be delivered. */
 typedef struct __attribute__(( packed )) {
   uchar  tag;
   ushort config_idx;
@@ -352,7 +374,17 @@ typedef struct __attribute__(( packed )) {
   ushort collection_idx;
   ushort royalty_idx;
   ushort token_program_idx;
+  ushort claim_idx;
+  uint   proof_sz;
 } patina_settle_auction_args_t;
+
+/* Pays a claim out in full to its owner's own account. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  ushort claim_idx;
+  ushort vault_idx;
+  ushort to_idx;
+} patina_withdraw_claim_args_t;
 
 typedef struct __attribute__(( packed )) {
   uchar  tag;
