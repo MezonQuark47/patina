@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 
-import { closeFinished, settleClosed } from "@/chain/keeper";
+import { closeFinished, keeperAddress, settleClosed } from "@/chain/keeper";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -21,11 +21,13 @@ function authorized(req: Request) {
  */
 export async function GET(req: Request) {
   if (!authorized(req)) return Response.json({ error: "Not allowed" }, { status: 401 });
-  if (!process.env.PATINA_KEEPER_KEY) return Response.json({ error: "PATINA_KEEPER_KEY is not set" }, { status: 503 });
+  // A key that is set but unreadable would otherwise make every pass a silent no-op.
+  const keeper = await keeperAddress();
+  if (!keeper) return Response.json({ error: "PATINA_KEEPER_KEY is missing or is not a 64-character hex key" }, { status: 503 });
   try {
     const closed = await closeFinished();
     const settled = await settleClosed();
-    return Response.json({ closed, settled }, { headers: { "cache-control": "no-store" } });
+    return Response.json({ keeper, closed, settled }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
     return Response.json({ error: String(err).slice(0, 200) }, { status: 502 });
   }

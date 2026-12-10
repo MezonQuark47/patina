@@ -45,6 +45,11 @@ async function signer(): Promise<Signer | null> {
   return { address: encodeAddress(await thru.keys.fromPrivateKey(privateKey)), privateKey };
 }
 
+/** The keeper's address, or null when PATINA_KEEPER_KEY is missing or not a 64-character hex key. */
+export async function keeperAddress(): Promise<string | null> {
+  return (await signer())?.address ?? null;
+}
+
 async function closedAuctions() {
   const filter = new Filter({
     expression: `account.meta.owner.value == params.owner_bytes && account.meta.data_size == uint(${AUCTION_SIZE})`,
