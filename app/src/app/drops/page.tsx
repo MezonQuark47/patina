@@ -25,7 +25,7 @@ export default async function DropsPage() {
       <PageHead
         title="Drops"
         aside={
-          <Link href="/studio#drop" className={m.more}>
+          <Link href="/studio/drop" className={m.more}>
             Launch a drop
           </Link>
         }
@@ -39,7 +39,7 @@ export default async function DropsPage() {
         {!drops.length && (
           <section className={s.empty}>
             <p>No drops yet.</p>
-            <Link href="/studio#drop" className={m.more}>
+            <Link href="/studio/drop" className={m.more}>
               Launch the first one
             </Link>
           </section>

@@ -10,12 +10,15 @@ export function Popover({
   button,
   className,
   align = "end",
+  panelClassName,
   children,
 }: {
   label: string;
   button: ReactNode;
   className?: string;
   align?: "start" | "end";
+  /** Extra class for the panel, for a menu that sizes itself differently. */
+  panelClassName?: string;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -41,7 +44,7 @@ export function Popover({
         {button}
       </button>
       {open && (
-        <div className={s.panel} data-align={align} role="dialog" aria-label={label}>
+        <div className={panelClassName ? `${s.panel} ${panelClassName}` : s.panel} data-align={align} role="dialog" aria-label={label}>
           {children(() => setOpen(false))}
         </div>
       )}

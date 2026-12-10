@@ -539,6 +539,8 @@ export type HeldCollection = {
   hasProfile: boolean;
   /** A drop holds the mint authority for now; pieces come from the drop until it closes. */
   inDrop: boolean;
+  /** The first piece, which stands in for the collection's cover; null before anything is minted. */
+  cover: { address: string; meta: Piece["meta"] } | null;
 };
 
 export type OfferWithPiece = OfferView & { piece: Piece | null };
@@ -576,6 +578,7 @@ export async function collectionsRunBy(owner: string, mints: string[]): Promise<
       royaltyBps: profile?.royaltyBps ?? 0,
       hasProfile: Boolean(profile),
       inDrop: Boolean(dropped?.open),
+      cover: first ? { address: first.address, meta: first.meta } : null,
     };
   });
   return rows.filter((c): c is HeldCollection => c !== null);

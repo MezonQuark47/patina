@@ -56,6 +56,7 @@ import {
   repriceIx,
   setAllowlistIx,
   setDropIx,
+  setCollectionIx,
   setInfoIx,
   setProfileIx,
   setVerifiedIx,
@@ -525,6 +526,35 @@ export async function readCollectionOffer(thru: Thru, mint: string, buyer: strin
 }
 
 /** The collection's description and links, signed by its mint authority. */
+/** Names a collection and sets its creator earnings (set_collection). */
+export async function collectionCall(
+  thru: Thru,
+  p: { mint: string; creator: string; usdAccount: string; royaltyBps: number; name: string },
+): Promise<WalletCall> {
+  const profile = collectionProfileAddress(p.mint);
+  const exists = await accountExists(thru, profile);
+  const config = marketConfigAddress();
+  return {
+    program: PROGRAM.market,
+    readWrite: [profile],
+    // While a drop holds the mint authority, the program accepts the creator it records.
+    readOnly: [config, p.mint, p.usdAccount, dropAddress(p.mint)],
+    stateUnits: exists ? 0 : 1,
+    label: `Set ${p.royaltyBps / 100}% creator earnings on ${quoted(p.name || "collection")}`,
+    build: async (at) =>
+      setCollectionIx(at, {
+        config,
+        collection: profile,
+        mint: p.mint,
+        creatorUsd: p.usdAccount,
+        royaltyBps: p.royaltyBps,
+        creator: p.creator,
+        name: p.name,
+        proof: exists ? undefined : await creationProof(thru, profile),
+      }),
+  };
+}
+
 export async function infoCall(thru: Thru, mint: string, name: string, fields: InfoFields): Promise<WalletCall> {
   const info = infoAddress(mint);
   const exists = await accountExists(thru, info);

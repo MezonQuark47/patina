@@ -46,7 +46,14 @@ app/scripts         betanet scripts: e2e runs, demo seeding, config changes
 - `set_allowlist` writes the allowlist into `pda(market, sha256("patina.allow" || mint))` in chunks, up to 5,000 wallets. Buyers pass their position in the list, so the check is one comparison.
 - While a drop holds the mint authority, `set_collection` and `set_info` accept the drop's creator instead; the call lists the drop account so the program can read who that is.
 
-On the site, Create has a "Sell it as a drop" form (series or edition, price, supply or open edition, start, length, allowlist, per-wallet limit) and can also mint several copies of one work straight to the creator. Pieces that share a URI are numbered as an edition on their pages.
+On the site, Create follows the flow creators know from OpenSea Studio: `/studio` offers "Create a collection" or "Launch a drop" and lists your collections, and each task has its own page with the artwork on the left, the details on the right and the main button pinned to the bottom:
+
+- `/studio/collection`: name, creator earnings and description, created and saved in one signing session.
+- `/studio/mint`: pick a collection, name, supply (up to 20 copies, numbered as an edition), and for an uploaded image a description and traits.
+- `/studio/drop`: series or edition, limited supply or open edition, then the stages (an optional allowlist stage with its own price, length and wallets, then the public stage with price, start, length and per-wallet limit).
+- `/studio/settings`: a collection's name, earnings, description and links, saved together.
+
+Each shows its steps in a dialog while they run and ends on what to do next. Pieces that share a URI are numbered as an edition on their pages.
 
 ## Artwork and metadata
 
@@ -56,7 +63,7 @@ A piece's URI is one of:
 - A link to a metadata document in the usual NFT shape (`name`, `description`, `image`, `attributes`, plus `collection` for Patina), or straight to an image. `https://`, `ipfs://` (also the older `ipfs://ipfs/`) and `ar://` are read, and so are path or subdomain IPFS gateway links. Each IPFS file is asked of several gateways at once (`ipfs.io` alone turns most server requests away), and Arweave's redirects are followed, each hop checked like the first.
 - `data:application/json,…`: the document itself, inline.
 
-Create can also upload: with `PINATA_JWT` set, it shows an "Upload a file" tab. The browser sends the image straight to Pinata on a signed address that lasts two minutes (so it never passes through a function, which Vercel caps at 4.5 MB), then `/api/upload` pins the piece's JSON pointing at it, and the NFT stores `ipfs://<cid>` of that JSON. Images up to 20 MB in PNG, JPEG, GIF, WebP or AVIF. A drop can sell an uploaded image as an edition; a series needs its own metadata per piece, which a URL with `{n}` gives.
+Create can also upload: with `PINATA_JWT` set, the artwork panel offers "Upload" first. The browser sends the image straight to Pinata on a signed address that lasts two minutes (so it never passes through a function, which Vercel caps at 4.5 MB), then `/api/upload` pins the piece's JSON pointing at it, and the NFT stores `ipfs://<cid>` of that JSON. Images up to 20 MB in PNG, JPEG, GIF, WebP or AVIF. A drop can sell an uploaded image as an edition; a series needs its own metadata per piece, which a URL with `{n}` gives.
 
 To turn it on, create an API key in Pinata that may write files (`org:files:write`; an admin key works too) and set its JWT as `PINATA_JWT`. Optionally set `PINATA_GATEWAY` to the account's dedicated gateway domain (`<name>.mypinata.cloud`): the server then fetches uploaded files from it first, which serves them at once. The uploads route is rate limited per address.
 

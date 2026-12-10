@@ -2,6 +2,13 @@ import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "@/lib/upload-rules";
 
 export type UploadStage = "image" | "details";
 
+export type UploadDetails = {
+  name: string;
+  description: string;
+  collection: string;
+  attributes: { trait_type: string; value: string }[];
+};
+
 /** Why a picked file cannot be uploaded, or null when it can. */
 export function uploadProblem(file: File): string | null {
   if (!UPLOAD_TYPES.includes(file.type)) return "Pick a PNG, JPEG, GIF, WebP or AVIF image.";
@@ -23,7 +30,7 @@ async function step(body: object): Promise<Record<string, unknown>> {
  */
 export async function uploadArtwork(
   file: File,
-  details: { name: string; description: string; collection: string },
+  details: UploadDetails,
   onStage: (stage: UploadStage) => void,
 ): Promise<string> {
   const problem = uploadProblem(file);

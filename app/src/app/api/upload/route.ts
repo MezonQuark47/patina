@@ -1,7 +1,7 @@
 import { cleanName, cleanText } from "@/chain/metadata";
 import { allow, tooMany } from "@/lib/limit";
 import { pinJson, signedUploadUrl, uploadsEnabled } from "@/lib/pinata";
-import { CID, MAX_DESCRIPTION } from "@/lib/upload-rules";
+import { CID, MAX_DESCRIPTION, MAX_TRAITS } from "@/lib/upload-rules";
 
 const TEN_MINUTES = 10 * 60_000;
 const fail = (error: string, status: number) => Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
@@ -28,8 +28,21 @@ export async function POST(req: Request) {
     const name = cleanName(body.name) ?? "Untitled";
     const description = cleanText(body.description, MAX_DESCRIPTION);
     const collection = cleanName(body.collection);
+    const attributes = (Array.isArray(body.attributes) ? body.attributes : [])
+      .map((a: { trait_type?: unknown; value?: unknown }) => ({
+        trait_type: cleanText(typeof a?.trait_type === "string" ? a.trait_type : null, 60),
+        value: cleanText(typeof a?.value === "string" ? a.value : null, 60),
+      }))
+      .filter((a: { trait_type: string | null; value: string | null }) => a.trait_type && a.value)
+      .slice(0, MAX_TRAITS);
     // The fields marketplaces read (OpenSea's metadata standard); Patina reads `collection` too.
-    const doc = { name, ...(description && { description }), image: `ipfs://${cid}`, ...(collection && { collection }) };
+    const doc = {
+      name,
+      ...(description && { description }),
+      image: `ipfs://${cid}`,
+      ...(collection && { collection }),
+      ...(attributes.length && { attributes }),
+    };
     const pinned = await pinJson(doc, "metadata.json");
     return pinned
       ? Response.json({ uri: `ipfs://${pinned}` }, { headers: { "cache-control": "no-store" } })

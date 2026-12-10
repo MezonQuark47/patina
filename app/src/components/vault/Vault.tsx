@@ -264,7 +264,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
                     Go to the drop
                   </Link>
                 ) : (
-                  <Link href="/studio" className={s.small}>
+                  <Link href={`/studio/mint?c=${c.address}`} className={s.small}>
                     Mint more
                   </Link>
                 )}
@@ -272,7 +272,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
             ))}
           </ul>
         ) : (
-          <Empty text="You haven't created a collection yet." href="/studio" cta="Create a collection" />
+          <Empty text="You haven't created a collection yet." href="/studio/collection" cta="Create a collection" />
         ))}
     </section>
   );

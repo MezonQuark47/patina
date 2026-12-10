@@ -66,7 +66,7 @@ function Tools({ drop }: { drop: DropView }) {
       {drop.minted === "0" && !over && (
         <p className={a.note}>
           Nobody has minted yet, so you can still change the price, dates and supply in{" "}
-          <Link href="/studio#drop" className={s.inline}>
+          <Link href={`/studio/drop?c=${drop.mint}`} className={s.inline}>
             Create
           </Link>
           . After the first mint they&apos;re fixed.

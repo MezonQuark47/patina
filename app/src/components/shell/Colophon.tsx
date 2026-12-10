@@ -20,8 +20,8 @@ const COLUMNS = [
   {
     title: "Create",
     links: [
-      { href: "/studio", label: "Create a collection" },
-      { href: "/studio#mint", label: "Mint an item" },
+      { href: "/studio/collection", label: "Create a collection" },
+      { href: "/studio/mint", label: "Mint an item" },
       { href: "/verify", label: "Get verified" },
     ],
   },
