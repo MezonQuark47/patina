@@ -1,6 +1,7 @@
 import { encodeAddress } from "@thru/sdk/helpers";
 
 import { CURRENCY_BY_CODE, type Currency } from "./network";
+import { cleanText } from "./metadata";
 
 class Reader {
   private view: DataView;
@@ -152,8 +153,8 @@ export function decodeCollection(data: Uint8Array): CollectionProfile | null {
   const creatorUsd = r.key();
   const raw = r.raw(48);
   const end = raw.indexOf(0);
-  const name = new TextDecoder().decode(end === -1 ? raw : raw.subarray(0, end)).trim();
-  return { royaltyBps, mint, creator, creatorUsd, name: name || null };
+  const name = cleanText(new TextDecoder().decode(end === -1 ? raw : raw.subarray(0, end)), 48);
+  return { royaltyBps, mint, creator, creatorUsd, name };
 }
 
 export type Offer = {

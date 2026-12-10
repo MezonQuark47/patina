@@ -180,6 +180,14 @@
   color: var(--text-3);
 }
 
+.hint[data-error] {
+  color: var(--down);
+}
+
+.range input[aria-invalid="true"] {
+  border-color: var(--down);
+}
+
 .check {
   display: grid;
   grid-template-columns: 18px 1fr auto;

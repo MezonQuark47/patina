@@ -15,13 +15,31 @@ export const contentType = "image/png";
 
 const font = (file: string) => readFile(join(process.cwd(), "assets/fonts", file));
 
-/** The card is drawn on our server, so the piece's image is fetched with the same guard as its metadata and inlined. */
-async function inline(url: string | null) {
-  if (!url) return null;
-  const res = await safeFetch(url, { timeoutMs: 2500, maxBytes: 2_000_000, accept: "image/png, image/jpeg, image/gif" });
+/**
+ * The card is drawn on our server, so the piece's image is fetched with the same
+ * guard as its metadata and inlined. Results are kept for a while: this route has
+ * no rate limit of its own, and without the cache every request for the card
+ * would make the server download the image again.
+ */
+const inlined = new Map<string, { at: number; value: Promise<string | null> }>();
+const INLINE_TTL_MS = 30 * 60_000;
+const INLINE_KEEP = 64;
+
+async function fetchInline(url: string) {
+  const res = await safeFetch(url, { timeoutMs: 2500, maxBytes: 1_500_000, accept: "image/png, image/jpeg, image/gif" });
   const type = res?.type.split(";")[0].trim() ?? "";
   if (!res || !/^image\/(png|jpeg|gif)$/.test(type)) return null;
   return `data:${type};base64,${Buffer.from(res.body).toString("base64")}`;
+}
+
+function inline(url: string | null) {
+  if (!url) return Promise.resolve(null);
+  const hit = inlined.get(url);
+  if (hit && Date.now() - hit.at < INLINE_TTL_MS) return hit.value;
+  const value = fetchInline(url);
+  inlined.set(url, { at: Date.now(), value });
+  while (inlined.size > INLINE_KEEP) inlined.delete(inlined.keys().next().value!);
+  return value;
 }
 
 /** Satori cannot run the shader, so the card paints the plate's palette with gradients instead. */

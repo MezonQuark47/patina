@@ -169,7 +169,11 @@ async function loadPiece(address: string, known?: Raw | null): Promise<Piece | n
   if (!acc || acc.owner !== PROGRAM.nft || acc.data.length !== NFT_SIZE) return null;
   const nft = decodeNft(acc.data);
   if (!nft) return null;
-  const meta = await resolveMeta(nft.uri);
+  // The collection a card names is the one the piece is really in: its on-chain
+  // profile, set by the mint authority, wins over whatever the piece's own
+  // metadata claims, so a piece cannot dress itself up as another collection.
+  const [resolved, profile] = await Promise.all([resolveMeta(nft.uri), getCollectionProfile(nft.mint).catch(() => null)]);
+  const meta = profile?.name ? { ...resolved, collection: profile.name } : resolved;
   return {
     address,
     mint: nft.mint,

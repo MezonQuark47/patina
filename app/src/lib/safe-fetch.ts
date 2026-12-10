@@ -1,12 +1,18 @@
 import "server-only";
 
 import { lookup } from "node:dns/promises";
+import { request } from "node:https";
+import type { LookupFunction } from "node:net";
 import { isIP } from "node:net";
 
 /**
  * Piece metadata points wherever its minter likes, and the server follows it.
  * So only public HTTPS hosts are fetched: no redirects, no private or loopback
  * addresses, a short timeout, and a hard cap on how much is read.
+ *
+ * The host is resolved once, checked, and the connection is made to exactly
+ * that address. Resolving again at connect time would let a domain answer with
+ * a public address for the check and a private one for the request.
  */
 const V4_BLOCKED: [number, number][] = [
   [0x00000000, 8], // this network
@@ -16,31 +22,74 @@ const V4_BLOCKED: [number, number][] = [
   [0xa9fe0000, 16], // link-local, cloud metadata
   [0xac100000, 12], // 172.16/12
   [0xc0000000, 24], // IETF protocol assignments
+  [0xc0000200, 24], // TEST-NET-1
   [0xc0a80000, 16], // 192.168/16
   [0xc6120000, 15], // benchmarking
+  [0xc6336400, 24], // TEST-NET-2
+  [0xcb007100, 24], // TEST-NET-3
   [0xe0000000, 4], // multicast
-  [0xf0000000, 4], // reserved
+  [0xf0000000, 4], // reserved, broadcast
 ];
 
-function v4Blocked(ip: string) {
-  const n = ip.split(".").reduce((acc, part) => (acc << 8) + Number(part), 0) >>> 0;
+function v4Number(ip: string) {
+  return ip.split(".").reduce((acc, part) => acc * 256 + Number(part), 0) >>> 0;
+}
+
+function v4Blocked(n: number) {
   return V4_BLOCKED.some(([base, bits]) => n >>> (32 - bits) === base >>> (32 - bits));
 }
 
-function blocked(ip: string) {
-  if (isIP(ip) === 4) return v4Blocked(ip);
-  const v6 = ip.toLowerCase();
-  const mapped = v6.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped) return v4Blocked(mapped[1]);
-  return v6 === "::" || v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || v6.startsWith("ff");
+/** Eight 16-bit groups, whatever shorthand the address was written in. */
+function v6Groups(ip: string): number[] | null {
+  let text = ip.toLowerCase().split("%")[0];
+  const dotted = text.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted) {
+    const n = v4Number(dotted[1]);
+    text = text.slice(0, -dotted[1].length) + `${(n >>> 16).toString(16)}:${(n & 0xffff).toString(16)}`;
+  }
+  const [head, tail] = text.split("::");
+  const parse = (part: string | undefined) => (part ? part.split(":").map((g) => parseInt(g, 16)) : []);
+  const a = parse(head);
+  const b = parse(tail);
+  const fill = tail === undefined ? 0 : 8 - a.length - b.length;
+  const groups = [...a, ...Array(Math.max(0, fill)).fill(0), ...b];
+  return groups.length === 8 && groups.every((g) => Number.isInteger(g) && g >= 0 && g <= 0xffff) ? groups : null;
 }
 
-async function publicHost(url: URL) {
-  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return false;
+function v6Blocked(ip: string) {
+  const g = v6Groups(ip);
+  if (!g) return true;
+  const embedded = (hi: number, lo: number) => v4Blocked(((hi << 16) | lo) >>> 0);
+  const zeros = (n: number) => g.slice(0, n).every((x) => x === 0);
+
+  if (g.every((x) => x === 0)) return true; // ::
+  if (zeros(7) && g[7] === 1) return true; // ::1
+  if (zeros(5) && g[5] === 0xffff) return embedded(g[6], g[7]); // ::ffff:a.b.c.d, in any spelling
+  if (zeros(6)) return true; // ::a.b.c.d, deprecated IPv4-compatible
+  if (g[0] === 0x64 && g[1] === 0xff9b) return true; // NAT64 can reach private IPv4
+  if (g[0] === 0x2002) return embedded(g[1], g[2]); // 6to4
+  if ((g[0] & 0xfe00) === 0xfc00) return true; // unique local
+  if ((g[0] & 0xffc0) === 0xfe80) return true; // link-local
+  if ((g[0] & 0xff00) === 0xff00) return true; // multicast
+  if (g[0] === 0x2001 && g[1] === 0x0db8) return true; // documentation
+  return false;
+}
+
+export function isBlockedAddress(ip: string) {
+  const family = isIP(ip);
+  if (family === 4) return v4Blocked(v4Number(ip));
+  if (family === 6) return v6Blocked(ip);
+  return true;
+}
+
+/** The one public address to connect to, or null when the host is not allowed. */
+async function publicAddress(url: URL): Promise<{ address: string; family: number } | null> {
+  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return null;
   const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  if (host === "localhost" || /\.(localhost|local|internal|lan|home)$/.test(host)) return false;
-  const addresses = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => [])).map((a) => a.address);
-  return addresses.length > 0 && !addresses.some(blocked);
+  if (host === "localhost" || /\.(localhost|local|internal|lan|home|arpa)$/.test(host)) return null;
+  const found = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true }).catch(() => []);
+  if (!found.length || found.some((a) => isBlockedAddress(a.address))) return null;
+  return found[0];
 }
 
 export async function safeFetch(
@@ -53,34 +102,59 @@ export async function safeFetch(
   } catch {
     return null;
   }
-  if (!(await publicHost(url))) return null;
+  const pinned = await publicAddress(url);
+  if (!pinned) return null;
 
-  const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { accept } }).catch(() => null);
-  if (!res || res.status !== 200 || !res.body) return null;
-  if (Number(res.headers.get("content-length") ?? 0) > maxBytes) return null;
-
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
+  const pin: LookupFunction = (_host, options, callback) => {
+    if (options && typeof options === "object" && "all" in options && options.all) {
+      callback(null, [{ address: pinned.address, family: pinned.family }]);
+    } else {
+      callback(null, pinned.address, pinned.family);
     }
-  } catch {
-    return null;
-  }
-  const body = new Uint8Array(size);
-  let at = 0;
-  for (const c of chunks) {
-    body.set(c, at);
-    at += c.byteLength;
-  }
-  return { type: res.headers.get("content-type") ?? "", body };
+  };
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (value: { type: string; body: Uint8Array } | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+
+    const req = request(
+      url,
+      { method: "GET", headers: { accept, "user-agent": "patina-metadata" }, lookup: pin, timeout: timeoutMs },
+      (res) => {
+        // Redirects are not followed: the next hop would skip the address check.
+        if (res.statusCode !== 200 || Number(res.headers["content-length"] ?? 0) > maxBytes) {
+          res.resume();
+          req.destroy();
+          return done(null);
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on("data", (chunk: Buffer) => {
+          size += chunk.byteLength;
+          if (size > maxBytes) {
+            req.destroy();
+            return done(null);
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => done({ type: String(res.headers["content-type"] ?? ""), body: new Uint8Array(Buffer.concat(chunks)) }));
+        res.on("error", () => done(null));
+      },
+    );
+    const timer = setTimeout(() => {
+      req.destroy();
+      done(null);
+    }, timeoutMs);
+    req.on("error", () => done(null));
+    req.on("timeout", () => {
+      req.destroy();
+      done(null);
+    });
+    req.end();
+  });
 }

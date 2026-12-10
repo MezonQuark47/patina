@@ -13,6 +13,23 @@ export const emptyMeta: PieceMeta = { name: null, collection: null, description:
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i;
 const TEXT_LIMIT = 400;
 
+/**
+ * Names and descriptions come from whoever minted the piece. Control characters
+ * and bidirectional overrides are removed so a name cannot render as something
+ * other than what it says (a right-to-left override can make "gpj.exe" read as
+ * "exe.jpg", or disguise one collection's name as another's).
+ */
+const INVISIBLE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f­؜᠎​-‏‪-‮⁠-⁩﻿]/g;
+
+export function cleanText(value: string | null | undefined, limit = TEXT_LIMIT): string | null {
+  if (typeof value !== "string") return null;
+  const text = value
+    .replace(INVISIBLE, "")
+    .replace(/[^\S\n]+/g, " ")
+    .trim();
+  return text ? text.slice(0, limit) : null;
+}
+
 /** Patina-minted plates pack everything into the 256-byte URI slot. */
 export function plateUri(seed: string, name: string, collection: string) {
   const qs = new URLSearchParams({ n: name, c: collection }).toString();
@@ -40,7 +57,7 @@ export function safeImage(value: unknown): string | null {
 function fromJson(raw: unknown): PieceMeta {
   if (!raw || typeof raw !== "object") return emptyMeta;
   const o = raw as Record<string, unknown>;
-  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, TEXT_LIMIT) : null);
+  const str = (v: unknown) => (typeof v === "string" ? cleanText(v) : null);
   return {
     ...emptyMeta,
     name: str(o.name),
@@ -50,8 +67,8 @@ function fromJson(raw: unknown): PieceMeta {
     attributes: Array.isArray(o.attributes)
       ? o.attributes
           .map((a: Record<string, unknown>) => ({
-            type: String(a?.trait_type ?? a?.type ?? "").slice(0, 60),
-            value: String(a?.value ?? "").slice(0, 60),
+            type: cleanText(String(a?.trait_type ?? a?.type ?? ""), 60) ?? "",
+            value: cleanText(String(a?.value ?? ""), 60) ?? "",
           }))
           .filter((a) => a.type && a.value)
           .slice(0, 24)
@@ -66,7 +83,7 @@ export function parseUri(uri: string): PieceMeta {
   if (value.startsWith("patina:plate/")) {
     const [path, query = ""] = value.slice("patina:plate/".length).split("?");
     const params = new URLSearchParams(query);
-    return { ...emptyMeta, plate: path, name: params.get("n"), collection: params.get("c") };
+    return { ...emptyMeta, plate: path, name: cleanText(params.get("n"), 120), collection: cleanText(params.get("c"), 120) };
   }
 
   if (value.startsWith("data:application/json")) {

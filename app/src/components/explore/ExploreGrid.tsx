@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { toRaw } from "@/chain/amount";
-import type { Currency } from "@/chain/network";
+import { DECIMALS, type Currency } from "@/chain/network";
 import type { AuctionView, ListingView, Piece } from "@/chain/server";
 import { PieceCard } from "@/components/piece/PieceCard";
 import s from "./ExploreGrid.module.css";
@@ -52,14 +51,21 @@ function rowsOf(listings: ListingView[], auctions: AuctionView[]): Row[] {
   return [...live, ...fixed];
 }
 
-const parse = (value: string, currency: Currency) => {
-  if (!value.trim()) return null;
-  try {
-    return toRaw(value, currency);
-  } catch {
-    return null;
-  }
+/**
+ * A typed bound in an item's own currency. Unlike a listing price it may be
+ * any size and any precision: extra decimals are cut, and a figure past the
+ * largest possible price simply excludes everything, rather than the filter
+ * quietly switching itself off.
+ */
+const parse = (value: string, currency: Currency): bigint | null => {
+  const clean = value.trim().replace(/[,_\s]/g, "");
+  if (!clean || !/^\d*\.?\d*$/.test(clean) || clean === ".") return null;
+  const [whole = "", frac = ""] = clean.split(".");
+  const decimals = DECIMALS[currency];
+  return BigInt(whole || "0") * 10n ** BigInt(decimals) + BigInt(frac.slice(0, decimals).padEnd(decimals, "0") || "0");
 };
+
+const invalid = (value: string) => Boolean(value.trim()) && !/^\d*\.?\d*$/.test(value.trim().replace(/[,_\s]/g, ""));
 
 export function ExploreGrid({ listings, auctions }: { listings: ListingView[]; auctions: AuctionView[] }) {
   const all = useMemo(() => rowsOf(listings, auctions), [listings, auctions]);
@@ -201,11 +207,13 @@ export function ExploreGrid({ listings, auctions }: { listings: ListingView[]; a
             <div className={s.group}>
               <p className={s.k}>Price</p>
               <div className={s.range}>
-                <input inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} placeholder="Min" aria-label="Minimum price" />
+                <input inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} placeholder="Min" aria-label="Minimum price" aria-invalid={invalid(min)} />
                 <span>to</span>
-                <input inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} placeholder="Max" aria-label="Maximum price" />
+                <input inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} placeholder="Max" aria-label="Maximum price" aria-invalid={invalid(max)} />
               </div>
-              <p className={s.hint}>In each item&apos;s own currency{currency ? `, ${currency} only` : ""}.</p>
+              <p className={s.hint} data-error={invalid(min) || invalid(max) || undefined}>
+                {invalid(min) || invalid(max) ? "Enter a positive number, like 12.5." : `In each item's own currency${currency ? `, ${currency} only` : ""}.`}
+              </p>
             </div>
             {collections.length > 0 && (
               <div className={s.group}>
