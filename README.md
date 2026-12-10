@@ -125,6 +125,13 @@ A serverless host keeps no process running, so the keeper loop from `src/instrum
 - `app/vercel.json` has Vercel's cron call it once a day, which every plan allows.
 - `.github/workflows/keeper.yml` calls it every ten minutes once the repository has two secrets: `PATINA_URL` (the site's address, no trailing slash) and `CRON_SECRET` (the same value as in Vercel).
 
+Speed on a serverless host:
+
+- The views that take many chain reads (listings, events, collections, collection and drop pages, piece pages, holdings, the search index) also go to Next's data cache, which every server instance shares, so a fresh instance does not rebuild them from the chain. A trade drops the piece's and the wallet's copies at once; the market-wide views refresh behind the scenes within seconds. Open tabs ask `/api/refresh` when a market event arrives, since only a route handler may clear that cache.
+- Explore, collections, drops and activity are regenerated pages: visitors get a ready copy from the CDN, rebuilt in the background every few seconds.
+- Plates are served as JPEGs from `/plate/<seed>?w=480|720`, drawn on the server by a CPU port of the shader (`src/lib/plate-pixels.ts`) and cached for good; the browser only draws one itself if that image fails. After a deploy, `npm run warm:plates -- https://<site>` has the CDN make every current plate once.
+- A page whose chain read fails shows a retry screen (`src/app/error.tsx`) that tries once by itself.
+
 Other things to know there: live updates (`/api/live`) are a server-sent event stream that a function holds for at most five minutes before the browser reconnects; caches and rate limits live in each function instance's memory, so add Vercel Firewall rules for stricter limits; on HTTPS the wallet's passkey prompts stay inside its own frame.
 
 ## Program
@@ -155,6 +162,7 @@ npm run v3                      # 3.0: listing expiry, auction rules, details, v
 npm run verify -- <mint>        # grant the verified badge (admin key only); add --off to remove it
 npm run drops                   # 3.1: drops with an allowlist, limits, selling out, open editions, tampered calls, and their reverts
 npm run seed:drops -- [wallet]  # demo drops in every state; extra wallets join the Night Ferry allowlist
+npm run warm:plates -- <site>  # have a deployed site draw and cache every current plate
 npm run settle                  # one keeper pass: close finished drops, settle every auction past its close
 npm run seed                    # adds two demo collections to the shelf
 npm run configure -- <mint> 250 # change the fee (admin key only)

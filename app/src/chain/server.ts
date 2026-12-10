@@ -2,6 +2,7 @@ import "server-only";
 
 import { Filter, FilterParamValue, PageRequest, Transaction, isThruRateLimitError } from "@thru/sdk";
 import { createThruClient } from "@thru/sdk/client";
+import { revalidateTag, unstable_cache } from "next/cache";
 import { decodeAddress, encodeAddress, encodeSignature } from "@thru/sdk/helpers";
 
 import {
@@ -82,26 +83,54 @@ function remember(key: string, value: Promise<unknown>): Entry {
 }
 
 /**
+ * The views that take many chain reads to build. On a host that runs many
+ * short-lived server instances (Vercel), each would otherwise build them from
+ * scratch, so they also go to Next's data cache, which every instance shares.
+ * Single-account reads stay in memory: they are cheap, and there are many.
+ */
+const SHARED_KEY =
+  /^(listings|market-events|activity|offers|auctions|collections|collection-rows|search-index|collection-offers|drops|collection-detail:|collection:|drop:|detail:|holdings:)/;
+
+// The data cache stores JSON, which has no bigint; tag them on the way in and back out.
+const BIG = "\u0000big:";
+const pack = (value: unknown) => JSON.stringify(value, (_, v) => (typeof v === "bigint" ? BIG + v.toString() : v));
+const unpack = <T,>(text: string): T => JSON.parse(text, (_, v) => (typeof v === "string" && v.startsWith(BIG) ? BigInt(v.slice(BIG.length)) : v));
+
+function source<T>(key: string, ttlMs: number, load: () => Promise<T>): () => Promise<T> {
+  // Scripts run outside Next, where there is no data cache to share.
+  if (!process.env.NEXT_RUNTIME || !SHARED_KEY.test(key)) return load;
+  const run = unstable_cache(async () => pack(await load()), ["patina", key], {
+    tags: [key],
+    revalidate: Math.max(5, Math.ceil(ttlMs / 1000)),
+  });
+  return () => run().then((text) => unpack<T>(text));
+}
+
+/**
  * Within its ttl a value is served as is. After that, a value that loaded
  * fine is still answered straight away while one refresh runs behind it, so
  * a page never waits on the chain just because a timer ran out.
  */
 function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+  const fetch = source(key, ttlMs, load);
   const hit = memo.get(key);
   const age = hit ? Date.now() - hit.at : Infinity;
   if (hit && age < ttlMs) return hit.value as Promise<T>;
   if (hit?.settled && age < STALE_MS) {
     if (!hit.refreshing) {
       hit.refreshing = true;
-      load().then(
+      fetch().then(
         (fresh) => memo.get(key) === hit && remember(key, Promise.resolve(fresh)),
         () => (hit.refreshing = false),
       );
     }
     return hit.value as Promise<T>;
   }
-  return remember(key, load()).value as Promise<T>;
+  return remember(key, fetch()).value as Promise<T>;
 }
+
+/** Exposed for other server modules that build views of their own. */
+export const remembered = cached;
 
 /**
  * A rate-limited read is tried again a few times, briefly. The node can ask
@@ -605,14 +634,9 @@ export function getHoldings(owner: string): Promise<Holdings> {
 }
 
 /** Market-wide views built from the per-account reads; cheap to rebuild once those are warm. */
-const SHARED = ["listings", "market-events", "activity", "offers", "auctions", "collections", "collection-offers", "drops"];
+const SHARED = ["listings", "market-events", "activity", "offers", "auctions", "collections", "collection-rows", "search-index", "collection-offers", "drops"];
 const SHARED_PREFIXES = ["collection-detail:", "collection:", "drop:"];
 
-/**
- * After a confirmed trade, drop exactly what it could have changed: the pieces,
- * their listing accounts, the signer's offers and holdings, and the views over
- * them. Everything else stays warm.
- */
 /**
  * Anyone can call the refresh route, so the market-wide views are dropped at
  * most this often; otherwise a loop of refreshes would make every page load
@@ -621,7 +645,40 @@ const SHARED_PREFIXES = ["collection-detail:", "collection:", "drop:"];
 const SHARED_EVERY_MS = 2_000;
 let sharedDroppedAt = 0;
 
-export function forgetTrade({ nfts, owner, mint = null }: { nfts: string[]; owner: string | null; mint?: string | null }) {
+/** Views the trader looks at right after a trade: dropped from the shared cache at once. */
+const AT_ONCE = /^(detail|holdings):/;
+
+/**
+ * Drops the trader's own views from the shared data cache too, so they show
+ * the result. The market-wide views are left to their short ttl: the cache
+ * rebuilds an expired entry behind the scenes, but one dropped by tag is
+ * rebuilt while the next visitor waits, which takes seconds for those. Next
+ * accepts this only inside a route handler or server action, so the live
+ * feed, which runs outside one, skips it.
+ */
+function expireShared(keys: string[]) {
+  try {
+    for (const k of keys) if (AT_ONCE.test(k)) revalidateTag(k, { expire: 0 });
+  } catch {}
+}
+
+/**
+ * After a confirmed trade, drop exactly what it could have changed: the pieces,
+ * their listing accounts, the signer's offers and holdings, and the views over
+ * them. Everything else stays warm.
+ */
+export function forgetTrade({
+  nfts,
+  owner,
+  mint = null,
+  shared = true,
+}: {
+  nfts: string[];
+  owner: string | null;
+  mint?: string | null;
+  /** Also drop the copies every server instance shares; only possible inside a route handler. */
+  shared?: boolean;
+}) {
   const now = Date.now();
   const dropShared = now - sharedDroppedAt >= SHARED_EVERY_MS;
   if (dropShared) sharedDroppedAt = now;
@@ -636,14 +693,17 @@ export function forgetTrade({ nfts, owner, mint = null }: { nfts: string[]; owne
   if (owner) keys.push(`holdings:${owner}`);
   for (const k of keys) memo.delete(k);
   if (dropShared) for (const k of [...memo.keys()]) if (SHARED_PREFIXES.some((p) => k.startsWith(p))) memo.delete(k);
+  if (shared && process.env.NEXT_RUNTIME) expireShared(keys);
 }
 
 /**
  * A market event names the piece and the one who acted, but a sale or a bid
  * also changes what the other side holds, so every wallet's holdings go too.
+ * This runs from the live feed, outside any request, so only this instance's
+ * memory is cleared; browsers watching the feed ask the refresh route for the rest.
  */
 export function forgetEvent(nft: string, actor: string) {
-  forgetTrade({ nfts: [nft], owner: actor });
+  forgetTrade({ nfts: [nft], owner: actor, shared: false });
   for (const k of [...memo.keys()]) if (k.startsWith("holdings:")) memo.delete(k);
 }
 

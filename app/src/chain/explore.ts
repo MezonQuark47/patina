@@ -3,7 +3,7 @@ import "server-only";
 import { looksAlike } from "@/lib/lookalike";
 
 import { analyse, type Analytics, type Pair, type Range, type Window } from "./analytics";
-import { getCollection, getCollections, getVerifiedMints, marketEvents, type CollectionDetail, type MarketRow, type Piece } from "./server";
+import { getCollection, getCollections, getVerifiedMints, marketEvents, remembered, type CollectionDetail, type MarketRow, type Piece } from "./server";
 
 export type CollectionRow = {
   address: string;
@@ -32,7 +32,11 @@ export async function getCollectionAnalytics(detail: CollectionDetail): Promise<
 const big = (v: string | null) => (v ? BigInt(v) : 0n);
 
 /** Every collection with its market stats, busiest first. */
-export async function getCollectionRows(): Promise<CollectionRow[]> {
+export function getCollectionRows(): Promise<CollectionRow[]> {
+  return remembered("collection-rows", 10_000, buildCollectionRows);
+}
+
+async function buildCollectionRows(): Promise<CollectionRow[]> {
   const [summaries, events] = await Promise.all([getCollections(), marketEvents().catch(() => [] as MarketRow[])]);
   const details = await Promise.all(summaries.map((c) => getCollection(c.address).catch(() => null)));
   const now = Date.now();
@@ -75,4 +79,49 @@ export async function similarCollections(mint: string, name: string | null): Pro
   return close
     .map((c) => ({ address: c.address, name: c.name!, verified: verified.has(c.address) }))
     .sort((a, b) => Number(b.verified) - Number(a.verified));
+}
+
+export type SearchIndex = {
+  collections: { address: string; name: string | null; listed: number; floor: Pair; verified: boolean; cover: { address: string; meta: Piece["meta"] } }[];
+  items: {
+    address: string;
+    name: string | null;
+    id: string;
+    collection: string | null;
+    verified: boolean;
+    meta: Piece["meta"];
+    listing: { price: string; currency: string } | null;
+  }[];
+};
+
+/**
+ * Everything search can match, built once and shared, so a query is a filter
+ * over one cached list instead of a walk through every collection.
+ */
+export function getSearchIndex(): Promise<SearchIndex> {
+  return remembered("search-index", 30_000, async () => {
+    const collections = await getCollections();
+    const details = await Promise.all(collections.map((c) => getCollection(c.address).catch(() => null)));
+    return {
+      collections: collections.map((c) => ({
+        address: c.address,
+        name: c.name,
+        listed: c.listed,
+        floor: c.floor,
+        verified: details.find((d) => d?.address === c.address)?.verified ?? false,
+        cover: { address: c.cover.address, meta: c.cover.meta },
+      })),
+      items: details
+        .flatMap((d) => d?.items ?? [])
+        .map((i) => ({
+          address: i.address,
+          name: i.meta.name,
+          id: i.id,
+          collection: i.meta.collection,
+          verified: i.verified,
+          meta: i.meta,
+          listing: i.listing ? { price: i.listing.price, currency: i.listing.currency } : null,
+        })),
+    };
+  });
 }

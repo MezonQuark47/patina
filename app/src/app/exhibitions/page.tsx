@@ -10,7 +10,7 @@ import { showDates } from "./dates";
 import s from "./exhibitions.module.css";
 
 export const metadata: Metadata = { title: "Exhibitions", description: "Shows curated by the Patina team, hung from collections trading on Patina." };
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function ExhibitionsPage() {
   const shows = await getExhibitions().catch(() => []);

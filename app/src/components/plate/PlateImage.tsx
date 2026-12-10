@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { PLATE_SEED, plateWidth } from "@/lib/plate-sizes";
 import { createPlateRenderer, seedFrom, type PlateRenderer } from "./renderer";
 
 let shared: { canvas: HTMLCanvasElement; renderer: PlateRenderer } | null = null;
@@ -56,7 +57,32 @@ function enqueue(job: () => void) {
   };
 }
 
+/**
+ * Plates come from the server as JPEGs (made once, then cached by the CDN and
+ * the browser), so they show with the page. If that image cannot load, the
+ * plate is drawn here on the GPU as before.
+ */
 export function PlateImage({ seed, alt, size = 640, className }: { seed: string; alt: string; size?: number; className?: string }) {
+  const [failed, setFailed] = useState(!PLATE_SEED.test(seed));
+
+  if (!failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={`/plate/${seed}?w=${plateWidth(size)}`}
+        alt={alt}
+        className={className}
+        draggable={false}
+        decoding="async"
+        loading={size > 600 ? "eager" : "lazy"}
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return <DrawnPlate seed={seed} alt={alt} size={size} className={className} />;
+}
+
+function DrawnPlate({ seed, alt, size, className }: { seed: string; alt: string; size: number; className?: string }) {
   // Always start empty: the server has no canvas, so reading the cache here would
   // hydrate a different tree than the server sent. The queue serves cached plates at once.
   const [src, setSrc] = useState<string | null>(null);

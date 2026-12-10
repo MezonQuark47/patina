@@ -10,7 +10,8 @@ import m from "../market/market.module.css";
 import s from "./drops.module.css";
 
 export const metadata: Metadata = { title: "Drops", description: "Mint new work straight from the people who made it." };
-export const dynamic = "force-dynamic";
+// Served as a regenerated copy, rebuilt in the background at most this often.
+export const revalidate = 15;
 
 export default async function DropsPage() {
   const drops = await getDrops().catch(() => []);

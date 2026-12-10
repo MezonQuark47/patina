@@ -13,7 +13,8 @@ import { LiveRefresh } from "@/live/LiveRefresh";
 import s from "./market.module.css";
 
 export const metadata: Metadata = { title: "Explore NFTs" };
-export const dynamic = "force-dynamic";
+// Served as a regenerated copy, rebuilt in the background at most this often.
+export const revalidate = 15;
 
 export default async function ExplorePage() {
   const [listings, auctions, rows, drops] = await Promise.all([

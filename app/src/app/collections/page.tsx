@@ -7,7 +7,8 @@ import { PageHead } from "@/components/shell/PageHead";
 import s from "../market/market.module.css";
 
 export const metadata: Metadata = { title: "Collections" };
-export const dynamic = "force-dynamic";
+// Served as a regenerated copy, rebuilt in the background at most this often.
+export const revalidate = 15;
 
 export default async function CollectionsPage() {
   const rows = await getCollectionRows().catch(() => []);
