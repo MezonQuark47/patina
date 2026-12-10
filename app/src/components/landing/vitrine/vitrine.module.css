@@ -145,6 +145,13 @@
   color: var(--ink-2);
 }
 
+/* The hero clips its children so lines can rise into view; the button gets
+   room inside that mask for its hover lean, so its edges are never cut. */
+.heroActions {
+  padding: 14px;
+  margin: -14px;
+}
+
 .btn,
 .btnGhost {
   display: inline-flex;

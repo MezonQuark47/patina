@@ -171,15 +171,14 @@
 }
 
 .foot button {
-  font-family: var(--font-mono), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--copper-hot);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .foot button:hover {
-  color: var(--bone);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .toasts {

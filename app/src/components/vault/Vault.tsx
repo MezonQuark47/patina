@@ -255,13 +255,19 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
             {data.collections.map((c) => (
               <li key={c.address}>
                 <span className={s.collName}>{c.name ?? "Untitled collection"}</span>
-                <span className={s.muted}>{c.supply} cast</span>
+                <span className={s.muted}>{c.supply} minted</span>
                 <Link href={`/collection/${c.address}`} className={s.small}>
                   {short(c.address)} →
                 </Link>
-                <Link href="/studio" className={s.small}>
-                  Mint more
-                </Link>
+                {c.inDrop ? (
+                  <Link href={`/drop/${c.address}`} className={s.small}>
+                    Go to the drop
+                  </Link>
+                ) : (
+                  <Link href="/studio" className={s.small}>
+                    Mint more
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
