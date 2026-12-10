@@ -26,7 +26,7 @@ const LABEL: Record<ActivityRow["kind"], string> = {
   moved: "Transfer",
 };
 
-type Filter = "all" | "sold" | "listed" | "auctioned" | "offered" | "withdrawn";
+type Filter = "all" | "sold" | "minted" | "listed" | "auctioned" | "offered" | "withdrawn";
 
 export function ActivityList({
   rows,
@@ -63,6 +63,7 @@ export function ActivityList({
             [
               ["all", "All"],
               ["sold", "Sales"],
+              ["minted", "Mints"],
               ["listed", "Listings"],
               ["auctioned", "Auctions & bids"],
               ["offered", "Offers"],
@@ -99,7 +100,9 @@ export function ActivityList({
                   </span>
                 </Link>
                 <span className={s.price}>
-                  {r.currency ? (
+                  {r.kind === "minted" && r.price === "0" ? (
+                    "Free"
+                  ) : r.currency ? (
                     <>
                       {fromRaw(BigInt(r.price), r.currency)} <small>{r.currency}</small>
                     </>

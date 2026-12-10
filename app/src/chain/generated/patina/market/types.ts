@@ -4215,6 +4215,196 @@ __tnRegisterFootprint("CancelOfferArgs", (params) => CancelOfferArgs.__tnInvokeF
 __tnRegisterValidate("CancelOfferArgs", (buffer, params) => CancelOfferArgs.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("CancelOfferArgs", (buffer) => { const result = CancelOfferArgs.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
+/* ----- TYPE DEFINITION FOR CloseDropArgs ----- */
+
+const __tn_ir_CloseDropArgs = {
+  typeName: "CloseDropArgs",
+  root: { op: "const", value: 6n }
+} as const;
+
+export class CloseDropArgs {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): CloseDropArgs {
+    if (!buffer || buffer.length === undefined) throw new Error("CloseDropArgs.__tnCreateView requires a Uint8Array");
+    return new CloseDropArgs(new Uint8Array(buffer));
+  }
+
+  static builder(): CloseDropArgsBuilder {
+    return new CloseDropArgsBuilder();
+  }
+
+  static fromBuilder(builder: CloseDropArgsBuilder): CloseDropArgs | null {
+    const buffer = builder.build();
+    return CloseDropArgs.from_array(buffer);
+  }
+
+  get_drop_idx(): number {
+    const offset = 0;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_drop_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get drop_idx(): number {
+    return this.get_drop_idx();
+  }
+
+  set drop_idx(value: number) {
+    this.set_drop_idx(value);
+  }
+
+  get_mint_idx(): number {
+    const offset = 2;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_mint_idx(value: number): void {
+    const offset = 2;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get mint_idx(): number {
+    return this.get_mint_idx();
+  }
+
+  set mint_idx(value: number) {
+    this.set_mint_idx(value);
+  }
+
+  get_nft_program_idx(): number {
+    const offset = 4;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_nft_program_idx(value: number): void {
+    const offset = 4;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get nft_program_idx(): number {
+    return this.get_nft_program_idx();
+  }
+
+  set nft_program_idx(value: number) {
+    this.set_nft_program_idx(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_CloseDropArgs.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_CloseDropArgs, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for CloseDropArgs');
+    }
+    return __tnBigIntToNumber(irResult, 'CloseDropArgs::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 6) return { ok: false, code: "tn.buffer_too_small", consumed: 6 };
+    return { ok: true, consumed: 6 };
+  }
+
+  static new(drop_idx: number, mint_idx: number, nft_program_idx: number): CloseDropArgs {
+    const buffer = new Uint8Array(6);
+    const view = new DataView(buffer.buffer);
+
+    let offset = 0;
+    view.setUint16(0, drop_idx, true); /* drop_idx (little-endian) */
+    view.setUint16(2, mint_idx, true); /* mint_idx (little-endian) */
+    view.setUint16(4, nft_program_idx, true); /* nft_program_idx (little-endian) */
+
+    return new CloseDropArgs(buffer);
+  }
+
+  static from_array(buffer: Uint8Array): CloseDropArgs | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new CloseDropArgs(buffer);
+  }
+
+}
+
+export class CloseDropArgsBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(6);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_drop_idx(value: number): this {
+    this.view.setUint16(0, value, true);
+    return this;
+  }
+
+  set_mint_idx(value: number): this {
+    this.view.setUint16(2, value, true);
+    return this;
+  }
+
+  set_nft_program_idx(value: number): this {
+    this.view.setUint16(4, value, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("CloseDropArgs", CloseDropArgs.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("CloseDropArgs", CloseDropArgs.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): CloseDropArgs {
+    const view = CloseDropArgs.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build CloseDropArgs");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("CloseDropArgs", (params) => CloseDropArgs.__tnInvokeFootprint(params));
+__tnRegisterValidate("CloseDropArgs", (buffer, params) => CloseDropArgs.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("CloseDropArgs", (buffer) => { const result = CloseDropArgs.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
 /* ----- TYPE DEFINITION FOR CreateAuctionArgs ----- */
 
 const __tn_ir_CreateAuctionArgs = {
@@ -7805,6 +7995,118 @@ export class MarketError_error_bad_quantity_Inner {
 
 }
 
+export class MarketError_error_bad_drop_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketError_error_bad_drop_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketError_error_bad_drop_Inner.__tnCreateView requires a Uint8Array");
+    return new MarketError_error_bad_drop_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class MarketError_error_drop_not_started_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketError_error_drop_not_started_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketError_error_drop_not_started_Inner.__tnCreateView requires a Uint8Array");
+    return new MarketError_error_drop_not_started_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class MarketError_error_drop_ended_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketError_error_drop_ended_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketError_error_drop_ended_Inner.__tnCreateView requires a Uint8Array");
+    return new MarketError_error_drop_ended_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class MarketError_error_sold_out_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketError_error_sold_out_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketError_error_sold_out_Inner.__tnCreateView requires a Uint8Array");
+    return new MarketError_error_sold_out_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class MarketError_error_not_allowed_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketError_error_not_allowed_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketError_error_not_allowed_Inner.__tnCreateView requires a Uint8Array");
+    return new MarketError_error_not_allowed_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class MarketError_error_wallet_limit_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketError_error_wallet_limit_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketError_error_wallet_limit_Inner.__tnCreateView requires a Uint8Array");
+    return new MarketError_error_wallet_limit_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class MarketError_error_drop_locked_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketError_error_drop_locked_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketError_error_drop_locked_Inner.__tnCreateView requires a Uint8Array");
+    return new MarketError_error_drop_locked_Inner(new Uint8Array(buffer));
+  }
+
+}
+
+export class MarketError_error_bad_allowlist_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketError_error_bad_allowlist_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketError_error_bad_allowlist_Inner.__tnCreateView requires a Uint8Array");
+    return new MarketError_error_bad_allowlist_Inner(new Uint8Array(buffer));
+  }
+
+}
+
 export class MarketError_error_Inner {
   private view: DataView;
   private __tnFieldContext: Record<string, number | bigint> | null = null;
@@ -7856,6 +8158,14 @@ export class MarketError_error_Inner {
       if (__tnTagEquals(tag, 28705)) descriptor = { name: "bad_info", tag: 28705, payloadSize: 0 };
       if (__tnTagEquals(tag, 28706)) descriptor = { name: "bad_profile", tag: 28706, payloadSize: 0 };
       if (__tnTagEquals(tag, 28707)) descriptor = { name: "bad_quantity", tag: 28707, payloadSize: 0 };
+      if (__tnTagEquals(tag, 28708)) descriptor = { name: "bad_drop", tag: 28708, payloadSize: 0 };
+      if (__tnTagEquals(tag, 28709)) descriptor = { name: "drop_not_started", tag: 28709, payloadSize: 0 };
+      if (__tnTagEquals(tag, 28710)) descriptor = { name: "drop_ended", tag: 28710, payloadSize: 0 };
+      if (__tnTagEquals(tag, 28711)) descriptor = { name: "sold_out", tag: 28711, payloadSize: 0 };
+      if (__tnTagEquals(tag, 28712)) descriptor = { name: "not_allowed", tag: 28712, payloadSize: 0 };
+      if (__tnTagEquals(tag, 28713)) descriptor = { name: "wallet_limit", tag: 28713, payloadSize: 0 };
+      if (__tnTagEquals(tag, 28714)) descriptor = { name: "drop_locked", tag: 28714, payloadSize: 0 };
+      if (__tnTagEquals(tag, 28715)) descriptor = { name: "bad_allowlist", tag: 28715, payloadSize: 0 };
     }
     return new MarketError_error_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
   }
@@ -8041,6 +8351,46 @@ export class MarketError_error_Inner {
   asBadQuantity(): MarketError_error_bad_quantity_Inner | null {
     if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28707)) return null;
     return MarketError_error_bad_quantity_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asBadDrop(): MarketError_error_bad_drop_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28708)) return null;
+    return MarketError_error_bad_drop_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asDropNotStarted(): MarketError_error_drop_not_started_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28709)) return null;
+    return MarketError_error_drop_not_started_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asDropEnded(): MarketError_error_drop_ended_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28710)) return null;
+    return MarketError_error_drop_ended_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asSoldOut(): MarketError_error_sold_out_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28711)) return null;
+    return MarketError_error_sold_out_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asNotAllowed(): MarketError_error_not_allowed_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28712)) return null;
+    return MarketError_error_not_allowed_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asWalletLimit(): MarketError_error_wallet_limit_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28713)) return null;
+    return MarketError_error_wallet_limit_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asDropLocked(): MarketError_error_drop_locked_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28714)) return null;
+    return MarketError_error_drop_locked_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asBadAllowlist(): MarketError_error_bad_allowlist_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28715)) return null;
+    return MarketError_error_bad_allowlist_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
   }
 
 }
@@ -8313,6 +8663,62 @@ export class MarketError {
       payloadType: "MarketError::error::bad_quantity",
       createPayloadBuilder: () => null,
     },
+    {
+      name: "bad_drop",
+      tag: 28708,
+      payloadSize: 0,
+      payloadType: "MarketError::error::bad_drop",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "drop_not_started",
+      tag: 28709,
+      payloadSize: 0,
+      payloadType: "MarketError::error::drop_not_started",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "drop_ended",
+      tag: 28710,
+      payloadSize: 0,
+      payloadType: "MarketError::error::drop_ended",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "sold_out",
+      tag: 28711,
+      payloadSize: 0,
+      payloadType: "MarketError::error::sold_out",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "not_allowed",
+      tag: 28712,
+      payloadSize: 0,
+      payloadType: "MarketError::error::not_allowed",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "wallet_limit",
+      tag: 28713,
+      payloadSize: 0,
+      payloadType: "MarketError::error::wallet_limit",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "drop_locked",
+      tag: 28714,
+      payloadSize: 0,
+      payloadType: "MarketError::error::drop_locked",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "bad_allowlist",
+      tag: 28715,
+      payloadSize: 0,
+      payloadType: "MarketError::error::bad_allowlist",
+      createPayloadBuilder: () => null,
+    },
   ] as const);
 
   get_code(): bigint {
@@ -8426,6 +8832,14 @@ switch ((x2) as bigint | null) {
   case 28705n: t3 = 0; break;
   case 28706n: t3 = 0; break;
   case 28707n: t3 = 0; break;
+  case 28708n: t3 = 0; break;
+  case 28709n: t3 = 0; break;
+  case 28710n: t3 = 0; break;
+  case 28711n: t3 = 0; break;
+  case 28712n: t3 = 0; break;
+  case 28713n: t3 = 0; break;
+  case 28714n: t3 = 0; break;
+  case 28715n: t3 = 0; break;
   default: return null;
 }
 if (t3 === null || c + t3 > b.length) return null; c += t3;
@@ -8733,6 +9147,70 @@ export class MarketErrorBuilder {
     return this;
   }
 
+  select_bad_drop(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_bad_drop expects 0 bytes");
+    this.tag = 28708n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_drop_not_started(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_drop_not_started expects 0 bytes");
+    this.tag = 28709n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_drop_ended(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_drop_ended expects 0 bytes");
+    this.tag = 28710n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_sold_out(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_sold_out expects 0 bytes");
+    this.tag = 28711n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_not_allowed(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_not_allowed expects 0 bytes");
+    this.tag = 28712n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_wallet_limit(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_wallet_limit expects 0 bytes");
+    this.tag = 28713n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_drop_locked(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_drop_locked expects 0 bytes");
+    this.tag = 28714n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_bad_allowlist(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_bad_allowlist expects 0 bytes");
+    this.tag = 28715n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
   build(): Uint8Array {
     if (this.tag === null || !this.payload) throw new Error("MarketError builder missing variant");
     const buffer = new Uint8Array(8 + this.payload.length);
@@ -8759,6 +9237,787 @@ export class MarketErrorBuilder {
 __tnRegisterFootprint("MarketError", (params) => MarketError.__tnInvokeFootprint(params));
 __tnRegisterValidate("MarketError", (buffer, params) => MarketError.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("MarketError", (buffer) => { const result = MarketError.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MintDropArgs ----- */
+
+const __tn_ir_MintDropArgs = {
+  typeName: "MintDropArgs",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "field", param: "proof.proof_sz" }, right: { op: "const", value: 1n } } } } }
+} as const;
+
+export class MintDropArgs {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private __tnParams: MintDropArgs.Params;
+
+  private constructor(private buffer: Uint8Array, params?: MintDropArgs.Params, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = MintDropArgs.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("MintDropArgs: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: MintDropArgs.Params, fieldContext?: Record<string, number | bigint> }): MintDropArgs {
+    if (!buffer || buffer.length === undefined) throw new Error("MintDropArgs.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = MintDropArgs.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("MintDropArgs.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new MintDropArgs(new Uint8Array(buffer), params, opts?.fieldContext);
+    return instance;
+  }
+
+  dynamicParams(): MintDropArgs.Params {
+    return this.__tnParams;
+  }
+
+  withFieldContext(context: Record<string, number | bigint>): this {
+    this.__tnFieldContext = context;
+    return this;
+  }
+
+  private __tnResolveFieldRefRaw(path: string): number | bigint {
+    const getterName = `get_${path.replace(/[.]/g, '_')}`;
+    const getter = (this as any)[getterName];
+    if (typeof getter === "function") {
+      const value = getter.call(this);
+      return value;
+    }
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) {
+      const contextValue = this.__tnFieldContext[path];
+      return contextValue;
+    }
+    throw new Error("MintDropArgs: field reference '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private __tnResolveFieldRef(path: string): number {
+    const value = this.__tnResolveFieldRefRaw(path);
+    return typeof value === "bigint" ? __tnBigIntToNumber(value, "MintDropArgs::__tnResolveFieldRef") : value;
+  }
+
+  private __tnResolveFieldRefU64(path: string): bigint {
+    return __tnU64(__tnToBigInt(this.__tnResolveFieldRefRaw(path)));
+  }
+
+  private __tnResolveContextU64(path: string): bigint {
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) return __tnU64(__tnToBigInt(this.__tnFieldContext[path]));
+    throw new Error("MintDropArgs: enclosing field '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  static builder(): MintDropArgsBuilder {
+    return new MintDropArgsBuilder();
+  }
+
+  static fromBuilder(builder: MintDropArgsBuilder): MintDropArgs | null {
+    const buffer = builder.build();
+    const params = builder.dynamicParams();
+    return MintDropArgs.from_array(buffer, { params });
+  }
+
+  static readonly flexibleArrayWriters = Object.freeze([
+    { field: "proof", method: "proof", sizeField: "proof_sz", paramKey: "proof_sz", elementSize: 1 },
+  ] as const);
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: MintDropArgs.Params; derived: Record<string, bigint> | null } | null {
+    if (buffer.length < 45) {
+      return null;
+    }
+    const __tnParam_proof_proof_sz = __tnToBigInt(view.getUint32(41, true));
+    const __tnExtractedParams = MintDropArgs.Params.fromValues({
+      proof_proof_sz: __tnParam_proof_proof_sz,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_currency(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_currency(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get currency(): number {
+    return this.get_currency();
+  }
+
+  set currency(value: number) {
+    this.set_currency(value);
+  }
+
+  get_config_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_config_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get config_idx(): number {
+    return this.get_config_idx();
+  }
+
+  set config_idx(value: number) {
+    this.set_config_idx(value);
+  }
+
+  get_drop_idx(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_drop_idx(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get drop_idx(): number {
+    return this.get_drop_idx();
+  }
+
+  set drop_idx(value: number) {
+    this.set_drop_idx(value);
+  }
+
+  get_mint_idx(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_mint_idx(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get mint_idx(): number {
+    return this.get_mint_idx();
+  }
+
+  set mint_idx(value: number) {
+    this.set_mint_idx(value);
+  }
+
+  get_nft_idx(): number {
+    const offset = 7;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_nft_idx(value: number): void {
+    const offset = 7;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get nft_idx(): number {
+    return this.get_nft_idx();
+  }
+
+  set nft_idx(value: number) {
+    this.set_nft_idx(value);
+  }
+
+  get_nft_program_idx(): number {
+    const offset = 9;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_nft_program_idx(value: number): void {
+    const offset = 9;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get nft_program_idx(): number {
+    return this.get_nft_program_idx();
+  }
+
+  set nft_program_idx(value: number) {
+    this.set_nft_program_idx(value);
+  }
+
+  get_buyer_idx(): number {
+    const offset = 11;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_buyer_idx(value: number): void {
+    const offset = 11;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get buyer_idx(): number {
+    return this.get_buyer_idx();
+  }
+
+  set buyer_idx(value: number) {
+    this.set_buyer_idx(value);
+  }
+
+  get_pay_from_idx(): number {
+    const offset = 13;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_pay_from_idx(value: number): void {
+    const offset = 13;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get pay_from_idx(): number {
+    return this.get_pay_from_idx();
+  }
+
+  set pay_from_idx(value: number) {
+    this.set_pay_from_idx(value);
+  }
+
+  get_pay_program_idx(): number {
+    const offset = 15;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_pay_program_idx(value: number): void {
+    const offset = 15;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get pay_program_idx(): number {
+    return this.get_pay_program_idx();
+  }
+
+  set pay_program_idx(value: number) {
+    this.set_pay_program_idx(value);
+  }
+
+  get_payout_idx(): number {
+    const offset = 17;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_payout_idx(value: number): void {
+    const offset = 17;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get payout_idx(): number {
+    return this.get_payout_idx();
+  }
+
+  set payout_idx(value: number) {
+    this.set_payout_idx(value);
+  }
+
+  get_treasury_idx(): number {
+    const offset = 19;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_treasury_idx(value: number): void {
+    const offset = 19;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get treasury_idx(): number {
+    return this.get_treasury_idx();
+  }
+
+  set treasury_idx(value: number) {
+    this.set_treasury_idx(value);
+  }
+
+  get_allowlist_idx(): number {
+    const offset = 21;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_allowlist_idx(value: number): void {
+    const offset = 21;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get allowlist_idx(): number {
+    return this.get_allowlist_idx();
+  }
+
+  set allowlist_idx(value: number) {
+    this.set_allowlist_idx(value);
+  }
+
+  get_receipt_idx(): number {
+    const offset = 23;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_receipt_idx(value: number): void {
+    const offset = 23;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get receipt_idx(): number {
+    return this.get_receipt_idx();
+  }
+
+  set receipt_idx(value: number) {
+    this.set_receipt_idx(value);
+  }
+
+  get_allow_pos(): number {
+    const offset = 25;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_allow_pos(value: number): void {
+    const offset = 25;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get allow_pos(): number {
+    return this.get_allow_pos();
+  }
+
+  set allow_pos(value: number) {
+    this.set_allow_pos(value);
+  }
+
+  get_price(): bigint {
+    const offset = 29;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_price(value: bigint): void {
+    const offset = 29;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get price(): bigint {
+    return this.get_price();
+  }
+
+  set price(value: bigint) {
+    this.set_price(value);
+  }
+
+  get_nft_proof_sz(): number {
+    const offset = 37;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_nft_proof_sz(value: number): void {
+    const offset = 37;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get nft_proof_sz(): number {
+    return this.get_nft_proof_sz();
+  }
+
+  set nft_proof_sz(value: number) {
+    this.set_nft_proof_sz(value);
+  }
+
+  get_proof_sz(): number {
+    const offset = 41;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_proof_sz(value: number): void {
+    const offset = 41;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get proof_sz(): number {
+    return this.get_proof_sz();
+  }
+
+  set proof_sz(value: number) {
+    this.set_proof_sz(value);
+  }
+
+  get_proof_length(): number {
+    return __tnCountNumber(this.__tnResolveFieldRefU64("proof_sz"));
+  }
+
+  get_proof_at(index: number): number {
+    const offset = 45;
+    return this.view.getUint8(offset + index * 1);
+  }
+
+  get_proof(): number[] {
+    const len = this.get_proof_length();
+    const result: number[] = [];
+    for (let i = 0; i < len; i++) {
+      result.push(this.get_proof_at(i));
+    }
+    return result;
+  }
+
+  set_proof_at(index: number, value: number): void {
+    const offset = 45;
+    this.view.setUint8((offset + index * 1), value);
+  }
+
+  set_proof(value: number[]): void {
+    const len = Math.min(this.get_proof_length(), value.length);
+    for (let i = 0; i < len; i++) {
+      this.set_proof_at(i, value[i]);
+    }
+  }
+
+  get proof(): number[] {
+    return this.get_proof();
+  }
+
+  set proof(value: number[]) {
+    this.set_proof(value);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MintDropArgs.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MintDropArgs, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(proof_proof_sz: number | bigint): bigint {
+    const params = MintDropArgs.Params.fromValues({
+      proof_proof_sz: proof_proof_sz,
+    });
+    return this.footprintIrFromParams(params);
+  }
+
+  private static __tnPackParams(params: MintDropArgs.Params): Record<string, bigint> {
+    const record: Record<string, bigint> = Object.create(null);
+    record["proof.proof_sz"] = params.proof_proof_sz;
+    return record;
+  }
+
+  static footprintIrFromParams(params: MintDropArgs.Params): bigint {
+    const __tnParams = this.__tnPackParams(params);
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static footprintFromParams(params: MintDropArgs.Params): number {
+    const irResult = this.footprintIrFromParams(params);
+    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MintDropArgs');
+    return __tnBigIntToNumber(irResult, 'MintDropArgs::footprintFromParams');
+  }
+
+  static footprintFromValues(input: { proof_proof_sz: number | bigint }): number {
+    const params = MintDropArgs.params(input);
+    return this.footprintFromParams(params);
+  }
+
+  static footprint(params: MintDropArgs.Params): number {
+    return this.footprintFromParams(params);
+  }
+
+  static validate(buffer: Uint8Array, opts?: { params?: MintDropArgs.Params }): { ok: boolean; code?: string; consumed?: number; params?: MintDropArgs.Params } {
+    if (!buffer || buffer.length === undefined) {
+      return { ok: false, code: "tn.invalid_buffer" };
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      params = extracted.params;
+    }
+    const __tnParamsRec = this.__tnPackParams(params);
+    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
+    if (!irResult.ok) {
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'MintDropArgs::validate') : undefined, params };
+    }
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'MintDropArgs::validate') : undefined;
+    return { ok: true, consumed, params };
+  }
+
+  static from_array(buffer: Uint8Array, opts?: { params?: MintDropArgs.Params }): MintDropArgs | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const derived = this.__tnExtractParams(view, buffer);
+      if (!derived) return null;
+      params = derived.params;
+    }
+    const validation = this.validate(buffer, { params });
+    if (!validation.ok) {
+      return null;
+    }
+    const cached = validation.params ?? params;
+    const state = new MintDropArgs(buffer, cached);
+    return state;
+  }
+
+
+}
+
+export namespace MintDropArgs {
+  export type Params = {
+    /** ABI path: proof.proof_sz */
+    readonly proof_proof_sz: bigint;
+  };
+
+  export const ParamKeys = Object.freeze({
+    proof_proof_sz: "proof.proof_sz",
+  } as const);
+
+  export const Params = {
+    fromValues(input: { proof_proof_sz: number | bigint }): Params {
+      return {
+        proof_proof_sz: __tnToBigInt(input.proof_proof_sz),
+      };
+    },
+    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
+      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
+        return (source as { dynamicParams(): Params }).dynamicParams();
+      }
+      if ((source as { params?: Params }).params) {
+        return (source as { params: Params }).params;
+      }
+      return source as Params;
+    }
+  };
+
+  export function params(input: { proof_proof_sz: number | bigint }): Params {
+    return Params.fromValues(input);
+  }
+}
+
+export class MintDropArgsBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+  private __tnCachedParams: MintDropArgs.Params | null = null;
+  private __tnLastBuffer: Uint8Array | null = null;
+  private __tnLastParams: MintDropArgs.Params | null = null;
+  private __tnFam_proof: Uint8Array | null = null;
+  private __tnFam_proofCount: number | null = null;
+  private __tnFamWriter_proof?: __TnFamWriterResult<MintDropArgsBuilder>;
+
+  constructor() {
+    this.buffer = new Uint8Array(45);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  private __tnInvalidate(): void {
+    this.__tnCachedParams = null;
+    this.__tnLastBuffer = null;
+    this.__tnLastParams = null;
+  }
+
+  set_currency(value: number): this {
+    this.view.setUint8(0, value);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_config_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_drop_idx(value: number): this {
+    this.view.setUint16(3, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_mint_idx(value: number): this {
+    this.view.setUint16(5, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_nft_idx(value: number): this {
+    this.view.setUint16(7, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_nft_program_idx(value: number): this {
+    this.view.setUint16(9, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_buyer_idx(value: number): this {
+    this.view.setUint16(11, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_pay_from_idx(value: number): this {
+    this.view.setUint16(13, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_pay_program_idx(value: number): this {
+    this.view.setUint16(15, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_payout_idx(value: number): this {
+    this.view.setUint16(17, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_treasury_idx(value: number): this {
+    this.view.setUint16(19, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_allowlist_idx(value: number): this {
+    this.view.setUint16(21, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_receipt_idx(value: number): this {
+    this.view.setUint16(23, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_allow_pos(value: number): this {
+    this.view.setUint32(25, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_price(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(29, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_nft_proof_sz(value: number): this {
+    this.view.setUint32(37, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_proof_sz(value: number): this {
+    this.view.setUint32(41, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  proof(): __TnFamWriterResult<MintDropArgsBuilder> {
+    if (!this.__tnFamWriter_proof) {
+      this.__tnFamWriter_proof = __tnCreateFamWriter(this, "proof", (payload) => {
+        const bytes = new Uint8Array(payload);
+        const elementCount = bytes.length;
+        if (elementCount > 4294967295) throw new Error("MintDropArgsBuilder: proof has more than 4294967295 elements");
+        this.__tnFam_proof = bytes;
+        this.__tnFam_proofCount = elementCount;
+        this.set_proof_sz(elementCount);
+        this.__tnInvalidate();
+      });
+    }
+    return this.__tnFamWriter_proof!;
+  }
+
+  private __tnSyncLengths(): void {
+    if (this.__tnFam_proofCount !== null) this.set_proof_sz(this.__tnFam_proofCount);
+  }
+
+  build(): Uint8Array {
+    this.__tnSyncLengths();
+    const params = this.__tnComputeParams();
+    const size = MintDropArgs.footprintFromParams(params);
+    const buffer = new Uint8Array(size);
+    this.__tnWriteInto(buffer);
+    this.__tnValidateOrThrow(buffer, params);
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    this.__tnSyncLengths();
+    const params = this.__tnComputeParams();
+    const size = MintDropArgs.footprintFromParams(params);
+    if (target.length - offset < size) throw new Error("MintDropArgsBuilder: target buffer too small");
+    const slice = target.subarray(offset, offset + size);
+    this.__tnWriteInto(slice);
+    this.__tnValidateOrThrow(slice, params);
+    return target;
+  }
+
+  finish(): MintDropArgs {
+    const buffer = this.build();
+    const params = this.__tnLastParams ?? this.__tnComputeParams();
+    const view = MintDropArgs.from_array(buffer, { params });
+    if (!view) throw new Error("MintDropArgsBuilder: failed to finalize view");
+    return view;
+  }
+
+  finishView(): MintDropArgs {
+    return this.finish();
+  }
+
+  dynamicParams(): MintDropArgs.Params {
+    return this.__tnComputeParams();
+  }
+
+  private __tnComputeParams(): MintDropArgs.Params {
+    if (this.__tnCachedParams) return this.__tnCachedParams;
+    const params = MintDropArgs.Params.fromValues({
+      proof_proof_sz: (() => { if (this.__tnFam_proofCount === null) throw new Error("MintDropArgsBuilder: field 'proof' must be written before computing params"); return __tnToBigInt(this.__tnFam_proofCount); })(),
+    });
+    this.__tnCachedParams = params;
+    return params;
+  }
+
+  private __tnWriteInto(target: Uint8Array): void {
+    target.set(this.buffer, 0);
+    let cursor = this.buffer.length;
+    const __tnLocal_proof_bytes = this.__tnFam_proof;
+    if (!__tnLocal_proof_bytes) throw new Error("MintDropArgsBuilder: field 'proof' must be written before build");
+    target.set(__tnLocal_proof_bytes, cursor);
+    cursor += __tnLocal_proof_bytes.length;
+  }
+
+  private __tnValidateOrThrow(buffer: Uint8Array, params: MintDropArgs.Params): void {
+    const result = MintDropArgs.validate(buffer, { params });
+    if (!result.ok) {
+      throw new Error(`${ MintDropArgs }Builder: builder produced invalid buffer (code=${result.code ?? "unknown"})`);
+    }
+    this.__tnLastParams = result.params ?? params;
+    this.__tnLastBuffer = buffer;
+  }
+}
+
+__tnRegisterFootprint("MintDropArgs", (params) => MintDropArgs.__tnInvokeFootprint(params));
+__tnRegisterValidate("MintDropArgs", (buffer, params) => MintDropArgs.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MintDropArgs", (buffer) => { const result = MintDropArgs.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR Pubkey ----- */
 
@@ -9168,6 +10427,522 @@ export class RepriceArgsBuilder {
 __tnRegisterFootprint("RepriceArgs", (params) => RepriceArgs.__tnInvokeFootprint(params));
 __tnRegisterValidate("RepriceArgs", (buffer, params) => RepriceArgs.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("RepriceArgs", (buffer) => { const result = RepriceArgs.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR SetAllowlistArgs ----- */
+
+const __tn_ir_SetAllowlistArgs = {
+  typeName: "SetAllowlistArgs",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 2n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "field", param: "data.data_sz" }, right: { op: "const", value: 1n } } } } }
+} as const;
+
+export class SetAllowlistArgs {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private __tnParams: SetAllowlistArgs.Params;
+
+  private constructor(private buffer: Uint8Array, params?: SetAllowlistArgs.Params, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = SetAllowlistArgs.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("SetAllowlistArgs: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: SetAllowlistArgs.Params, fieldContext?: Record<string, number | bigint> }): SetAllowlistArgs {
+    if (!buffer || buffer.length === undefined) throw new Error("SetAllowlistArgs.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = SetAllowlistArgs.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("SetAllowlistArgs.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new SetAllowlistArgs(new Uint8Array(buffer), params, opts?.fieldContext);
+    return instance;
+  }
+
+  dynamicParams(): SetAllowlistArgs.Params {
+    return this.__tnParams;
+  }
+
+  withFieldContext(context: Record<string, number | bigint>): this {
+    this.__tnFieldContext = context;
+    return this;
+  }
+
+  private __tnResolveFieldRefRaw(path: string): number | bigint {
+    const getterName = `get_${path.replace(/[.]/g, '_')}`;
+    const getter = (this as any)[getterName];
+    if (typeof getter === "function") {
+      const value = getter.call(this);
+      return value;
+    }
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) {
+      const contextValue = this.__tnFieldContext[path];
+      return contextValue;
+    }
+    throw new Error("SetAllowlistArgs: field reference '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private __tnResolveFieldRef(path: string): number {
+    const value = this.__tnResolveFieldRefRaw(path);
+    return typeof value === "bigint" ? __tnBigIntToNumber(value, "SetAllowlistArgs::__tnResolveFieldRef") : value;
+  }
+
+  private __tnResolveFieldRefU64(path: string): bigint {
+    return __tnU64(__tnToBigInt(this.__tnResolveFieldRefRaw(path)));
+  }
+
+  private __tnResolveContextU64(path: string): bigint {
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) return __tnU64(__tnToBigInt(this.__tnFieldContext[path]));
+    throw new Error("SetAllowlistArgs: enclosing field '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  static builder(): SetAllowlistArgsBuilder {
+    return new SetAllowlistArgsBuilder();
+  }
+
+  static fromBuilder(builder: SetAllowlistArgsBuilder): SetAllowlistArgs | null {
+    const buffer = builder.build();
+    const params = builder.dynamicParams();
+    return SetAllowlistArgs.from_array(buffer, { params });
+  }
+
+  static readonly flexibleArrayWriters = Object.freeze([
+    { field: "data", method: "data", sizeField: "data_sz", paramKey: "data_sz", elementSize: 1 },
+  ] as const);
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: SetAllowlistArgs.Params; derived: Record<string, bigint> | null } | null {
+    if (buffer.length < 20) {
+      return null;
+    }
+    const __tnParam_data_data_sz = __tnToBigInt(view.getUint32(16, true));
+    const __tnExtractedParams = SetAllowlistArgs.Params.fromValues({
+      data_data_sz: __tnParam_data_data_sz,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_drop_idx(): number {
+    const offset = 0;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_drop_idx(value: number): void {
+    const offset = 0;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get drop_idx(): number {
+    return this.get_drop_idx();
+  }
+
+  set drop_idx(value: number) {
+    this.set_drop_idx(value);
+  }
+
+  get_allowlist_idx(): number {
+    const offset = 2;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_allowlist_idx(value: number): void {
+    const offset = 2;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get allowlist_idx(): number {
+    return this.get_allowlist_idx();
+  }
+
+  set allowlist_idx(value: number) {
+    this.set_allowlist_idx(value);
+  }
+
+  get_total(): number {
+    const offset = 4;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_total(value: number): void {
+    const offset = 4;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get total(): number {
+    return this.get_total();
+  }
+
+  set total(value: number) {
+    this.set_total(value);
+  }
+
+  get_offset(): number {
+    const offset = 8;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_offset(value: number): void {
+    const offset = 8;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get offset(): number {
+    return this.get_offset();
+  }
+
+  set offset(value: number) {
+    this.set_offset(value);
+  }
+
+  get_proof_sz(): number {
+    const offset = 12;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_proof_sz(value: number): void {
+    const offset = 12;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get proof_sz(): number {
+    return this.get_proof_sz();
+  }
+
+  set proof_sz(value: number) {
+    this.set_proof_sz(value);
+  }
+
+  get_data_sz(): number {
+    const offset = 16;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_data_sz(value: number): void {
+    const offset = 16;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get data_sz(): number {
+    return this.get_data_sz();
+  }
+
+  set data_sz(value: number) {
+    this.set_data_sz(value);
+  }
+
+  get_data_length(): number {
+    return __tnCountNumber(this.__tnResolveFieldRefU64("data_sz"));
+  }
+
+  get_data_at(index: number): number {
+    const offset = 20;
+    return this.view.getUint8(offset + index * 1);
+  }
+
+  get_data(): number[] {
+    const len = this.get_data_length();
+    const result: number[] = [];
+    for (let i = 0; i < len; i++) {
+      result.push(this.get_data_at(i));
+    }
+    return result;
+  }
+
+  set_data_at(index: number, value: number): void {
+    const offset = 20;
+    this.view.setUint8((offset + index * 1), value);
+  }
+
+  set_data(value: number[]): void {
+    const len = Math.min(this.get_data_length(), value.length);
+    for (let i = 0; i < len; i++) {
+      this.set_data_at(i, value[i]);
+    }
+  }
+
+  get data(): number[] {
+    return this.get_data();
+  }
+
+  set data(value: number[]) {
+    this.set_data(value);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_SetAllowlistArgs.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_SetAllowlistArgs, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(data_data_sz: number | bigint): bigint {
+    const params = SetAllowlistArgs.Params.fromValues({
+      data_data_sz: data_data_sz,
+    });
+    return this.footprintIrFromParams(params);
+  }
+
+  private static __tnPackParams(params: SetAllowlistArgs.Params): Record<string, bigint> {
+    const record: Record<string, bigint> = Object.create(null);
+    record["data.data_sz"] = params.data_data_sz;
+    return record;
+  }
+
+  static footprintIrFromParams(params: SetAllowlistArgs.Params): bigint {
+    const __tnParams = this.__tnPackParams(params);
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static footprintFromParams(params: SetAllowlistArgs.Params): number {
+    const irResult = this.footprintIrFromParams(params);
+    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for SetAllowlistArgs');
+    return __tnBigIntToNumber(irResult, 'SetAllowlistArgs::footprintFromParams');
+  }
+
+  static footprintFromValues(input: { data_data_sz: number | bigint }): number {
+    const params = SetAllowlistArgs.params(input);
+    return this.footprintFromParams(params);
+  }
+
+  static footprint(params: SetAllowlistArgs.Params): number {
+    return this.footprintFromParams(params);
+  }
+
+  static validate(buffer: Uint8Array, opts?: { params?: SetAllowlistArgs.Params }): { ok: boolean; code?: string; consumed?: number; params?: SetAllowlistArgs.Params } {
+    if (!buffer || buffer.length === undefined) {
+      return { ok: false, code: "tn.invalid_buffer" };
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      params = extracted.params;
+    }
+    const __tnParamsRec = this.__tnPackParams(params);
+    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
+    if (!irResult.ok) {
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'SetAllowlistArgs::validate') : undefined, params };
+    }
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'SetAllowlistArgs::validate') : undefined;
+    return { ok: true, consumed, params };
+  }
+
+  static from_array(buffer: Uint8Array, opts?: { params?: SetAllowlistArgs.Params }): SetAllowlistArgs | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const derived = this.__tnExtractParams(view, buffer);
+      if (!derived) return null;
+      params = derived.params;
+    }
+    const validation = this.validate(buffer, { params });
+    if (!validation.ok) {
+      return null;
+    }
+    const cached = validation.params ?? params;
+    const state = new SetAllowlistArgs(buffer, cached);
+    return state;
+  }
+
+
+}
+
+export namespace SetAllowlistArgs {
+  export type Params = {
+    /** ABI path: data.data_sz */
+    readonly data_data_sz: bigint;
+  };
+
+  export const ParamKeys = Object.freeze({
+    data_data_sz: "data.data_sz",
+  } as const);
+
+  export const Params = {
+    fromValues(input: { data_data_sz: number | bigint }): Params {
+      return {
+        data_data_sz: __tnToBigInt(input.data_data_sz),
+      };
+    },
+    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
+      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
+        return (source as { dynamicParams(): Params }).dynamicParams();
+      }
+      if ((source as { params?: Params }).params) {
+        return (source as { params: Params }).params;
+      }
+      return source as Params;
+    }
+  };
+
+  export function params(input: { data_data_sz: number | bigint }): Params {
+    return Params.fromValues(input);
+  }
+}
+
+export class SetAllowlistArgsBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+  private __tnCachedParams: SetAllowlistArgs.Params | null = null;
+  private __tnLastBuffer: Uint8Array | null = null;
+  private __tnLastParams: SetAllowlistArgs.Params | null = null;
+  private __tnFam_data: Uint8Array | null = null;
+  private __tnFam_dataCount: number | null = null;
+  private __tnFamWriter_data?: __TnFamWriterResult<SetAllowlistArgsBuilder>;
+
+  constructor() {
+    this.buffer = new Uint8Array(20);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  private __tnInvalidate(): void {
+    this.__tnCachedParams = null;
+    this.__tnLastBuffer = null;
+    this.__tnLastParams = null;
+  }
+
+  set_drop_idx(value: number): this {
+    this.view.setUint16(0, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_allowlist_idx(value: number): this {
+    this.view.setUint16(2, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_total(value: number): this {
+    this.view.setUint32(4, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_offset(value: number): this {
+    this.view.setUint32(8, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_proof_sz(value: number): this {
+    this.view.setUint32(12, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_data_sz(value: number): this {
+    this.view.setUint32(16, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  data(): __TnFamWriterResult<SetAllowlistArgsBuilder> {
+    if (!this.__tnFamWriter_data) {
+      this.__tnFamWriter_data = __tnCreateFamWriter(this, "data", (payload) => {
+        const bytes = new Uint8Array(payload);
+        const elementCount = bytes.length;
+        if (elementCount > 4294967295) throw new Error("SetAllowlistArgsBuilder: data has more than 4294967295 elements");
+        this.__tnFam_data = bytes;
+        this.__tnFam_dataCount = elementCount;
+        this.set_data_sz(elementCount);
+        this.__tnInvalidate();
+      });
+    }
+    return this.__tnFamWriter_data!;
+  }
+
+  private __tnSyncLengths(): void {
+    if (this.__tnFam_dataCount !== null) this.set_data_sz(this.__tnFam_dataCount);
+  }
+
+  build(): Uint8Array {
+    this.__tnSyncLengths();
+    const params = this.__tnComputeParams();
+    const size = SetAllowlistArgs.footprintFromParams(params);
+    const buffer = new Uint8Array(size);
+    this.__tnWriteInto(buffer);
+    this.__tnValidateOrThrow(buffer, params);
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    this.__tnSyncLengths();
+    const params = this.__tnComputeParams();
+    const size = SetAllowlistArgs.footprintFromParams(params);
+    if (target.length - offset < size) throw new Error("SetAllowlistArgsBuilder: target buffer too small");
+    const slice = target.subarray(offset, offset + size);
+    this.__tnWriteInto(slice);
+    this.__tnValidateOrThrow(slice, params);
+    return target;
+  }
+
+  finish(): SetAllowlistArgs {
+    const buffer = this.build();
+    const params = this.__tnLastParams ?? this.__tnComputeParams();
+    const view = SetAllowlistArgs.from_array(buffer, { params });
+    if (!view) throw new Error("SetAllowlistArgsBuilder: failed to finalize view");
+    return view;
+  }
+
+  finishView(): SetAllowlistArgs {
+    return this.finish();
+  }
+
+  dynamicParams(): SetAllowlistArgs.Params {
+    return this.__tnComputeParams();
+  }
+
+  private __tnComputeParams(): SetAllowlistArgs.Params {
+    if (this.__tnCachedParams) return this.__tnCachedParams;
+    const params = SetAllowlistArgs.Params.fromValues({
+      data_data_sz: (() => { if (this.__tnFam_dataCount === null) throw new Error("SetAllowlistArgsBuilder: field 'data' must be written before computing params"); return __tnToBigInt(this.__tnFam_dataCount); })(),
+    });
+    this.__tnCachedParams = params;
+    return params;
+  }
+
+  private __tnWriteInto(target: Uint8Array): void {
+    target.set(this.buffer, 0);
+    let cursor = this.buffer.length;
+    const __tnLocal_data_bytes = this.__tnFam_data;
+    if (!__tnLocal_data_bytes) throw new Error("SetAllowlistArgsBuilder: field 'data' must be written before build");
+    target.set(__tnLocal_data_bytes, cursor);
+    cursor += __tnLocal_data_bytes.length;
+  }
+
+  private __tnValidateOrThrow(buffer: Uint8Array, params: SetAllowlistArgs.Params): void {
+    const result = SetAllowlistArgs.validate(buffer, { params });
+    if (!result.ok) {
+      throw new Error(`${ SetAllowlistArgs }Builder: builder produced invalid buffer (code=${result.code ?? "unknown"})`);
+    }
+    this.__tnLastParams = result.params ?? params;
+    this.__tnLastBuffer = buffer;
+  }
+}
+
+__tnRegisterFootprint("SetAllowlistArgs", (params) => SetAllowlistArgs.__tnInvokeFootprint(params));
+__tnRegisterValidate("SetAllowlistArgs", (buffer, params) => SetAllowlistArgs.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("SetAllowlistArgs", (buffer) => { const result = SetAllowlistArgs.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR SetCollectionArgs ----- */
 
@@ -9749,6 +11524,781 @@ export class SetCollectionArgsBuilder {
 __tnRegisterFootprint("SetCollectionArgs", (params) => SetCollectionArgs.__tnInvokeFootprint(params));
 __tnRegisterValidate("SetCollectionArgs", (buffer, params) => SetCollectionArgs.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("SetCollectionArgs", (buffer) => { const result = SetCollectionArgs.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR SetDropArgs ----- */
+
+const __tn_ir_SetDropArgs = {
+  typeName: "SetDropArgs",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 256n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "field", param: "proof.proof_sz" }, right: { op: "const", value: 1n } } } } }
+} as const;
+
+export class SetDropArgs {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private __tnParams: SetDropArgs.Params;
+
+  private constructor(private buffer: Uint8Array, params?: SetDropArgs.Params, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = SetDropArgs.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("SetDropArgs: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: SetDropArgs.Params, fieldContext?: Record<string, number | bigint> }): SetDropArgs {
+    if (!buffer || buffer.length === undefined) throw new Error("SetDropArgs.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = SetDropArgs.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("SetDropArgs.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new SetDropArgs(new Uint8Array(buffer), params, opts?.fieldContext);
+    return instance;
+  }
+
+  dynamicParams(): SetDropArgs.Params {
+    return this.__tnParams;
+  }
+
+  withFieldContext(context: Record<string, number | bigint>): this {
+    this.__tnFieldContext = context;
+    return this;
+  }
+
+  private __tnResolveFieldRefRaw(path: string): number | bigint {
+    const getterName = `get_${path.replace(/[.]/g, '_')}`;
+    const getter = (this as any)[getterName];
+    if (typeof getter === "function") {
+      const value = getter.call(this);
+      return value;
+    }
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) {
+      const contextValue = this.__tnFieldContext[path];
+      return contextValue;
+    }
+    throw new Error("SetDropArgs: field reference '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private __tnResolveFieldRef(path: string): number {
+    const value = this.__tnResolveFieldRefRaw(path);
+    return typeof value === "bigint" ? __tnBigIntToNumber(value, "SetDropArgs::__tnResolveFieldRef") : value;
+  }
+
+  private __tnResolveFieldRefU64(path: string): bigint {
+    return __tnU64(__tnToBigInt(this.__tnResolveFieldRefRaw(path)));
+  }
+
+  private __tnResolveContextU64(path: string): bigint {
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) return __tnU64(__tnToBigInt(this.__tnFieldContext[path]));
+    throw new Error("SetDropArgs: enclosing field '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  static builder(): SetDropArgsBuilder {
+    return new SetDropArgsBuilder();
+  }
+
+  static fromBuilder(builder: SetDropArgsBuilder): SetDropArgs | null {
+    const buffer = builder.build();
+    const params = builder.dynamicParams();
+    return SetDropArgs.from_array(buffer, { params });
+  }
+
+  static readonly flexibleArrayWriters = Object.freeze([
+    { field: "proof", method: "proof", sizeField: "proof_sz", paramKey: "proof_sz", elementSize: 1 },
+  ] as const);
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: SetDropArgs.Params; derived: Record<string, bigint> | null } | null {
+    if (buffer.length < 323) {
+      return null;
+    }
+    const __tnParam_proof_proof_sz = __tnToBigInt(view.getUint32(319, true));
+    const __tnExtractedParams = SetDropArgs.Params.fromValues({
+      proof_proof_sz: __tnParam_proof_proof_sz,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_currency(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_currency(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get currency(): number {
+    return this.get_currency();
+  }
+
+  set currency(value: number) {
+    this.set_currency(value);
+  }
+
+  get_config_idx(): number {
+    const offset = 1;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_config_idx(value: number): void {
+    const offset = 1;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get config_idx(): number {
+    return this.get_config_idx();
+  }
+
+  set config_idx(value: number) {
+    this.set_config_idx(value);
+  }
+
+  get_drop_idx(): number {
+    const offset = 3;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_drop_idx(value: number): void {
+    const offset = 3;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get drop_idx(): number {
+    return this.get_drop_idx();
+  }
+
+  set drop_idx(value: number) {
+    this.set_drop_idx(value);
+  }
+
+  get_mint_idx(): number {
+    const offset = 5;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_mint_idx(value: number): void {
+    const offset = 5;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get mint_idx(): number {
+    return this.get_mint_idx();
+  }
+
+  set mint_idx(value: number) {
+    this.set_mint_idx(value);
+  }
+
+  get_nft_program_idx(): number {
+    const offset = 7;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_nft_program_idx(value: number): void {
+    const offset = 7;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get nft_program_idx(): number {
+    return this.get_nft_program_idx();
+  }
+
+  set nft_program_idx(value: number) {
+    this.set_nft_program_idx(value);
+  }
+
+  get_collection_idx(): number {
+    const offset = 9;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_collection_idx(value: number): void {
+    const offset = 9;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get collection_idx(): number {
+    return this.get_collection_idx();
+  }
+
+  set collection_idx(value: number) {
+    this.set_collection_idx(value);
+  }
+
+  get_payout_idx(): number {
+    const offset = 11;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_payout_idx(value: number): void {
+    const offset = 11;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get payout_idx(): number {
+    return this.get_payout_idx();
+  }
+
+  set payout_idx(value: number) {
+    this.set_payout_idx(value);
+  }
+
+  get_wallet_limit(): number {
+    const offset = 13;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_wallet_limit(value: number): void {
+    const offset = 13;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get wallet_limit(): number {
+    return this.get_wallet_limit();
+  }
+
+  set wallet_limit(value: number) {
+    this.set_wallet_limit(value);
+  }
+
+  get_price(): bigint {
+    const offset = 15;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_price(value: bigint): void {
+    const offset = 15;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get price(): bigint {
+    return this.get_price();
+  }
+
+  set price(value: bigint) {
+    this.set_price(value);
+  }
+
+  get_allow_price(): bigint {
+    const offset = 23;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_allow_price(value: bigint): void {
+    const offset = 23;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get allow_price(): bigint {
+    return this.get_allow_price();
+  }
+
+  set allow_price(value: bigint) {
+    this.set_allow_price(value);
+  }
+
+  get_start_slot(): bigint {
+    const offset = 31;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_start_slot(value: bigint): void {
+    const offset = 31;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get start_slot(): bigint {
+    return this.get_start_slot();
+  }
+
+  set start_slot(value: bigint) {
+    this.set_start_slot(value);
+  }
+
+  get_public_slot(): bigint {
+    const offset = 39;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_public_slot(value: bigint): void {
+    const offset = 39;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get public_slot(): bigint {
+    return this.get_public_slot();
+  }
+
+  set public_slot(value: bigint) {
+    this.set_public_slot(value);
+  }
+
+  get_end_slot(): bigint {
+    const offset = 47;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_end_slot(value: bigint): void {
+    const offset = 47;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get end_slot(): bigint {
+    return this.get_end_slot();
+  }
+
+  set end_slot(value: bigint) {
+    this.set_end_slot(value);
+  }
+
+  get_supply(): bigint {
+    const offset = 55;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_supply(value: bigint): void {
+    const offset = 55;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get supply(): bigint {
+    return this.get_supply();
+  }
+
+  set supply(value: bigint) {
+    this.set_supply(value);
+  }
+
+  get_uri(): number[] {
+    const offset = 63;
+    const result: number[] = [];
+    for (let i = 0; i < 256; i++) {
+      result.push(this.view.getUint8((offset + i * 1)));
+    }
+    return result;
+  }
+
+  set_uri(value: number[]): void {
+    const offset = 63;
+    if (value.length !== 256) {
+      throw new Error('Array length must be 256');
+    }
+    for (let i = 0; i < 256; i++) {
+      this.view.setUint8((offset + i * 1), value[i]);
+    }
+  }
+
+  get uri(): number[] {
+    return this.get_uri();
+  }
+
+  set uri(value: number[]) {
+    this.set_uri(value);
+  }
+
+  get_proof_sz(): number {
+    const offset = 319;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_proof_sz(value: number): void {
+    const offset = 319;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get proof_sz(): number {
+    return this.get_proof_sz();
+  }
+
+  set proof_sz(value: number) {
+    this.set_proof_sz(value);
+  }
+
+  get_proof_length(): number {
+    return __tnCountNumber(this.__tnResolveFieldRefU64("proof_sz"));
+  }
+
+  get_proof_at(index: number): number {
+    const offset = 323;
+    return this.view.getUint8(offset + index * 1);
+  }
+
+  get_proof(): number[] {
+    const len = this.get_proof_length();
+    const result: number[] = [];
+    for (let i = 0; i < len; i++) {
+      result.push(this.get_proof_at(i));
+    }
+    return result;
+  }
+
+  set_proof_at(index: number, value: number): void {
+    const offset = 323;
+    this.view.setUint8((offset + index * 1), value);
+  }
+
+  set_proof(value: number[]): void {
+    const len = Math.min(this.get_proof_length(), value.length);
+    for (let i = 0; i < len; i++) {
+      this.set_proof_at(i, value[i]);
+    }
+  }
+
+  get proof(): number[] {
+    return this.get_proof();
+  }
+
+  set proof(value: number[]) {
+    this.set_proof(value);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_SetDropArgs.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_SetDropArgs, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(proof_proof_sz: number | bigint): bigint {
+    const params = SetDropArgs.Params.fromValues({
+      proof_proof_sz: proof_proof_sz,
+    });
+    return this.footprintIrFromParams(params);
+  }
+
+  private static __tnPackParams(params: SetDropArgs.Params): Record<string, bigint> {
+    const record: Record<string, bigint> = Object.create(null);
+    record["proof.proof_sz"] = params.proof_proof_sz;
+    return record;
+  }
+
+  static footprintIrFromParams(params: SetDropArgs.Params): bigint {
+    const __tnParams = this.__tnPackParams(params);
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static footprintFromParams(params: SetDropArgs.Params): number {
+    const irResult = this.footprintIrFromParams(params);
+    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for SetDropArgs');
+    return __tnBigIntToNumber(irResult, 'SetDropArgs::footprintFromParams');
+  }
+
+  static footprintFromValues(input: { proof_proof_sz: number | bigint }): number {
+    const params = SetDropArgs.params(input);
+    return this.footprintFromParams(params);
+  }
+
+  static footprint(params: SetDropArgs.Params): number {
+    return this.footprintFromParams(params);
+  }
+
+  static validate(buffer: Uint8Array, opts?: { params?: SetDropArgs.Params }): { ok: boolean; code?: string; consumed?: number; params?: SetDropArgs.Params } {
+    if (!buffer || buffer.length === undefined) {
+      return { ok: false, code: "tn.invalid_buffer" };
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      params = extracted.params;
+    }
+    const __tnParamsRec = this.__tnPackParams(params);
+    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
+    if (!irResult.ok) {
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'SetDropArgs::validate') : undefined, params };
+    }
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'SetDropArgs::validate') : undefined;
+    return { ok: true, consumed, params };
+  }
+
+  static from_array(buffer: Uint8Array, opts?: { params?: SetDropArgs.Params }): SetDropArgs | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const derived = this.__tnExtractParams(view, buffer);
+      if (!derived) return null;
+      params = derived.params;
+    }
+    const validation = this.validate(buffer, { params });
+    if (!validation.ok) {
+      return null;
+    }
+    const cached = validation.params ?? params;
+    const state = new SetDropArgs(buffer, cached);
+    return state;
+  }
+
+
+}
+
+export namespace SetDropArgs {
+  export type Params = {
+    /** ABI path: proof.proof_sz */
+    readonly proof_proof_sz: bigint;
+  };
+
+  export const ParamKeys = Object.freeze({
+    proof_proof_sz: "proof.proof_sz",
+  } as const);
+
+  export const Params = {
+    fromValues(input: { proof_proof_sz: number | bigint }): Params {
+      return {
+        proof_proof_sz: __tnToBigInt(input.proof_proof_sz),
+      };
+    },
+    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
+      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
+        return (source as { dynamicParams(): Params }).dynamicParams();
+      }
+      if ((source as { params?: Params }).params) {
+        return (source as { params: Params }).params;
+      }
+      return source as Params;
+    }
+  };
+
+  export function params(input: { proof_proof_sz: number | bigint }): Params {
+    return Params.fromValues(input);
+  }
+}
+
+export class SetDropArgsBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+  private __tnCachedParams: SetDropArgs.Params | null = null;
+  private __tnLastBuffer: Uint8Array | null = null;
+  private __tnLastParams: SetDropArgs.Params | null = null;
+  private __tnFam_proof: Uint8Array | null = null;
+  private __tnFam_proofCount: number | null = null;
+  private __tnFamWriter_proof?: __TnFamWriterResult<SetDropArgsBuilder>;
+
+  constructor() {
+    this.buffer = new Uint8Array(323);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  private __tnInvalidate(): void {
+    this.__tnCachedParams = null;
+    this.__tnLastBuffer = null;
+    this.__tnLastParams = null;
+  }
+
+  set_currency(value: number): this {
+    this.view.setUint8(0, value);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_config_idx(value: number): this {
+    this.view.setUint16(1, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_drop_idx(value: number): this {
+    this.view.setUint16(3, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_mint_idx(value: number): this {
+    this.view.setUint16(5, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_nft_program_idx(value: number): this {
+    this.view.setUint16(7, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_collection_idx(value: number): this {
+    this.view.setUint16(9, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_payout_idx(value: number): this {
+    this.view.setUint16(11, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_wallet_limit(value: number): this {
+    this.view.setUint16(13, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_price(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(15, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_allow_price(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(23, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_start_slot(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(31, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_public_slot(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(39, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_end_slot(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(47, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_supply(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(55, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_uri(values: number[]): this {
+    if (values.length !== 256) throw new Error("uri expects 256 elements");
+    for (let i = 0; i < values.length; i++) {
+      const byteOffset = 63 + i * 1;
+      this.view.setUint8(byteOffset, values[i]);
+    }
+    this.__tnInvalidate();
+    return this;
+  }
+
+  set_proof_sz(value: number): this {
+    this.view.setUint32(319, value, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
+  proof(): __TnFamWriterResult<SetDropArgsBuilder> {
+    if (!this.__tnFamWriter_proof) {
+      this.__tnFamWriter_proof = __tnCreateFamWriter(this, "proof", (payload) => {
+        const bytes = new Uint8Array(payload);
+        const elementCount = bytes.length;
+        if (elementCount > 4294967295) throw new Error("SetDropArgsBuilder: proof has more than 4294967295 elements");
+        this.__tnFam_proof = bytes;
+        this.__tnFam_proofCount = elementCount;
+        this.set_proof_sz(elementCount);
+        this.__tnInvalidate();
+      });
+    }
+    return this.__tnFamWriter_proof!;
+  }
+
+  private __tnSyncLengths(): void {
+    if (this.__tnFam_proofCount !== null) this.set_proof_sz(this.__tnFam_proofCount);
+  }
+
+  build(): Uint8Array {
+    this.__tnSyncLengths();
+    const params = this.__tnComputeParams();
+    const size = SetDropArgs.footprintFromParams(params);
+    const buffer = new Uint8Array(size);
+    this.__tnWriteInto(buffer);
+    this.__tnValidateOrThrow(buffer, params);
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    this.__tnSyncLengths();
+    const params = this.__tnComputeParams();
+    const size = SetDropArgs.footprintFromParams(params);
+    if (target.length - offset < size) throw new Error("SetDropArgsBuilder: target buffer too small");
+    const slice = target.subarray(offset, offset + size);
+    this.__tnWriteInto(slice);
+    this.__tnValidateOrThrow(slice, params);
+    return target;
+  }
+
+  finish(): SetDropArgs {
+    const buffer = this.build();
+    const params = this.__tnLastParams ?? this.__tnComputeParams();
+    const view = SetDropArgs.from_array(buffer, { params });
+    if (!view) throw new Error("SetDropArgsBuilder: failed to finalize view");
+    return view;
+  }
+
+  finishView(): SetDropArgs {
+    return this.finish();
+  }
+
+  dynamicParams(): SetDropArgs.Params {
+    return this.__tnComputeParams();
+  }
+
+  private __tnComputeParams(): SetDropArgs.Params {
+    if (this.__tnCachedParams) return this.__tnCachedParams;
+    const params = SetDropArgs.Params.fromValues({
+      proof_proof_sz: (() => { if (this.__tnFam_proofCount === null) throw new Error("SetDropArgsBuilder: field 'proof' must be written before computing params"); return __tnToBigInt(this.__tnFam_proofCount); })(),
+    });
+    this.__tnCachedParams = params;
+    return params;
+  }
+
+  private __tnWriteInto(target: Uint8Array): void {
+    target.set(this.buffer, 0);
+    let cursor = this.buffer.length;
+    const __tnLocal_proof_bytes = this.__tnFam_proof;
+    if (!__tnLocal_proof_bytes) throw new Error("SetDropArgsBuilder: field 'proof' must be written before build");
+    target.set(__tnLocal_proof_bytes, cursor);
+    cursor += __tnLocal_proof_bytes.length;
+  }
+
+  private __tnValidateOrThrow(buffer: Uint8Array, params: SetDropArgs.Params): void {
+    const result = SetDropArgs.validate(buffer, { params });
+    if (!result.ok) {
+      throw new Error(`${ SetDropArgs }Builder: builder produced invalid buffer (code=${result.code ?? "unknown"})`);
+    }
+    this.__tnLastParams = result.params ?? params;
+    this.__tnLastBuffer = buffer;
+  }
+}
+
+__tnRegisterFootprint("SetDropArgs", (params) => SetDropArgs.__tnInvokeFootprint(params));
+__tnRegisterValidate("SetDropArgs", (buffer, params) => SetDropArgs.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("SetDropArgs", (buffer) => { const result = SetDropArgs.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR SetInfoArgs ----- */
 
@@ -12536,6 +15086,300 @@ __tnRegisterFootprint("WithdrawClaimArgs", (params) => WithdrawClaimArgs.__tnInv
 __tnRegisterValidate("WithdrawClaimArgs", (buffer, params) => WithdrawClaimArgs.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("WithdrawClaimArgs", (buffer) => { const result = WithdrawClaimArgs.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
+/* ----- TYPE DEFINITION FOR Allowlist ----- */
+
+const __tn_ir_Allowlist = {
+  typeName: "Allowlist",
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 32n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "field", param: "addresses.count" }, right: { op: "const", value: 32n } } } } }
+} as const;
+
+export class Allowlist {
+  private view: DataView;
+  private __tnFieldContext: Record<string, number | bigint> | null = null;
+  private __tnParams: Allowlist.Params;
+
+  private constructor(private buffer: Uint8Array, params?: Allowlist.Params, fieldContext?: Record<string, number | bigint>) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.__tnFieldContext = fieldContext ?? null;
+    if (params) {
+      this.__tnParams = params;
+    } else {
+      const derived = Allowlist.__tnExtractParams(this.view, buffer);
+      if (!derived) {
+        throw new Error("Allowlist: failed to derive dynamic parameters");
+      }
+      this.__tnParams = derived.params;
+    }
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { params?: Allowlist.Params, fieldContext?: Record<string, number | bigint> }): Allowlist {
+    if (!buffer || buffer.length === undefined) throw new Error("Allowlist.__tnCreateView requires a Uint8Array");
+    let params = opts?.params ?? null;
+    if (!params) {
+      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      const derived = Allowlist.__tnExtractParams(view, buffer);
+      if (!derived) throw new Error("Allowlist.__tnCreateView: failed to derive params");
+      params = derived.params;
+    }
+    const instance = new Allowlist(new Uint8Array(buffer), params, opts?.fieldContext);
+    return instance;
+  }
+
+  dynamicParams(): Allowlist.Params {
+    return this.__tnParams;
+  }
+
+  withFieldContext(context: Record<string, number | bigint>): this {
+    this.__tnFieldContext = context;
+    return this;
+  }
+
+  private __tnResolveFieldRefRaw(path: string): number | bigint {
+    const getterName = `get_${path.replace(/[.]/g, '_')}`;
+    const getter = (this as any)[getterName];
+    if (typeof getter === "function") {
+      const value = getter.call(this);
+      return value;
+    }
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) {
+      const contextValue = this.__tnFieldContext[path];
+      return contextValue;
+    }
+    throw new Error("Allowlist: field reference '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private __tnResolveFieldRef(path: string): number {
+    const value = this.__tnResolveFieldRefRaw(path);
+    return typeof value === "bigint" ? __tnBigIntToNumber(value, "Allowlist::__tnResolveFieldRef") : value;
+  }
+
+  private __tnResolveFieldRefU64(path: string): bigint {
+    return __tnU64(__tnToBigInt(this.__tnResolveFieldRefRaw(path)));
+  }
+
+  private __tnResolveContextU64(path: string): bigint {
+    if (this.__tnFieldContext && Object.prototype.hasOwnProperty.call(this.__tnFieldContext, path)) return __tnU64(__tnToBigInt(this.__tnFieldContext[path]));
+    throw new Error("Allowlist: enclosing field '" + path + "' is not available; provide fieldContext when creating this view");
+  }
+
+  private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: Allowlist.Params; derived: Record<string, bigint> | null } | null {
+    if (buffer.length < 36) {
+      return null;
+    }
+    const __tnParam_addresses_count = __tnToBigInt(view.getUint32(32, true));
+    const __tnExtractedParams = Allowlist.Params.fromValues({
+      addresses_count: __tnParam_addresses_count,
+    });
+    return { params: __tnExtractedParams, derived: null };
+  }
+
+  get_mint(): Pubkey {
+    const offset = 0;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_mint(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 0;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get mint(): Pubkey {
+    return this.get_mint();
+  }
+
+  set mint(value: Pubkey) {
+    this.set_mint(value);
+  }
+
+  get_count(): number {
+    const offset = 32;
+    return this.view.getUint32(offset, true); /* little-endian */
+  }
+
+  set_count(value: number): void {
+    const offset = 32;
+    this.view.setUint32(offset, value, true); /* little-endian */
+  }
+
+  get count(): number {
+    return this.get_count();
+  }
+
+  set count(value: number) {
+    this.set_count(value);
+  }
+
+  get_addresses_length(): number {
+    return __tnCountNumber(this.__tnResolveFieldRefU64("count"));
+  }
+
+  get_addresses_at(index: number): Pubkey {
+    const offset = 36;
+    const slice = this.buffer.subarray((offset + index * 32), (offset + (index + 1) * 32));
+    return Pubkey.from_array(slice)!;
+  }
+
+  get_addresses(): Pubkey[] {
+    const len = this.get_addresses_length();
+    const result: Pubkey[] = [];
+    for (let i = 0; i < len; i++) {
+      result.push(this.get_addresses_at(i));
+    }
+    return result;
+  }
+
+  set_addresses_at(index: number, value: Pubkey): void {
+    const offset = 36;
+    const slice = this.buffer.subarray(offset + index * 32, offset + (index + 1) * 32);
+    slice.set(value['buffer']);
+  }
+
+  set_addresses(value: Pubkey[]): void {
+    const len = Math.min(this.get_addresses_length(), value.length);
+    for (let i = 0; i < len; i++) {
+      this.set_addresses_at(i, value[i]);
+    }
+  }
+
+  get addresses(): Pubkey[] {
+    return this.get_addresses();
+  }
+
+  set addresses(value: Pubkey[]) {
+    this.set_addresses(value);
+  }
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_Allowlist.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_Allowlist, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(addresses_count: number | bigint): bigint {
+    const params = Allowlist.Params.fromValues({
+      addresses_count: addresses_count,
+    });
+    return this.footprintIrFromParams(params);
+  }
+
+  private static __tnPackParams(params: Allowlist.Params): Record<string, bigint> {
+    const record: Record<string, bigint> = Object.create(null);
+    record["addresses.count"] = params.addresses_count;
+    return record;
+  }
+
+  static footprintIrFromParams(params: Allowlist.Params): bigint {
+    const __tnParams = this.__tnPackParams(params);
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static footprintFromParams(params: Allowlist.Params): number {
+    const irResult = this.footprintIrFromParams(params);
+    const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for Allowlist');
+    return __tnBigIntToNumber(irResult, 'Allowlist::footprintFromParams');
+  }
+
+  static footprintFromValues(input: { addresses_count: number | bigint }): number {
+    const params = Allowlist.params(input);
+    return this.footprintFromParams(params);
+  }
+
+  static footprint(params: Allowlist.Params): number {
+    return this.footprintFromParams(params);
+  }
+
+  static validate(buffer: Uint8Array, opts?: { params?: Allowlist.Params }): { ok: boolean; code?: string; consumed?: number; params?: Allowlist.Params } {
+    if (!buffer || buffer.length === undefined) {
+      return { ok: false, code: "tn.invalid_buffer" };
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      params = extracted.params;
+    }
+    const __tnParamsRec = this.__tnPackParams(params);
+    const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
+    if (!irResult.ok) {
+      return { ok: false, code: irResult.code, consumed: irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'Allowlist::validate') : undefined, params };
+    }
+    const consumed = irResult.consumed ? __tnBigIntToNumber(irResult.consumed, 'Allowlist::validate') : undefined;
+    return { ok: true, consumed, params };
+  }
+
+  static from_array(buffer: Uint8Array, opts?: { params?: Allowlist.Params }): Allowlist | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    let params = opts?.params ?? null;
+    if (!params) {
+      const derived = this.__tnExtractParams(view, buffer);
+      if (!derived) return null;
+      params = derived.params;
+    }
+    const validation = this.validate(buffer, { params });
+    if (!validation.ok) {
+      return null;
+    }
+    const cached = validation.params ?? params;
+    const state = new Allowlist(buffer, cached);
+    return state;
+  }
+
+
+}
+
+export namespace Allowlist {
+  export type Params = {
+    /** ABI path: addresses.count */
+    readonly addresses_count: bigint;
+  };
+
+  export const ParamKeys = Object.freeze({
+    addresses_count: "addresses.count",
+  } as const);
+
+  export const Params = {
+    fromValues(input: { addresses_count: number | bigint }): Params {
+      return {
+        addresses_count: __tnToBigInt(input.addresses_count),
+      };
+    },
+    fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
+      if ((source as { dynamicParams?: () => Params }).dynamicParams) {
+        return (source as { dynamicParams(): Params }).dynamicParams();
+      }
+      if ((source as { params?: Params }).params) {
+        return (source as { params: Params }).params;
+      }
+      return source as Params;
+    }
+  };
+
+  export function params(input: { addresses_count: number | bigint }): Params {
+    return Params.fromValues(input);
+  }
+}
+
+__tnRegisterFootprint("Allowlist", (params) => Allowlist.__tnInvokeFootprint(params));
+__tnRegisterValidate("Allowlist", (buffer, params) => Allowlist.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("Allowlist", (buffer) => { const result = Allowlist.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
 /* ----- TYPE DEFINITION FOR Auction ----- */
 
 const __tn_ir_Auction = {
@@ -14625,6 +17469,517 @@ __tnRegisterFootprint("ConfigureArgs", (params) => ConfigureArgs.__tnInvokeFootp
 __tnRegisterValidate("ConfigureArgs", (buffer, params) => ConfigureArgs.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("ConfigureArgs", (buffer) => { const result = ConfigureArgs.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
+/* ----- TYPE DEFINITION FOR Drop ----- */
+
+const __tn_ir_Drop = {
+  typeName: "Drop",
+  root: { op: "const", value: 428n }
+} as const;
+
+export class Drop {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): Drop {
+    if (!buffer || buffer.length === undefined) throw new Error("Drop.__tnCreateView requires a Uint8Array");
+    return new Drop(new Uint8Array(buffer));
+  }
+
+  static builder(): DropBuilder {
+    return new DropBuilder();
+  }
+
+  static fromBuilder(builder: DropBuilder): Drop | null {
+    const buffer = builder.build();
+    return Drop.from_array(buffer);
+  }
+
+  get_state(): number {
+    const offset = 0;
+    return this.view.getUint8(offset);
+  }
+
+  set_state(value: number): void {
+    const offset = 0;
+    this.view.setUint8(offset, value);
+  }
+
+  get state(): number {
+    return this.get_state();
+  }
+
+  set state(value: number) {
+    this.set_state(value);
+  }
+
+  get_currency(): number {
+    const offset = 1;
+    return this.view.getUint8(offset);
+  }
+
+  set_currency(value: number): void {
+    const offset = 1;
+    this.view.setUint8(offset, value);
+  }
+
+  get currency(): number {
+    return this.get_currency();
+  }
+
+  set currency(value: number) {
+    this.set_currency(value);
+  }
+
+  get_wallet_limit(): number {
+    const offset = 2;
+    return this.view.getUint16(offset, true); /* little-endian */
+  }
+
+  set_wallet_limit(value: number): void {
+    const offset = 2;
+    this.view.setUint16(offset, value, true); /* little-endian */
+  }
+
+  get wallet_limit(): number {
+    return this.get_wallet_limit();
+  }
+
+  set wallet_limit(value: number) {
+    this.set_wallet_limit(value);
+  }
+
+  get_mint(): Pubkey {
+    const offset = 4;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_mint(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 4;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get mint(): Pubkey {
+    return this.get_mint();
+  }
+
+  set mint(value: Pubkey) {
+    this.set_mint(value);
+  }
+
+  get_creator(): Pubkey {
+    const offset = 36;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_creator(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 36;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get creator(): Pubkey {
+    return this.get_creator();
+  }
+
+  set creator(value: Pubkey) {
+    this.set_creator(value);
+  }
+
+  get_payout(): Pubkey {
+    const offset = 68;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_payout(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 68;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get payout(): Pubkey {
+    return this.get_payout();
+  }
+
+  set payout(value: Pubkey) {
+    this.set_payout(value);
+  }
+
+  get_price(): bigint {
+    const offset = 100;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_price(value: bigint): void {
+    const offset = 100;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get price(): bigint {
+    return this.get_price();
+  }
+
+  set price(value: bigint) {
+    this.set_price(value);
+  }
+
+  get_allow_price(): bigint {
+    const offset = 108;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_allow_price(value: bigint): void {
+    const offset = 108;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get allow_price(): bigint {
+    return this.get_allow_price();
+  }
+
+  set allow_price(value: bigint) {
+    this.set_allow_price(value);
+  }
+
+  get_start_slot(): bigint {
+    const offset = 116;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_start_slot(value: bigint): void {
+    const offset = 116;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get start_slot(): bigint {
+    return this.get_start_slot();
+  }
+
+  set start_slot(value: bigint) {
+    this.set_start_slot(value);
+  }
+
+  get_public_slot(): bigint {
+    const offset = 124;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_public_slot(value: bigint): void {
+    const offset = 124;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get public_slot(): bigint {
+    return this.get_public_slot();
+  }
+
+  set public_slot(value: bigint) {
+    this.set_public_slot(value);
+  }
+
+  get_end_slot(): bigint {
+    const offset = 132;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_end_slot(value: bigint): void {
+    const offset = 132;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get end_slot(): bigint {
+    return this.get_end_slot();
+  }
+
+  set end_slot(value: bigint) {
+    this.set_end_slot(value);
+  }
+
+  get_supply(): bigint {
+    const offset = 140;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_supply(value: bigint): void {
+    const offset = 140;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get supply(): bigint {
+    return this.get_supply();
+  }
+
+  set supply(value: bigint) {
+    this.set_supply(value);
+  }
+
+  get_minted(): bigint {
+    const offset = 148;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_minted(value: bigint): void {
+    const offset = 148;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get minted(): bigint {
+    return this.get_minted();
+  }
+
+  set minted(value: bigint) {
+    this.set_minted(value);
+  }
+
+  get_opened_slot(): bigint {
+    const offset = 156;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_opened_slot(value: bigint): void {
+    const offset = 156;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get opened_slot(): bigint {
+    return this.get_opened_slot();
+  }
+
+  set opened_slot(value: bigint) {
+    this.set_opened_slot(value);
+  }
+
+  get_first_id(): bigint {
+    const offset = 164;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_first_id(value: bigint): void {
+    const offset = 164;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get first_id(): bigint {
+    return this.get_first_id();
+  }
+
+  set first_id(value: bigint) {
+    this.set_first_id(value);
+  }
+
+  get_uri(): number[] {
+    const offset = 172;
+    const result: number[] = [];
+    for (let i = 0; i < 256; i++) {
+      result.push(this.view.getUint8((offset + i * 1)));
+    }
+    return result;
+  }
+
+  set_uri(value: number[]): void {
+    const offset = 172;
+    if (value.length !== 256) {
+      throw new Error('Array length must be 256');
+    }
+    for (let i = 0; i < 256; i++) {
+      this.view.setUint8((offset + i * 1), value[i]);
+    }
+  }
+
+  get uri(): number[] {
+    return this.get_uri();
+  }
+
+  set uri(value: number[]) {
+    this.set_uri(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_Drop.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_Drop, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for Drop');
+    }
+    return __tnBigIntToNumber(irResult, 'Drop::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 428) return { ok: false, code: "tn.buffer_too_small", consumed: 428 };
+    return { ok: true, consumed: 428 };
+  }
+
+  static from_array(buffer: Uint8Array): Drop | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new Drop(buffer);
+  }
+
+}
+
+export class DropBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(428);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_state(value: number): this {
+    this.view.setUint8(0, value);
+    return this;
+  }
+
+  set_currency(value: number): this {
+    this.view.setUint8(1, value);
+    return this;
+  }
+
+  set_wallet_limit(value: number): this {
+    this.view.setUint16(2, value, true);
+    return this;
+  }
+
+  set_mint(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("mint expects 32 bytes");
+    this.buffer.set(value, 4);
+    return this;
+  }
+
+  set_creator(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("creator expects 32 bytes");
+    this.buffer.set(value, 36);
+    return this;
+  }
+
+  set_payout(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("payout expects 32 bytes");
+    this.buffer.set(value, 68);
+    return this;
+  }
+
+  set_price(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(100, cast, true);
+    return this;
+  }
+
+  set_allow_price(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(108, cast, true);
+    return this;
+  }
+
+  set_start_slot(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(116, cast, true);
+    return this;
+  }
+
+  set_public_slot(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(124, cast, true);
+    return this;
+  }
+
+  set_end_slot(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(132, cast, true);
+    return this;
+  }
+
+  set_supply(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(140, cast, true);
+    return this;
+  }
+
+  set_minted(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(148, cast, true);
+    return this;
+  }
+
+  set_opened_slot(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(156, cast, true);
+    return this;
+  }
+
+  set_first_id(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(164, cast, true);
+    return this;
+  }
+
+  set_uri(values: number[]): this {
+    if (values.length !== 256) throw new Error("uri expects 256 elements");
+    for (let i = 0; i < values.length; i++) {
+      const byteOffset = 172 + i * 1;
+      this.view.setUint8(byteOffset, values[i]);
+    }
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("Drop", Drop.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("Drop", Drop.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): Drop {
+    const view = Drop.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build Drop");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("Drop", (params) => Drop.__tnInvokeFootprint(params));
+__tnRegisterValidate("Drop", (buffer, params) => Drop.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("Drop", (buffer) => { const result = Drop.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
 /* ----- TYPE DEFINITION FOR Listing ----- */
 
 const __tn_ir_Listing = {
@@ -15961,6 +19316,10 @@ export class MarketInstruction_payload_Inner {
       if (__tnTagEquals(tag, 18)) descriptor = { name: "make_collection_offer", tag: 18, payloadSize: null };
       if (__tnTagEquals(tag, 19)) descriptor = { name: "cancel_collection_offer", tag: 19, payloadSize: 12 };
       if (__tnTagEquals(tag, 20)) descriptor = { name: "accept_collection_offer", tag: 20, payloadSize: 38 };
+      if (__tnTagEquals(tag, 21)) descriptor = { name: "set_drop", tag: 21, payloadSize: null };
+      if (__tnTagEquals(tag, 22)) descriptor = { name: "close_drop", tag: 22, payloadSize: 6 };
+      if (__tnTagEquals(tag, 23)) descriptor = { name: "mint_drop", tag: 23, payloadSize: null };
+      if (__tnTagEquals(tag, 24)) descriptor = { name: "set_allowlist", tag: 24, payloadSize: null };
     }
     return new MarketInstruction_payload_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
   }
@@ -16076,6 +19435,26 @@ export class MarketInstruction_payload_Inner {
   asAcceptCollectionOffer(): AcceptCollectionOfferArgs | null {
     if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 20)) return null;
     return AcceptCollectionOfferArgs.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asSetDrop(): SetDropArgs | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 21)) return null;
+    return SetDropArgs.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asCloseDrop(): CloseDropArgs | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 22)) return null;
+    return CloseDropArgs.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMintDrop(): MintDropArgs | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 23)) return null;
+    return MintDropArgs.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asSetAllowlist(): SetAllowlistArgs | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 24)) return null;
+    return SetAllowlistArgs.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
   }
 
 }
@@ -16273,6 +19652,34 @@ export class MarketInstruction {
       payloadType: "MarketInstruction::payload::accept_collection_offer",
       createPayloadBuilder: () => __tnMaybeCallBuilder(AcceptCollectionOfferArgs),
     },
+    {
+      name: "set_drop",
+      tag: 21,
+      payloadSize: null,
+      payloadType: "MarketInstruction::payload::set_drop",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(SetDropArgs),
+    },
+    {
+      name: "close_drop",
+      tag: 22,
+      payloadSize: 6,
+      payloadType: "MarketInstruction::payload::close_drop",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(CloseDropArgs),
+    },
+    {
+      name: "mint_drop",
+      tag: 23,
+      payloadSize: null,
+      payloadType: "MarketInstruction::payload::mint_drop",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MintDropArgs),
+    },
+    {
+      name: "set_allowlist",
+      tag: 24,
+      payloadSize: null,
+      payloadType: "MarketInstruction::payload::set_allowlist",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(SetAllowlistArgs),
+    },
   ] as const);
 
   static __tnComputeSequentialLayout(view: DataView, buffer: Uint8Array): { params: Record<string, bigint> | null; offsets: Record<string, number> | null; derived: Record<string, bigint> | null } | null {
@@ -16309,6 +19716,10 @@ export class MarketInstruction {
       case 18n: break;
       case 19n: break;
       case 20n: break;
+      case 21n: break;
+      case 22n: break;
+      case 23n: break;
+      case 24n: break;
       default: return null;
     }
     if (__tnCursorMutable > __tnLength) return null;
@@ -16664,6 +20075,62 @@ void s145;
 return c; })(b.subarray(c)); break;
   case 19n: t3 = 12; break;
   case 20n: t3 = 38; break;
+  case 21n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s160 = c;
+if (c + 1 > b.length) return null; const x161 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x162 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x163 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x164 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x165 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x166 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x167 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x168 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 8 > b.length) return null; const x169 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x170 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x171 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x172 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x173 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 8 > b.length) return null; const x174 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+const av175 = v; const ao176 = c;
+if (c + 256 > b.length) return null; c += 256;
+if (c + 4 > b.length) return null; const x177 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const n178 = x177; if (n178 === null || n178 < 0n) return null;
+if (BigInt(c) + n178 * 1n > BigInt(b.length)) return null; c += Number(n178 * 1n);
+void s160;
+return c; })(b.subarray(c)); break;
+  case 22n: t3 = 6; break;
+  case 23n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s179 = c;
+if (c + 1 > b.length) return null; const x180 = __tnU64(__tnToBigInt(v.getUint8(c))); c += 1;
+if (c + 2 > b.length) return null; const x181 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x182 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x183 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x184 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x185 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x186 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x187 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x188 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x189 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x190 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x191 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x192 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 4 > b.length) return null; const x193 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x194 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
+if (c + 4 > b.length) return null; const x195 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x196 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const n197 = x196; if (n197 === null || n197 < 0n) return null;
+if (BigInt(c) + n197 * 1n > BigInt(b.length)) return null; c += Number(n197 * 1n);
+void s179;
+return c; })(b.subarray(c)); break;
+  case 24n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s198 = c;
+if (c + 2 > b.length) return null; const x199 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 2 > b.length) return null; const x200 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+if (c + 4 > b.length) return null; const x201 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x202 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x203 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 4 > b.length) return null; const x204 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const n205 = x204; if (n205 === null || n205 < 0n) return null;
+if (BigInt(c) + n205 * 1n > BigInt(b.length)) return null; c += Number(n205 * 1n);
+void s198;
+return c; })(b.subarray(c)); break;
   default: return null;
 }
 if (t3 === null || c + t3 > b.length) return null; c += t3;
@@ -16848,6 +20315,217 @@ export class MarketInstructionBuilder {
 __tnRegisterFootprint("MarketInstruction", (params) => MarketInstruction.__tnInvokeFootprint(params));
 __tnRegisterValidate("MarketInstruction", (buffer, params) => MarketInstruction.__tnInvokeValidate(buffer, params));
 __tnRegisterDynamicValidate("MarketInstruction", (buffer) => { const result = MarketInstruction.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
+
+/* ----- TYPE DEFINITION FOR MintReceipt ----- */
+
+const __tn_ir_MintReceipt = {
+  typeName: "MintReceipt",
+  root: { op: "const", value: 80n }
+} as const;
+
+export class MintReceipt {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MintReceipt {
+    if (!buffer || buffer.length === undefined) throw new Error("MintReceipt.__tnCreateView requires a Uint8Array");
+    return new MintReceipt(new Uint8Array(buffer));
+  }
+
+  static builder(): MintReceiptBuilder {
+    return new MintReceiptBuilder();
+  }
+
+  static fromBuilder(builder: MintReceiptBuilder): MintReceipt | null {
+    const buffer = builder.build();
+    return MintReceipt.from_array(buffer);
+  }
+
+  get_mint(): Pubkey {
+    const offset = 0;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_mint(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 0;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get mint(): Pubkey {
+    return this.get_mint();
+  }
+
+  set mint(value: Pubkey) {
+    this.set_mint(value);
+  }
+
+  get_buyer(): Pubkey {
+    const offset = 32;
+    const slice = this.buffer.subarray(offset, offset + 32);
+    return Pubkey.from_array(slice)!;
+  }
+
+  set_buyer(value: Pubkey): void {
+    /* Copy bytes from source struct to this field */
+    const sourceBytes = (value as any).buffer as Uint8Array;
+    const offset = 32;
+    this.buffer.set(sourceBytes, offset);
+  }
+
+  get buyer(): Pubkey {
+    return this.get_buyer();
+  }
+
+  set buyer(value: Pubkey) {
+    this.set_buyer(value);
+  }
+
+  get_opened_slot(): bigint {
+    const offset = 64;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_opened_slot(value: bigint): void {
+    const offset = 64;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get opened_slot(): bigint {
+    return this.get_opened_slot();
+  }
+
+  set opened_slot(value: bigint) {
+    this.set_opened_slot(value);
+  }
+
+  get_count(): bigint {
+    const offset = 72;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_count(value: bigint): void {
+    const offset = 72;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get count(): bigint {
+    return this.get_count();
+  }
+
+  set count(value: bigint) {
+    this.set_count(value);
+  }
+
+  private static __tnFootprintInternal(__tnParams: Record<string, bigint>): bigint {
+    return __tnEvalFootprint(__tn_ir_MintReceipt.root, { params: __tnParams });
+  }
+
+  private static __tnValidateInternal(buffer: Uint8Array, __tnParams: Record<string, bigint>): { ok: boolean; code?: string; consumed?: bigint } {
+    return __tnValidateIrTree(__tn_ir_MintReceipt, buffer, __tnParams);
+  }
+
+  static __tnInvokeFootprint(__tnParams: Record<string, bigint>): bigint {
+    return this.__tnFootprintInternal(__tnParams);
+  }
+
+  static __tnInvokeValidate(buffer: Uint8Array, __tnParams: Record<string, bigint>): __TnValidateResult {
+    return this.__tnValidateInternal(buffer, __tnParams);
+  }
+
+  static footprintIr(): bigint {
+    return this.__tnFootprintInternal(Object.create(null));
+  }
+
+  static footprint(): number {
+    const irResult = this.footprintIr();
+      const maxSafe = __tnToBigInt(Number.MAX_SAFE_INTEGER);
+    if (__tnBigIntGreaterThan(irResult, maxSafe)) {
+      throw new Error('footprint exceeds Number.MAX_SAFE_INTEGER for MintReceipt');
+    }
+    return __tnBigIntToNumber(irResult, 'MintReceipt::footprint');
+  }
+
+  static validate(buffer: Uint8Array, _opts?: { params?: never }): { ok: boolean; code?: string; consumed?: number } {
+    if (buffer.length < 80) return { ok: false, code: "tn.buffer_too_small", consumed: 80 };
+    return { ok: true, consumed: 80 };
+  }
+
+  static from_array(buffer: Uint8Array): MintReceipt | null {
+    if (!buffer || buffer.length === undefined) {
+      return null;
+    }
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const validation = this.validate(buffer);
+    if (!validation.ok) {
+      return null;
+    }
+    return new MintReceipt(buffer);
+  }
+
+}
+
+export class MintReceiptBuilder {
+  private buffer: Uint8Array;
+  private view: DataView;
+
+  constructor() {
+    this.buffer = new Uint8Array(80);
+    this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
+  }
+
+  set_mint(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("mint expects 32 bytes");
+    this.buffer.set(value, 0);
+    return this;
+  }
+
+  set_buyer(value: Uint8Array): this {
+    if (value.length !== 32) throw new Error("buyer expects 32 bytes");
+    this.buffer.set(value, 32);
+    return this;
+  }
+
+  set_opened_slot(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(64, cast, true);
+    return this;
+  }
+
+  set_count(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(72, cast, true);
+    return this;
+  }
+
+  build(): Uint8Array {
+    const buffer = this.buffer.slice();
+    __tnBuilderValidateOrThrow("MintReceipt", MintReceipt.validate(buffer));
+    return buffer;
+  }
+
+  buildInto(target: Uint8Array, offset = 0): Uint8Array {
+    if (target.length - offset < this.buffer.length) throw new Error("target buffer too small");
+    __tnBuilderValidateOrThrow("MintReceipt", MintReceipt.validate(this.buffer));
+    target.set(this.buffer, offset);
+    return target;
+  }
+
+  finish(): MintReceipt {
+    const view = MintReceipt.from_array(this.buffer.slice());
+    if (!view) throw new Error("failed to build MintReceipt");
+    return view;
+  }
+}
+
+__tnRegisterFootprint("MintReceipt", (params) => MintReceipt.__tnInvokeFootprint(params));
+__tnRegisterValidate("MintReceipt", (buffer, params) => MintReceipt.__tnInvokeValidate(buffer, params));
+__tnRegisterDynamicValidate("MintReceipt", (buffer) => { const result = MintReceipt.validate(buffer); const params = (result as { params?: Record<string, bigint> }).params; return { ok: result.ok, code: result.code, consumed: result.consumed === undefined ? undefined : __tnToBigInt(result.consumed), params }; });
 
 /* ----- TYPE DEFINITION FOR Offer ----- */
 
@@ -17501,6 +21179,9 @@ export class MarketEvent_payload_Inner {
       if (__tnTagEquals(tag, 12)) descriptor = { name: "collection_offer_made", tag: 12, payloadSize: 73 };
       if (__tnTagEquals(tag, 13)) descriptor = { name: "collection_offer_withdrawn", tag: 13, payloadSize: 73 };
       if (__tnTagEquals(tag, 14)) descriptor = { name: "verified", tag: 14, payloadSize: 73 };
+      if (__tnTagEquals(tag, 15)) descriptor = { name: "drop_opened", tag: 15, payloadSize: 73 };
+      if (__tnTagEquals(tag, 16)) descriptor = { name: "minted", tag: 16, payloadSize: 73 };
+      if (__tnTagEquals(tag, 17)) descriptor = { name: "drop_closed", tag: 17, payloadSize: 73 };
     }
     return new MarketEvent_payload_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
   }
@@ -17580,6 +21261,21 @@ export class MarketEvent_payload_Inner {
 
   asVerified(): MarketEventData | null {
     if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 14)) return null;
+    return MarketEventData.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asDropOpened(): MarketEventData | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 15)) return null;
+    return MarketEventData.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMinted(): MarketEventData | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 16)) return null;
+    return MarketEventData.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asDropClosed(): MarketEventData | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 17)) return null;
     return MarketEventData.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
   }
 
@@ -17706,6 +21402,27 @@ export class MarketEvent {
       payloadType: "MarketEvent::payload::verified",
       createPayloadBuilder: () => __tnMaybeCallBuilder(MarketEventData),
     },
+    {
+      name: "drop_opened",
+      tag: 15,
+      payloadSize: 73,
+      payloadType: "MarketEvent::payload::drop_opened",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketEventData),
+    },
+    {
+      name: "minted",
+      tag: 16,
+      payloadSize: 73,
+      payloadType: "MarketEvent::payload::minted",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketEventData),
+    },
+    {
+      name: "drop_closed",
+      tag: 17,
+      payloadSize: 73,
+      payloadType: "MarketEvent::payload::drop_closed",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MarketEventData),
+    },
   ] as const);
 
   get_kind(): number {
@@ -17798,6 +21515,9 @@ switch ((x2) as bigint | null) {
   case 12n: t3 = 73; break;
   case 13n: t3 = 73; break;
   case 14n: t3 = 73; break;
+  case 15n: t3 = 73; break;
+  case 16n: t3 = 73; break;
+  case 17n: t3 = 73; break;
   default: return null;
 }
 if (t3 === null || c + t3 > b.length) return null; c += t3;
@@ -17937,6 +21657,30 @@ export class MarketEventBuilder {
     return this;
   }
 
+  select_drop_opened(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 73) throw new Error("select_drop_opened expects 73 bytes");
+    this.tag = 15;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_minted(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 73) throw new Error("select_minted expects 73 bytes");
+    this.tag = 16;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
+  select_drop_closed(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 73) throw new Error("select_drop_closed expects 73 bytes");
+    this.tag = 17;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
   build(): Uint8Array {
     if (this.tag === null || !this.payload) throw new Error("MarketEvent builder missing variant");
     const buffer = new Uint8Array(1 + this.payload.length);
@@ -17968,7 +21712,7 @@ __tnRegisterDynamicValidate("MarketEvent", (buffer) => { const result = MarketEv
 
 const __tn_ir_MarketProgramAccount = {
   typeName: "MarketProgramAccount",
-  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "switch", tag: "MarketProgramAccount::payload.account_type", cases: [{ value: 1, node: { op: "align", alignment: 1, node: { op: "const", value: 130n } } }, { value: 2, node: { op: "align", alignment: 1, node: { op: "const", value: 195n } } }, { value: 3, node: { op: "align", alignment: 1, node: { op: "const", value: 146n } } }, { value: 4, node: { op: "align", alignment: 1, node: { op: "const", value: 122n } } }, { value: 5, node: { op: "align", alignment: 1, node: { op: "const", value: 32n } } }, { value: 6, node: { op: "align", alignment: 1, node: { op: "const", value: 236n } } }, { value: 7, node: { op: "align", alignment: 1, node: { op: "const", value: 40n } } }, { value: 8, node: { op: "align", alignment: 1, node: { op: "const", value: 203n } } }, { value: 9, node: { op: "align", alignment: 1, node: { op: "const", value: 449n } } }, { value: 10, node: { op: "align", alignment: 1, node: { op: "const", value: 368n } } }, { value: 11, node: { op: "align", alignment: 1, node: { op: "const", value: 106n } } }] } } } }
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "field", param: "payload.payload_size" } } } }
 } as const;
 
 export class MarketProgramAccount_payload_Inner {
@@ -17998,6 +21742,9 @@ export class MarketProgramAccount_payload_Inner {
       if (__tnTagEquals(tag, 9)) descriptor = { name: "info_v1", tag: 9, payloadSize: 449 };
       if (__tnTagEquals(tag, 10)) descriptor = { name: "profile_v1", tag: 10, payloadSize: 368 };
       if (__tnTagEquals(tag, 11)) descriptor = { name: "collection_offer_v1", tag: 11, payloadSize: 106 };
+      if (__tnTagEquals(tag, 12)) descriptor = { name: "drop_v1", tag: 12, payloadSize: 428 };
+      if (__tnTagEquals(tag, 13)) descriptor = { name: "allowlist_v1", tag: 13, payloadSize: null };
+      if (__tnTagEquals(tag, 14)) descriptor = { name: "minted_v1", tag: 14, payloadSize: 80 };
     }
     return new MarketProgramAccount_payload_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
   }
@@ -18063,6 +21810,21 @@ export class MarketProgramAccount_payload_Inner {
   asCollectionOfferV1(): CollectionOffer | null {
     if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 11)) return null;
     return CollectionOffer.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asDropV1(): Drop | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 12)) return null;
+    return Drop.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asAllowlistV1(): Allowlist | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 13)) return null;
+    return Allowlist.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asMintedV1(): MintReceipt | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 14)) return null;
+    return MintReceipt.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
   }
 
 }
@@ -18190,15 +21952,81 @@ export class MarketProgramAccount {
       payloadType: "MarketProgramAccount::payload::collection_offer_v1",
       createPayloadBuilder: () => __tnMaybeCallBuilder(CollectionOffer),
     },
+    {
+      name: "drop_v1",
+      tag: 12,
+      payloadSize: 428,
+      payloadType: "MarketProgramAccount::payload::drop_v1",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(Drop),
+    },
+    {
+      name: "allowlist_v1",
+      tag: 13,
+      payloadSize: null,
+      payloadType: "MarketProgramAccount::payload::allowlist_v1",
+      createPayloadBuilder: () => null,
+    },
+    {
+      name: "minted_v1",
+      tag: 14,
+      payloadSize: 80,
+      payloadType: "MarketProgramAccount::payload::minted_v1",
+      createPayloadBuilder: () => __tnMaybeCallBuilder(MintReceipt),
+    },
   ] as const);
+
+  static __tnComputeSequentialLayout(view: DataView, buffer: Uint8Array): { params: Record<string, bigint> | null; offsets: Record<string, number> | null; derived: Record<string, bigint> | null } | null {
+    const __tnLength = buffer.length;
+    let __tnParamSeq_payload_payload_size: bigint | null = null;
+    let __tnFieldValue_account_type: number | null = null;
+    let __tnCursorMutable = 0;
+    if (__tnCursorMutable + 1 > __tnLength) return null;
+    const __tnRead_account_type = view.getUint8(__tnCursorMutable);
+    __tnFieldValue_account_type = __tnRead_account_type;
+    __tnCursorMutable += 1;
+    const __tnEnumTagValue_payload = __tnFieldValue_account_type;
+    if (__tnEnumTagValue_payload === null) return null;
+    let __tnEnumSize_payload = 0;
+    switch (__tnToBigInt(__tnEnumTagValue_payload)) {
+      case 1n: break;
+      case 2n: break;
+      case 3n: break;
+      case 4n: break;
+      case 5n: break;
+      case 6n: break;
+      case 7n: break;
+      case 8n: break;
+      case 9n: break;
+      case 10n: break;
+      case 11n: break;
+      case 12n: break;
+      case 13n: break;
+      case 14n: break;
+      default: return null;
+    }
+    if (__tnCursorMutable > __tnLength) return null;
+    __tnEnumSize_payload = __tnLength - __tnCursorMutable;
+    __tnCursorMutable = __tnLength;
+    __tnParamSeq_payload_payload_size = __tnToBigInt(__tnEnumSize_payload);
+    const params: Record<string, bigint> = Object.create(null);
+    if (__tnParamSeq_payload_payload_size === null) return null;
+    params["payload_payload_size"] = __tnParamSeq_payload_payload_size as bigint;
+    return { params, offsets: null, derived: null };
+  }
 
   private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: MarketProgramAccount.Params; derived: Record<string, bigint> | null } | null {
     if (buffer.length < 1) {
       return null;
     }
     const __tnParam_payload_account_type = __tnToBigInt(view.getUint8(0));
+    const __tnLayout = MarketProgramAccount.__tnComputeSequentialLayout(view, buffer);
+    if (!__tnLayout || !__tnLayout.params) return null;
+    const __tnSeqParams = __tnLayout.params;
+    const __tnParamSeq_payload_payload_size = __tnSeqParams["payload_payload_size"];
+    if (__tnParamSeq_payload_payload_size === undefined) return null;
     const __tnExtractedParams = MarketProgramAccount.Params.fromValues({
       payload_account_type: __tnParam_payload_account_type,
+      payload_payload_size: __tnParamSeq_payload_payload_size as bigint,
     });
     return { params: __tnExtractedParams, derived: null };
   }
@@ -18252,9 +22080,10 @@ export class MarketProgramAccount {
     return this.__tnValidateInternal(buffer, __tnParams);
   }
 
-  static footprintIr(payload_account_type: number | bigint): bigint {
+  static footprintIr(payload_account_type: number | bigint, payload_payload_size: number | bigint): bigint {
     const params = MarketProgramAccount.Params.fromValues({
       payload_account_type: payload_account_type,
+      payload_payload_size: payload_payload_size,
     });
     return this.footprintIrFromParams(params);
   }
@@ -18262,7 +22091,7 @@ export class MarketProgramAccount {
   private static __tnPackParams(params: MarketProgramAccount.Params): Record<string, bigint> {
     const record: Record<string, bigint> = Object.create(null);
     record["payload.account_type"] = params.payload_account_type;
-    record["MarketProgramAccount::payload.account_type"] = params.payload_account_type;
+    record["payload.payload_size"] = params.payload_payload_size;
     return record;
   }
 
@@ -18278,7 +22107,7 @@ export class MarketProgramAccount {
     return __tnBigIntToNumber(irResult, 'MarketProgramAccount::footprintFromParams');
   }
 
-  static footprintFromValues(input: { payload_account_type: number | bigint }): number {
+  static footprintFromValues(input: { payload_account_type: number | bigint, payload_payload_size: number | bigint }): number {
     const params = MarketProgramAccount.params(input);
     return this.footprintFromParams(params);
   }
@@ -18297,6 +22126,13 @@ export class MarketProgramAccount {
       const extracted = this.__tnExtractParams(view, buffer);
       if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
       params = extracted.params;
+    } else {
+      const extracted = this.__tnExtractParams(view, buffer);
+      if (!extracted) return { ok: false, code: "tn.param_extraction_failed" };
+      const supplied = params as unknown as Record<string, bigint>;
+      for (const [key, value] of Object.entries(extracted.params as unknown as Record<string, bigint>)) {
+        if (supplied[key] === undefined || __tnToBigInt(supplied[key]) !== __tnToBigInt(value)) return { ok: false, code: "tn.param_mismatch" };
+      }
     }
     const __tnParamsRec = this.__tnPackParams(params);
     const irResult = this.__tnValidateInternal(buffer, __tnParamsRec);
@@ -18326,6 +22162,18 @@ switch ((x2) as bigint | null) {
   case 9n: t3 = 449; break;
   case 10n: t3 = 368; break;
   case 11n: t3 = 106; break;
+  case 12n: t3 = 428; break;
+  case 13n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s4 = c;
+const s5 = c;
+const av6 = v; const ao7 = c;
+if (c + 32 > b.length) return null; c += 32;
+void s5;
+if (c + 4 > b.length) return null; const x8 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const n9 = x8; if (n9 === null || n9 < 0n) return null;
+if (BigInt(c) + n9 * 32n > BigInt(b.length)) return null; c += Number(n9 * 32n);
+void s4;
+return c; })(b.subarray(c)); break;
+  case 14n: t3 = 80; break;
   default: return null;
 }
 if (t3 === null || c + t3 > b.length) return null; c += t3;
@@ -18360,16 +22208,20 @@ export namespace MarketProgramAccount {
   export type Params = {
     /** ABI path: payload.account_type */
     readonly payload_account_type: bigint;
+    /** ABI path: payload.payload_size */
+    readonly payload_payload_size: bigint;
   };
 
   export const ParamKeys = Object.freeze({
     payload_account_type: "payload.account_type",
+    payload_payload_size: "payload.payload_size",
   } as const);
 
   export const Params = {
-    fromValues(input: { payload_account_type: number | bigint }): Params {
+    fromValues(input: { payload_account_type: number | bigint, payload_payload_size: number | bigint }): Params {
       return {
         payload_account_type: __tnToBigInt(input.payload_account_type),
+        payload_payload_size: __tnToBigInt(input.payload_payload_size),
       };
     },
     fromBuilder(source: { dynamicParams(): Params } | { params: Params } | Params): Params {
@@ -18383,7 +22235,7 @@ export namespace MarketProgramAccount {
     }
   };
 
-  export function params(input: { payload_account_type: number | bigint }): Params {
+  export function params(input: { payload_account_type: number | bigint, payload_payload_size: number | bigint }): Params {
     return Params.fromValues(input);
   }
 }
@@ -18478,6 +22330,7 @@ export class MarketProgramAccountBuilder {
     if (this.__tnCachedParams) return this.__tnCachedParams;
     const params = MarketProgramAccount.Params.fromValues({
       payload_account_type: (() => { if (this.__tnField_account_type === null) throw new Error("MarketProgramAccountBuilder: missing enum tag"); return __tnToBigInt(this.__tnField_account_type); })(),
+      payload_payload_size: (() => { if (!this.__tnPayload_payload) throw new Error("MarketProgramAccountBuilder: payload 'payload' must be selected before build"); return __tnToBigInt(this.__tnPayload_payload.bytes.length); })(),
     });
     this.__tnCachedParams = params;
     return params;

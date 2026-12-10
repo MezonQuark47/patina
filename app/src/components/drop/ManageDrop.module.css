@@ -1,0 +1,56 @@
+.tools {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.tools header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.inline {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+}
+
+.list textarea {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.list small {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.step {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 13px;
+}
+
+.end {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}

@@ -233,3 +233,39 @@
   font-size: 12.5px;
   color: var(--text-3);
 }
+
+.dropBand {
+  display: grid;
+  grid-template-columns: auto auto minmax(160px, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s;
+}
+
+.dropBand:hover {
+  border-color: var(--text);
+}
+
+.dropText {
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dropText b {
+  font-family: var(--font-text), sans-serif;
+}
+
+.dropBar {
+  min-width: 0;
+}
+
+.dropGo {
+  font-size: 14px;
+  font-weight: 600;
+}

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { getCollectionRows } from "@/chain/explore";
-import { getAuctions, getOpenListings } from "@/chain/server";
+import { getAuctions, getDrops, getOpenListings } from "@/chain/server";
+import { DropShelf } from "@/components/drop/DropShelf";
 import { CollectionTable } from "@/components/explore/CollectionTable";
 import { ExploreGrid } from "@/components/explore/ExploreGrid";
 import { Featured } from "@/components/explore/Featured";
@@ -15,15 +16,16 @@ export const metadata: Metadata = { title: "Explore NFTs" };
 export const dynamic = "force-dynamic";
 
 export default async function ExplorePage() {
-  const [listings, auctions, rows] = await Promise.all([
+  const [listings, auctions, rows, drops] = await Promise.all([
     getOpenListings().catch(() => []),
     getAuctions().catch(() => []),
     getCollectionRows().catch(() => []),
+    getDrops().catch(() => []),
   ]);
 
   return (
     <>
-      <LiveRefresh kinds={["listed", "repriced", "withdrawn", "sold", "auctioned", "bid", "unsold"]} />
+      <LiveRefresh kinds={["listed", "repriced", "withdrawn", "sold", "auctioned", "bid", "unsold", "minted"]} />
       <main className={s.page}>
         <Featured rows={rows.slice(0, 4)} />
 
@@ -36,6 +38,8 @@ export default async function ExplorePage() {
           </header>
           <CollectionTable rows={rows} limit={6} />
         </section>
+
+        <DropShelf drops={drops} />
 
         <AuctionShelf auctions={auctions} />
 

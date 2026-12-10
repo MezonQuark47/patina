@@ -1,6 +1,7 @@
 /**
- * Settles auctions once their bidding has closed. Settling is open to anyone,
- * so this only needs a key that can pay for the transactions; set
+ * Settles auctions once their bidding has closed, and closes drops that have
+ * ended or sold out so the mint key goes back to their creators. Both are open
+ * to anyone, so this only needs a key that can pay for the transactions; set
  * PATINA_KEEPER_KEY (hex private key) to turn it on.
  *
  * Imported only from instrumentation and scripts, never from the browser. It
@@ -12,8 +13,8 @@ import { createThruClient } from "@thru/sdk/client";
 import { decodeAddress, encodeAddress, encodeSignature } from "@thru/sdk/helpers";
 
 import type { WalletCall } from "../wallet/submit";
-import { openUsdAccountCall, readConfig, readRoyalty, settlePlan } from "../wallet/trade";
-import { AUCTION_SIZE, decodeAuction } from "./accounts";
+import { closeDropCall, openUsdAccountCall, readConfig, readRoyalty, settlePlan } from "../wallet/trade";
+import { AUCTION_SIZE, DROP_SIZE, decodeAuction, decodeDrop } from "./accounts";
 import { vaultAddress } from "./addresses";
 import { PROGRAM, RPC_URL } from "./network";
 
@@ -60,6 +61,22 @@ async function closedAuctions() {
     if (a?.open && a.bid > 0n && height.finalized > a.endSlot) out.push(a);
   }
   return out.sort((x, y) => Number(x.endSlot - y.endSlot)).slice(0, PER_PASS);
+}
+
+/** Open drops nobody can mint from any more. */
+async function finishedDrops() {
+  const filter = new Filter({
+    expression: `account.meta.owner.value == params.owner_bytes && account.meta.data_size == uint(${DROP_SIZE})`,
+    params: { owner_bytes: FilterParamValue.pubkey(PROGRAM.market) },
+  });
+  const [listed, height] = await Promise.all([thru.accounts.list({ filter, page: new PageRequest({ pageSize: 200 }) }), thru.blocks.getBlockHeight()]);
+  const out = [];
+  for (const row of listed.accounts) {
+    const acc = await thru.accounts.get(row.address.toThruFmt());
+    const d = acc.data?.data ? decodeDrop(acc.data.data) : null;
+    if (d?.open && ((d.endSlot && height.finalized > d.endSlot) || (d.supply && d.minted >= d.supply))) out.push(d);
+  }
+  return out.slice(0, PER_PASS);
 }
 
 async function submit(by: Signer, call: WalletCall) {
@@ -117,12 +134,34 @@ export async function settleClosed(): Promise<string[]> {
   return settled;
 }
 
+/** One pass: hand the mint key back for every drop that is over. Returns the collections. */
+export async function closeFinished(): Promise<string[]> {
+  const by = await signer();
+  if (!by) return [];
+  const closed: string[] = [];
+  for (const d of await finishedDrops()) {
+    const key = `drop:${d.mint}`;
+    if ((keeper.failures.get(key) ?? 0) >= GIVE_UP) continue;
+    try {
+      await submit(by, closeDropCall({ mint: d.mint, name: d.mint }));
+      keeper.failures.delete(key);
+      closed.push(d.mint);
+    } catch (err) {
+      if (isThruRateLimitError(err)) break;
+      keeper.failures.set(key, (keeper.failures.get(key) ?? 0) + 1);
+    }
+  }
+  return closed;
+}
+
 export function startKeeper() {
   if (keeper.timer || !process.env.PATINA_KEEPER_KEY) return;
   keeper.timer = setInterval(async () => {
     if (keeper.busy) return;
     keeper.busy = true;
     try {
+      const ended = await closeFinished();
+      if (ended.length) console.log(`[keeper] closed ${ended.length} finished drop(s)`);
       const done = await settleClosed();
       if (done.length) console.log(`[keeper] settled ${done.length}: ${done.map((n) => n.slice(0, 8)).join(", ")}`);
     } catch (err) {

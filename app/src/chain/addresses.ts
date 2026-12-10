@@ -65,3 +65,13 @@ export const collectionOfferAddress = (mint: string, buyer: string) =>
 
 export const VAULT_SEED = seed32("patina.vault");
 export const vaultAddress = () => pda(PROGRAM.market, VAULT_SEED);
+
+/** A collection's drop; while it is open it holds the collection's mint authority. */
+export const dropAddress = (mint: string) => pda(PROGRAM.market, deriveAddress([text("patina.drop"), decodeAddress(mint)]).bytes);
+
+/** Wallets that may mint during a drop's allowlist phase. */
+export const allowlistAddress = (mint: string) => pda(PROGRAM.market, deriveAddress([text("patina.allow"), decodeAddress(mint)]).bytes);
+
+/** How many pieces a wallet has minted from a collection's current drop. */
+export const mintReceiptAddress = (mint: string, buyer: string) =>
+  pda(PROGRAM.market, deriveAddress([text("patina.minted"), decodeAddress(mint), decodeAddress(buyer)]).bytes);

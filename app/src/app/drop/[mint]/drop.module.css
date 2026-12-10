@@ -1,0 +1,295 @@
+.page {
+  display: grid;
+  gap: 56px;
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 28px var(--gutter) 0;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(360px, 0.92fr);
+  gap: clamp(28px, 4vw, 64px);
+  align-items: start;
+}
+
+.art {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.frame {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--paper-3);
+  box-shadow: var(--shadow);
+}
+
+.frame img,
+.frame > span {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.art figcaption {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.art figcaption b {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.side {
+  display: grid;
+  gap: 20px;
+}
+
+.title {
+  display: grid;
+  gap: 10px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.eyebrow > span {
+  font-family: var(--font-text), sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.title h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(36px, 3.6vw, 56px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.by {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.by a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.by a:last-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.by b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.about {
+  max-width: 60ch;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.clock {
+  margin: -8px 0 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.rail {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rail li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 12px;
+  align-items: start;
+  padding: 0 0 16px;
+}
+
+.rail li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  left: 6px;
+  width: 1px;
+  background: var(--line-2);
+}
+
+.node {
+  width: 13px;
+  height: 13px;
+  margin-top: 4px;
+  border: 1.5px solid var(--text-3);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.rail li[data-state="now"] .node {
+  border-color: var(--live);
+  background: var(--live);
+  box-shadow: 0 0 0 4px rgba(212, 70, 31, 0.15);
+}
+
+.rail li[data-state="done"] .node {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.stageTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stageTitle em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--live);
+}
+
+.rail li[data-state="done"] .stageTitle {
+  color: var(--text-3);
+}
+
+.stageWhen {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.stagePrice {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--line);
+}
+
+.facts div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  background: var(--paper-2);
+}
+
+.facts dt {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.fine {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+
+.fine a {
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.minted {
+  display: grid;
+  gap: 16px;
+}
+
+.minted header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.minted h2 {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.minted header a {
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.cell {
+  display: grid;
+  gap: 8px;
+}
+
+.when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+}

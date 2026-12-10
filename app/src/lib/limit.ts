@@ -47,4 +47,4 @@ export function allow(req: Request, bucket: string, max: number, windowMs = 60_0
 export const tooMany = () =>
   Response.json({ error: "Too many requests. Give it a minute." }, { status: 429, headers: { "retry-after": "60" } });
 
-export const isAddress = (value: string) => /^ta[A-Za-z0-9_-]{44}$/.test(value);
+export { isAddress } from "./address";

@@ -53,7 +53,7 @@ export async function getCollectionRows(): Promise<CollectionRow[]> {
       floor: d?.stats.floor ?? c.floor,
       volume: d?.stats.volume ?? { THRU: null, THRUSD: null },
       royaltyBps: d?.profile?.royaltyBps ?? 0,
-      authority: d?.authority ?? null,
+      authority: d?.creator ?? null,
       windows: d ? analyse(events, new Set(items.map((i) => i.address)), d.stats.floor, now).windows : null,
       verified: d?.verified ?? false,
     };

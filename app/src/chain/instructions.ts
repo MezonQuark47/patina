@@ -7,6 +7,7 @@ import {
   CancelAuctionArgs,
   CancelCollectionOfferArgs,
   CancelOfferArgs,
+  CloseDropArgs,
   ConfigureArgs,
   CreateAuctionArgs,
   InitVaultArgs,
@@ -14,8 +15,11 @@ import {
   MakeCollectionOfferArgs,
   MakeOfferArgs,
   MarketInstruction,
+  MintDropArgs,
   RepriceArgs,
+  SetAllowlistArgs,
   SetCollectionArgs,
+  SetDropArgs,
   SetInfoArgs,
   SetProfileArgs,
   SetVerifiedArgs,
@@ -585,4 +589,126 @@ export function acceptCollectionOfferIx(at: IndexOf, p: AcceptOfferParams) {
     .set_price(p.price)
     .build();
   return market("accept_collection_offer", args);
+}
+
+export type DropTerms = {
+  currency: Currency;
+  price: bigint;
+  /** What the allowlist pays before publicSlot. */
+  allowPrice: bigint;
+  startSlot: bigint;
+  publicSlot: bigint;
+  /** 0 to run until sold out. */
+  endSlot: bigint;
+  /** 0 for an open edition, which needs an end. */
+  supply: bigint;
+  /** 0 for no limit. */
+  walletLimit: number;
+  /** Metadata URI for every piece; "{n}" becomes the piece's number. */
+  uri: string;
+};
+
+export function setDropIx(
+  at: IndexOf,
+  p: DropTerms & { config: string; drop: string; mint: string; collection: string; payout: string; proof?: Uint8Array },
+) {
+  const args = SetDropArgs.builder()
+    .set_currency(CURRENCY_CODE[p.currency])
+    .set_config_idx(at(p.config))
+    .set_drop_idx(at(p.drop))
+    .set_mint_idx(at(p.mint))
+    .set_nft_program_idx(at(PROGRAM.nft))
+    .set_collection_idx(at(p.collection))
+    .set_payout_idx(at(p.payout))
+    .set_wallet_limit(p.walletLimit)
+    .set_price(p.price)
+    .set_allow_price(p.allowPrice)
+    .set_start_slot(p.startSlot)
+    .set_public_slot(p.publicSlot)
+    .set_end_slot(p.endSlot)
+    .set_supply(p.supply)
+    .set_uri(fixedText(p.uri, 256, "Metadata URI"))
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
+    .build();
+  return market("set_drop", args);
+}
+
+export function closeDropIx(at: IndexOf, p: { drop: string; mint: string }) {
+  const args = CloseDropArgs.builder().set_drop_idx(at(p.drop)).set_mint_idx(at(p.mint)).set_nft_program_idx(at(PROGRAM.nft)).build();
+  return market("close_drop", args);
+}
+
+export type MintDropParams = {
+  currency: Currency;
+  config: string;
+  drop: string;
+  mint: string;
+  nft: string;
+  buyer: string;
+  payFrom: string;
+  payProgram: string;
+  payout: string;
+  treasury: string;
+  allowlist: string;
+  receipt: string;
+  /** The buyer's place in the allowlist; only read before the public sale. */
+  allowPos: number;
+  price: bigint;
+  nftProof: Uint8Array;
+  /** Only when the drop limits mints per wallet and this wallet has no receipt yet. */
+  receiptProof?: Uint8Array;
+};
+
+export function mintDropIx(at: IndexOf, p: MintDropParams) {
+  const proof = new Uint8Array(p.nftProof.length + (p.receiptProof?.length ?? 0));
+  proof.set(p.nftProof);
+  if (p.receiptProof) proof.set(p.receiptProof, p.nftProof.length);
+  const args = MintDropArgs.builder()
+    .set_currency(CURRENCY_CODE[p.currency])
+    .set_config_idx(at(p.config))
+    .set_drop_idx(at(p.drop))
+    .set_mint_idx(at(p.mint))
+    .set_nft_idx(at(p.nft))
+    .set_nft_program_idx(at(PROGRAM.nft))
+    .set_buyer_idx(at(p.buyer))
+    .set_pay_from_idx(at(p.payFrom))
+    .set_pay_program_idx(at(p.payProgram))
+    .set_payout_idx(at(p.payout))
+    .set_treasury_idx(at(p.treasury))
+    .set_allowlist_idx(at(p.allowlist))
+    .set_receipt_idx(at(p.receipt))
+    .set_allow_pos(p.allowPos)
+    .set_price(p.price)
+    .set_nft_proof_sz(p.nftProof.length)
+    .proof()
+    .write(proof)
+    .finish()
+    .build();
+  return market("mint_drop", args);
+}
+
+/** Addresses written per transaction when filling an allowlist. */
+export const ALLOWLIST_CHUNK = 64;
+
+export function setAllowlistIx(
+  at: IndexOf,
+  p: { drop: string; allowlist: string; total: number; offset: number; addresses: string[]; proof?: Uint8Array },
+) {
+  const proof = p.proof ?? new Uint8Array();
+  const data = new Uint8Array(proof.length + p.addresses.length * 32);
+  data.set(proof);
+  p.addresses.forEach((a, i) => data.set(decodeAddress(a), proof.length + i * 32));
+  const args = SetAllowlistArgs.builder()
+    .set_drop_idx(at(p.drop))
+    .set_allowlist_idx(at(p.allowlist))
+    .set_total(p.total)
+    .set_offset(p.offset)
+    .set_proof_sz(proof.length)
+    .data()
+    .write(data)
+    .finish()
+    .build();
+  return market("set_allowlist", args);
 }

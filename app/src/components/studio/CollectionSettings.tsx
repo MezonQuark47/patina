@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { collectionProfileAddress, marketConfigAddress } from "@/chain/addresses";
+import { collectionProfileAddress, dropAddress, marketConfigAddress } from "@/chain/addresses";
 import { setCollectionIx } from "@/chain/instructions";
 import { PROGRAM } from "@/chain/network";
 import type { HeldCollection } from "@/chain/server";
@@ -44,7 +44,8 @@ export function CollectionSettings({
     const sig = await run({
       program: PROGRAM.market,
       readWrite: [profile],
-      readOnly: [config, collection.address, usd.address],
+      // While a drop holds the mint authority, the program accepts the creator it records.
+      readOnly: [config, collection.address, usd.address, dropAddress(collection.address)],
       stateUnits: exists ? 0 : 1,
       label: `Set ${bps / 100}% creator earnings on ${name.trim() || "collection"}`,
       build: async (at) =>

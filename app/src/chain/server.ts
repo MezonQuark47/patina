@@ -9,6 +9,7 @@ import {
   COLL_OFFER_SIZE,
   COLLECTION_SIZE,
   CONFIG_SIZE,
+  DROP_SIZE,
   INFO_SIZE,
   LISTING_SIZE,
   LISTING_V2_SIZE,
@@ -22,15 +23,18 @@ import {
   decodeInfo,
   decodeProfile,
   decodeConfig,
+  decodeDrop,
   decodeListing,
   decodeNft,
   decodeNftMint,
   decodeOffer,
   decodeVault,
+  dropUri,
   nextBid,
   type Auction,
   type CollectionInfo,
   type CollectionProfile,
+  type Drop,
   type Listing,
   type WalletProfile,
   type MarketConfig,
@@ -39,6 +43,7 @@ import {
   auctionAddress,
   collectionOfferAddress,
   collectionProfileAddress,
+  dropAddress,
   infoAddress,
   listingAddress,
   marketConfigAddress,
@@ -300,6 +305,7 @@ const EVENT_KIND: Record<number, Mark["kind"]> = {
   7: "auctioned",
   8: "bid",
   9: "unsold",
+  16: "minted",
 };
 
 type MarketEvent = { kind: Mark["kind"]; currency: Currency | null; nft: string; actor: string; price: string };
@@ -399,7 +405,7 @@ export type TraitStat = Trait & { count: number; share: number; floor: Pair | nu
 export type PieceDetail = {
   piece: Piece;
   listing: ListingView | null;
-  collection: { address: string; authority: string; supply: string; nextId: string; name: string | null } | null;
+  collection: { address: string; authority: string; creator: string; supply: string; nextId: string; name: string | null } | null;
   marks: Mark[];
   rank: { position: number; of: number } | null;
   traits: TraitStat[];
@@ -410,6 +416,9 @@ export type PieceDetail = {
   auction: AuctionView | null;
   /** Open offers on any piece of this collection, best first. */
   collectionOffers: CollectionOfferView[];
+  edition: CollectionItem["edition"];
+  /** The collection's drop while it is still minting. */
+  drop: DropView | null;
 };
 
 export function getPiece(address: string): Promise<PieceDetail | null> {
@@ -443,7 +452,7 @@ export function getPiece(address: string): Promise<PieceDetail | null> {
       piece: p,
       listing: l ? viewOf(listingAddress(address), l, p, c, height) : null,
       collection: coll
-        ? { address: p.mint, authority: coll.authority, supply: String(coll.minted), nextId: String(total), name: coll.name }
+        ? { address: p.mint, authority: coll.authority, creator: coll.creator, supply: String(coll.minted), nextId: String(total), name: coll.name }
         : null,
       marks,
       rank: self && total > 1 ? { position: self.rank, of: total } : null,
@@ -456,6 +465,8 @@ export function getPiece(address: string): Promise<PieceDetail | null> {
       profile: coll?.profile ?? null,
       auction: a?.open ? auctionView(auctionAddress(address), a, p, c, height) : null,
       collectionOffers: coll?.offers ?? [],
+      edition: self?.edition ?? null,
+      drop: coll?.drop && coll.drop.open && coll.drop.phase !== "sold-out" && coll.drop.phase !== "ended" ? coll.drop : null,
     };
   });
 }
@@ -483,6 +494,8 @@ export type HeldCollection = {
   name: string | null;
   royaltyBps: number;
   hasProfile: boolean;
+  /** A drop holds the mint authority for now; pieces come from the drop until it closes. */
+  inDrop: boolean;
 };
 
 export type OfferWithPiece = OfferView & { piece: Piece | null };
@@ -531,7 +544,8 @@ export function getHoldings(owner: string): Promise<Holdings> {
         if (p && p.owner === owner) held.push(p);
       } else if (acc.data.length === NFT_MINT_SIZE) {
         const m = decodeNftMint(acc.data);
-        if (m && m.authority === owner) {
+        const dropped = m && m.authority === dropAddress(address) ? await account(m.authority).then((d) => d && decodeDrop(d.data)) : null;
+        if (m && (m.authority === owner || dropped?.creator === owner)) {
           const [first, profile] = await Promise.all([
             m.nextId > 0n ? piece(nftAddress(address, 0n)) : null,
             getCollectionProfile(address),
@@ -543,6 +557,7 @@ export function getHoldings(owner: string): Promise<Holdings> {
             name: profile?.name ?? first?.meta.collection ?? null,
             royaltyBps: profile?.royaltyBps ?? 0,
             hasProfile: Boolean(profile),
+            inDrop: Boolean(dropped?.open),
           });
         }
       }
@@ -576,8 +591,8 @@ export function getHoldings(owner: string): Promise<Holdings> {
 }
 
 /** Market-wide views built from the per-account reads; cheap to rebuild once those are warm. */
-const SHARED = ["listings", "market-events", "activity", "offers", "auctions", "collections", "collection-offers"];
-const SHARED_PREFIXES = ["collection-detail:", "collection:"];
+const SHARED = ["listings", "market-events", "activity", "offers", "auctions", "collections", "collection-offers", "drops"];
+const SHARED_PREFIXES = ["collection-detail:", "collection:", "drop:"];
 
 /**
  * After a confirmed trade, drop exactly what it could have changed: the pieces,
@@ -597,7 +612,7 @@ export function forgetTrade({ nfts, owner, mint = null }: { nfts: string[]; owne
   const dropShared = now - sharedDroppedAt >= SHARED_EVERY_MS;
   if (dropShared) sharedDroppedAt = now;
   const keys = dropShared ? [...SHARED] : [];
-  if (mint) keys.push(`info:${mint}`, `profile:${mint}`, `raw:${infoAddress(mint)}`, `collection-detail:${mint}`);
+  if (mint) keys.push(`info:${mint}`, `profile:${mint}`, `raw:${infoAddress(mint)}`, `collection-detail:${mint}`, `drop:${mint}`, `raw:${dropAddress(mint)}`, `collection:${mint}`);
   if (mint && owner) keys.push(`raw:${collectionOfferAddress(mint, owner)}`);
   if (owner) keys.push(`wallet-profile:${owner}`);
   for (const nft of nfts) {
@@ -686,6 +701,8 @@ export type CollectionItem = Piece & {
   auction: { address: string; bid: string; reserve: string; currency: Currency; endsAt: number | null } | null;
   holder: string;
   rank: number;
+  /** For pieces that share their artwork: which copy, and of how many. of is null while an open edition still mints. */
+  edition: { number: number; of: number | null } | null;
 };
 
 export type CollectionDetail = {
@@ -697,12 +714,16 @@ export type CollectionDetail = {
   /** Open collection offers, best first in each currency. */
   offers: CollectionOfferView[];
   authority: string;
+  /** Who the collection belongs to: the authority, or while a drop holds that, the drop's creator. */
+  creator: string;
   minted: number;
   items: CollectionItem[];
   traits: TraitTable;
   /** The cheapest fixed-price listing carrying each trait value. */
   traitFloors: Record<string, Record<string, Pair>>;
   stats: { listed: number; owners: number; sales: number; floor: Pair; volume: Pair };
+  /** The collection's drop, if it ever ran one. */
+  drop: DropView | null;
 };
 
 export function getCollection(mint: string): Promise<CollectionDetail | null> {
@@ -720,6 +741,20 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
       getCollectionInfo(mint).catch(() => null),
       getCollectionOffers().catch(() => [] as CollectionOfferView[]),
     ]);
+    const dropAcc = await account(dropAddress(mint));
+    const dropState = dropAcc?.owner === PROGRAM.market ? decodeDrop(dropAcc.data) : null;
+    const [c, height] = dropState ? await Promise.all([clock(), dropHeight()]) : [null, null];
+    const drop = dropState ? await dropView(dropAddress(mint), dropState, c, height).catch(() => null) : null;
+
+    // Pieces sharing one metadata URI are copies of one edition, numbered in mint order.
+    const copies = new Map<string, string[]>();
+    for (const p of [...pieces].sort((a, b) => Number(BigInt(a.id) - BigInt(b.id)))) copies.set(p.uri, [...(copies.get(p.uri) ?? []), p.address]);
+    const editionOf = (p: Piece): CollectionItem["edition"] => {
+      const group = copies.get(p.uri) ?? [];
+      const live = drop && drop.edition && drop.open && drop.uri === p.uri && drop.phase !== "sold-out" && drop.phase !== "ended";
+      if (group.length < 2 && !live) return null;
+      return { number: group.indexOf(p.address) + 1, of: live ? (drop.supply === "0" ? null : Number(drop.supply)) : group.length };
+    };
 
     const open = new Map(listings.filter((l) => l.open && !l.lapsed && l.mint === mint).map((l) => [l.nft, l]));
     const live = new Map(auctions.filter((a) => a.mint === mint).map((a) => [a.nft, a]));
@@ -737,6 +772,7 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
         auction: a ? { address: a.address, bid: a.bid, reserve: a.reserve, currency: a.currency, endsAt: a.endsAt } : null,
         holder: l ? l.seller : a ? a.seller : p.owner,
         rank: ranks.get(p.address) ?? pieces.length,
+        edition: editionOf(p),
       };
     });
 
@@ -764,6 +800,7 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
       verified: isVerified(info, profile),
       offers: offers.filter((o) => o.mint === mint),
       authority: m.authority,
+      creator: dropState && m.authority === dropAddress(mint) ? dropState.creator : m.authority,
       minted: Number(m.supply),
       items,
       traits: table,
@@ -775,6 +812,7 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
         floor: { THRU: floorIn("THRU"), THRUSD: floorIn("THRUSD") },
         volume: { THRU: volumeIn("THRU"), THRUSD: volumeIn("THRUSD") },
       },
+      drop,
     };
   });
 }
@@ -1012,5 +1050,147 @@ export function getCollectionOffers(): Promise<CollectionOfferView[]> {
     return rows
       .filter((r): r is CollectionOfferView => r !== null)
       .sort((a, b) => (a.currency !== b.currency ? (a.currency === "THRUSD" ? -1 : 1) : Number(BigInt(b.price) - BigInt(a.price))));
+  });
+}
+
+export type DropPhase = "upcoming" | "allowlist" | "public" | "sold-out" | "ended";
+
+export type DropView = {
+  address: string;
+  mint: string;
+  name: string | null;
+  verified: boolean;
+  about: string | null;
+  creator: string;
+  royaltyBps: number;
+  open: boolean;
+  phase: DropPhase;
+  currency: Currency;
+  price: string;
+  allowPrice: string;
+  walletLimit: number;
+  /** "0" for an open edition. */
+  supply: string;
+  minted: string;
+  startSlot: string;
+  publicSlot: string;
+  endSlot: string;
+  startsAt: number | null;
+  publicAt: number | null;
+  endsAt: number | null;
+  /** Whether there is an allowlist phase at all. */
+  hasAllowlist: boolean;
+  /** Every piece is the same artwork. */
+  edition: boolean;
+  uri: string;
+  firstId: string;
+  /** Mint receipts from an earlier drop of the same collection do not count against this one. */
+  openedSlot: string;
+  /** What the next piece will look like. */
+  preview: PieceMeta;
+  nextNumber: string;
+};
+
+function phaseOf(d: Drop, height: bigint | null): DropPhase {
+  if (d.supply && d.minted >= d.supply) return "sold-out";
+  if (!d.open) return "ended";
+  if (height === null) return "public";
+  if (d.endSlot && height > d.endSlot) return "ended";
+  if (height < d.startSlot) return "upcoming";
+  return height < d.publicSlot ? "allowlist" : "public";
+}
+
+async function dropView(address: string, d: Drop, c: Clock | null, height: string | null): Promise<DropView> {
+  const [profile, info, mintAcc] = await Promise.all([
+    getCollectionProfile(d.mint).catch(() => null),
+    getCollectionInfo(d.mint).catch(() => null),
+    account(d.mint),
+  ]);
+  const nextId = (mintAcc && decodeNftMint(mintAcc.data)?.nextId) ?? d.firstId + d.minted;
+  const preview = await resolveMeta(dropUri(d.uri, nextId + 1n));
+  return {
+    address,
+    mint: d.mint,
+    name: profile?.name ?? null,
+    verified: isVerified(info, profile),
+    about: info?.about || null,
+    creator: d.creator,
+    royaltyBps: profile?.royaltyBps ?? 0,
+    open: d.open,
+    phase: phaseOf(d, height ? BigInt(height) : null),
+    currency: d.currency,
+    price: d.price.toString(),
+    allowPrice: d.allowPrice.toString(),
+    walletLimit: d.walletLimit,
+    supply: d.supply.toString(),
+    minted: d.minted.toString(),
+    startSlot: d.startSlot.toString(),
+    publicSlot: d.publicSlot.toString(),
+    endSlot: d.endSlot.toString(),
+    startsAt: timeOf(c, d.startSlot),
+    publicAt: timeOf(c, d.publicSlot),
+    endsAt: d.endSlot ? timeOf(c, d.endSlot) : null,
+    hasAllowlist: d.publicSlot > d.startSlot,
+    edition: !d.uri.includes("{n}"),
+    uri: d.uri,
+    firstId: d.firstId.toString(),
+    openedSlot: d.openedSlot.toString(),
+    preview: profile?.name ? { ...preview, collection: profile.name } : preview,
+    nextNumber: (nextId + 1n).toString(),
+  };
+}
+
+/**
+ * A drop's phase turns on the exact height, so it is read fresh here rather
+ * than from the shared cache, which may answer with one a few minutes old.
+ */
+async function dropHeight(): Promise<string | null> {
+  const h = await retry(() => thru.blocks.getBlockHeight()).catch(() => null);
+  return h ? h.finalized.toString() : getHeight();
+}
+
+const PHASE_ORDER: Record<DropPhase, number> = { public: 0, allowlist: 1, upcoming: 2, "sold-out": 3, ended: 4 };
+
+/** Every drop the market has run, live ones first. */
+export function getDrops(): Promise<DropView[]> {
+  return cached("drops", 8_000, async () => {
+    const [addresses, c, height] = await Promise.all([addressesOwnedBy(PROGRAM.market, DROP_SIZE), clock(), dropHeight()]);
+    const rows = await pool(addresses, READS, async (address) => {
+      const acc = await account(address);
+      const d = acc && decodeDrop(acc.data);
+      return d ? dropView(address, d, c, height) : null;
+    });
+    return rows
+      .filter((r): r is DropView => r !== null)
+      .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase] || Number(BigInt(b.startSlot) - BigInt(a.startSlot)));
+  });
+}
+
+export type DropMint = { piece: Piece; at: number | null; price: string | null };
+
+export type DropDetail = DropView & {
+  /** Pieces minted in this drop, newest first. */
+  recent: DropMint[];
+  collectors: number;
+};
+
+export function getDrop(mint: string): Promise<DropDetail | null> {
+  return cached(`drop:${mint}`, 4_000, async () => {
+    const address = dropAddress(mint);
+    const [acc, c, height] = await Promise.all([raw(address), clock(), dropHeight()]);
+    const d = acc && acc.owner === PROGRAM.market ? decodeDrop(acc.data) : null;
+    if (!d) return null;
+    const [view, pieces, events] = await Promise.all([
+      dropView(address, d, c, height),
+      getCollectionPieces(mint),
+      marketEvents().catch(() => [] as MarketRow[]),
+    ]);
+    const minted = new Map(events.filter((e) => e.kind === "minted").map((e) => [e.nft, e]));
+    const ours = pieces.filter((p) => BigInt(p.id) >= d.firstId && BigInt(p.id) < d.firstId + d.minted).sort((a, b) => Number(BigInt(b.id) - BigInt(a.id)));
+    return {
+      ...view,
+      recent: ours.slice(0, 24).map((p) => ({ piece: p, at: minted.get(p.address)?.at ?? null, price: minted.get(p.address)?.price ?? null })),
+      collectors: new Set(ours.map((p) => p.owner)).size,
+    };
   });
 }

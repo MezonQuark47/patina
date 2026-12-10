@@ -22,6 +22,8 @@ export type Stakes = {
   leading: Set<string>;
   /** Pieces it has an open offer on. */
   offered: Set<string>;
+  /** Collections it created, drops included. */
+  created: Set<string>;
 };
 
 export function stakesOf(me: string, h: Holdings | null): Stakes {
@@ -33,11 +35,12 @@ export function stakesOf(me: string, h: Holdings | null): Stakes {
     ]),
     leading: new Set((h?.auctions ?? []).filter((a) => a.bidder === me).map((a) => a.nft)),
     offered: new Set((h?.offersMade ?? []).map((o) => o.nft)),
+    created: new Set((h?.collections ?? []).map((c) => c.address)),
   };
 }
 
 export const touches = (row: LiveRow, me: string, s: Stakes) =>
-  row.actor === me || s.own.has(row.nft) || s.leading.has(row.nft) || s.offered.has(row.nft);
+  row.actor === me || s.own.has(row.nft) || s.leading.has(row.nft) || s.offered.has(row.nft) || Boolean(row.piece && s.created.has(row.piece.mint));
 
 /**
  * Turns a market event into a notice for this wallet, or null when it is
@@ -67,6 +70,11 @@ export function noticeFor(row: LiveRow, me: string, s: Stakes, watched: Set<stri
       break;
     case "offered":
       if (s.own.has(row.nft)) return make(`Offer on ${name}`, `${short(row.actor)} offered ${price}.`, true);
+      break;
+    case "minted":
+      if (row.piece && s.created.has(row.piece.mint)) {
+        return make(`Minted from your drop: ${name}`, row.price === "0" ? `${short(row.actor)} minted it for free.` : `${short(row.actor)} paid ${price}.`);
+      }
       break;
   }
 

@@ -1,6 +1,6 @@
 # Patina
 
-An NFT market on [Thru](https://thru.org). Pieces are listed in THRU or THRUSD, held by a per-piece listing account while on sale, and settled in one transaction: payment to the seller, a 2.5% fee to the treasury, the creator's royalty, and the piece to the buyer. Anyone can also make an escrowed offer on any piece, listed or not, and owners can put a piece up for a timed auction instead of a fixed price.
+An NFT market on [Thru](https://thru.org). Pieces are listed in THRU or THRUSD, held by a per-piece listing account while on sale, and settled in one transaction: payment to the seller, a 2.5% fee to the treasury, the creator's royalty, and the piece to the buyer. Anyone can also make an escrowed offer on any piece, listed or not, and owners can put a piece up for a timed auction instead of a fixed price. Creators can sell new work through drops, which mint each piece to the collector who pays for it.
 
 Runs on **betanet**.
 
@@ -18,7 +18,7 @@ programs/market     C program for the Thru VM, plus its ABI
 programs/abi/vendor ABIs of the core programs we call (nft, token, wallet, eoa)
 app                 Next.js site: landing, market, piece pages, studio, vault
 app/src/chain       addresses, instruction encoders, account decoders, server reads
-app/scripts         betanet scripts: e2e run, demo seeding, config changes
+app/scripts         betanet scripts: e2e runs, demo seeding, config changes
 ```
 
 ## How a listing works
@@ -37,6 +37,17 @@ app/scripts         betanet scripts: e2e run, demo seeding, config changes
 - `set_verified` is the config admin's. It marks a collection verified and records its name at that moment; the site shows the badge only while the name still matches, and `set_info` clears the mark if any link changes. `npm run verify -- <mint> [--off]` grants or removes it once a request on the Get verified page has been checked.
 - `set_profile` stores a wallet's display name, bio, links and chosen profile picture (an NFT it holds) at `pda(market, sha256("patina.profile" || owner))`. Names are not unique, so the site always shows the address beside them.
 
+## Drops and editions
+
+- `set_drop` opens a drop at `pda(market, sha256("patina.drop" || mint))` and, in the same transaction, makes that account the collection's mint authority. Only the collection's authority can open one, and the collection needs an on-chain name first. The drop holds a price, an optional allowlist phase with its own price (`start_slot` to `public_slot`), an optional end slot, a supply cap (0 for an open edition, which must have an end), a per-wallet limit and a metadata URI in which every `{n}` becomes the piece's number in the collection. Without `{n}` every piece carries the same URI: an edition.
+- `mint_drop` checks the phase, the price and currency the buyer signed for, the allowlist, the supply and the buyer's limit, pays the creator less the market fee, then has the drop account call the NFT program's `mint_to` for the collection's next piece, owned by the buyer. Per-wallet counts live at `pda(market, sha256("patina.minted" || mint || buyer))` and reset when a new drop opens.
+- The terms can change with another `set_drop` until the first piece is minted, and are fixed after. Nobody can mint into the collection outside the drop while it runs, the creator included.
+- `close_drop` hands the mint authority back to the creator. The creator may close at any time; anyone may once the drop has ended or sold out, and the keeper does so on its passes.
+- `set_allowlist` writes the allowlist into `pda(market, sha256("patina.allow" || mint))` in chunks, up to 5,000 wallets. Buyers pass their position in the list, so the check is one comparison.
+- While a drop holds the mint authority, `set_collection` and `set_info` accept the drop's creator instead; the call lists the drop account so the program can read who that is.
+
+On the site, Create has a "Sell it as a drop" form (series or edition, price, supply or open edition, start, length, allowlist, per-wallet limit) and can also mint several copies of one work straight to the creator. Pieces that share a URI are numbered as an edition on their pages.
+
 ## Auctions
 
 - `create_auction` moves the piece into its auction account at `pda(market, sha256("patina.auction" || nft))`, with a reserve, a minimum raise (`step_bps`) and a length in slots (60 to 20,000,000).
@@ -51,7 +62,7 @@ Nobody other than the bidder, seller and creator should be able to stall an auct
 - THRU goes to the party's own account. If that account is gone or cannot take native transfers, it waits in the party's claim at `pda(market, sha256("patina.claim" || owner))` instead, and the vault page offers to withdraw it. An unpayable THRU royalty stays with the seller.
 - A collection's mint authority can move or burn any piece it issued, including one in escrow. If the piece leaves an auction before settlement, settling refunds the winning bid in full; a listing whose piece is gone can still be withdrawn.
 
-With `PATINA_KEEPER_KEY` (a hex private key) in `app/.env.local`, the running server settles closed auctions that hold a bid every twenty seconds, ten at a time; `src/instrumentation.ts` starts the loop and the key only pays for the transactions (and for opening a THRUSD account when a party has none). Unsold auctions are left to their sellers, so a flood of empty auctions cannot run the keeper's costs up. `npm run settle` runs one pass by hand. On a host without a long-running process, call that pass from a scheduled job instead.
+With `PATINA_KEEPER_KEY` (a hex private key) in `app/.env.local`, the running server closes finished drops and settles closed auctions that hold a bid every twenty seconds, ten at a time; `src/instrumentation.ts` starts the loop and the key only pays for the transactions (and for opening a THRUSD account when a party has none). Unsold auctions are left to their sellers, so a flood of empty auctions cannot run the keeper's costs up. `npm run settle` runs one pass by hand. On a host without a long-running process, call that pass from a scheduled job instead.
 
 ## Live updates and notices
 
@@ -126,7 +137,9 @@ npm run batch                   # the cart and bulk-tool builders, end to end
 npm run auctions                # auctions in both currencies, refunds, reverts, settlement
 npm run v3                      # 3.0: listing expiry, auction rules, details, verification, profiles, collection offers
 npm run verify -- <mint>        # grant the verified badge (admin key only); add --off to remove it
-npm run settle                  # one keeper pass: settle every auction past its close
+npm run drops                   # 3.1: drops with an allowlist, limits, selling out, open editions, and their reverts
+npm run seed:drops -- [wallet]  # demo drops in every state; extra wallets join the Night Ferry allowlist
+npm run settle                  # one keeper pass: close finished drops, settle every auction past its close
 npm run seed                    # adds two demo collections to the shelf
 npm run configure -- <mint> 250 # change the fee (admin key only)
 npm run migrate:usd -- <mint>   # report what moving the dollar side to <mint> touches; add --apply to do it
@@ -147,4 +160,5 @@ Escrowed offers can only be refunded in the mint the config currently names, so 
 - Auctions have been run end to end with script keys (`npm run auctions`, including the attacks above). A THRUSD bid from a passkey wallet has gone through; a THRU refund to an outbid passkey wallet goes through the same vault transfer as an offer refund and has not been seen yet.
 - The claim path (THRU held for a party whose account is gone) is in the program but has not run on chain: the scripts have no way to delete an EOA account to set it up.
 - Invalid piece and profile addresses render the not-found page with status 200, because the route's loading state has already streamed.
+- Minting from a drop has run end to end with script keys (`npm run drops`); from a passkey wallet it has not been tried yet. A run of several mints goes through one signing session, like the cart.
 - "Closes in" is a time estimate from slots; it is anchored on the market config's last write, so it drifts a little when the chain's pace changes.

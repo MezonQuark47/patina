@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { decodeNftMint } from "@/chain/accounts";
 import { nftAddress, nftMintAddress } from "@/chain/addresses";
@@ -9,12 +9,15 @@ import { nftInitializeMintIx, nftMintToIx } from "@/chain/instructions";
 import { plateUri } from "@/chain/metadata";
 import { explorer, PROGRAM } from "@/chain/network";
 import { LivePlate } from "@/components/plate/LivePlate";
+import { StepLabel } from "@/components/shell/StepLabel";
 import { short } from "@/lib/format";
+import { useBatch } from "@/wallet/batch";
 import { useHoldings } from "@/wallet/useHoldings";
 import { creationProof } from "@/wallet/trade";
 import { useSession, useTx, type TxState } from "@/wallet/useSession";
 import { CollectionDetails } from "./CollectionDetails";
 import { CollectionSettings } from "./CollectionSettings";
+import { LaunchDrop } from "./LaunchDrop";
 import s from "./Studio.module.css";
 
 const NAMES_KEY = "patina.collection-names";
@@ -60,11 +63,15 @@ function StatusLine({ state, idle }: { state: TxState; idle?: string }) {
   );
 }
 
-export function Studio({ usdMint }: { usdMint: string | null }) {
+/** A run of copies is one signing session; past this, open a drop instead. */
+const MAX_COPIES = 20;
+
+export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { msPerSlot: number } | null }) {
   const { address, thru, signIn } = useSession();
   const { data, reload } = useHoldings(address);
   const collectionTx = useTx();
   const castTx = useTx();
+  const copiesRun = useBatch();
 
   const [names, setNames] = useState<Record<string, string>>(() => (typeof window === "undefined" ? {} : readNames()));
   const [selected, setSelected] = useState<string | null>(null);
@@ -75,6 +82,16 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
   const [url, setUrl] = useState("");
   const [cast, setCast] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [purpose, setPurpose] = useState<"mint" | "drop">("mint");
+  const [copies, setCopies] = useState("1");
+
+  // /studio#drop opens straight on the drop form.
+  useEffect(() => {
+    const pick = () => window.location.hash === "#drop" && setPurpose("drop");
+    pick();
+    window.addEventListener("hashchange", pick);
+    return () => window.removeEventListener("hashchange", pick);
+  }, []);
 
   const collections = useMemo(
     () => (data?.collections ?? []).map((c) => ({ ...c, label: c.name ?? names[c.address] ?? `Collection ${short(c.address)}` })),
@@ -114,6 +131,38 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
       return;
     }
     setFormError(null);
+
+    const count = Math.min(MAX_COPIES, Math.max(1, Number(copies) || 1));
+    if (count > 1) {
+      const made: string[] = [];
+      const done = await copiesRun.run(
+        Array.from({ length: count }, (_, i) => ({
+          key: `copy-${i}`,
+          prepare: async () => {
+            // Each copy takes the next number, so read it right before signing.
+            const state = decodeNftMint((await thru.accounts.get(current.address)).data?.data ?? new Uint8Array());
+            if (!state) return "Could not read the collection.";
+            const nft = nftAddress(current.address, state.nextId);
+            made.push(nft);
+            return {
+              program: PROGRAM.nft,
+              readWrite: [current.address, nft, address],
+              stateUnits: 1,
+              label: `Mint copy ${i + 1} of ${count} of “${title.trim() || "Untitled"}”`,
+              build: async (at) => nftMintToIx(at, { mint: current.address, nft, owner: address, uri, flags: 3n, proof: await creationProof(thru, nft) }),
+            };
+          },
+        })),
+        `Mint ${count} copies of “${title.trim() || "Untitled"}” on Patina`,
+      );
+      if (done.length) {
+        setCast(made[0] ?? null);
+        setSeed(randomHex(12));
+        setTitle("");
+        await reload();
+      }
+      return;
+    }
 
     const mintAcc = await thru.accounts.get(current.address);
     const state = decodeNftMint(mintAcc.data?.data ?? new Uint8Array());
@@ -195,7 +244,16 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
           <span className={s.hint}>{mode === "plate" ? "Live preview · move your cursor over it" : "Preview"}</span>
         </div>
 
-        <div className={s.controls}>
+        <div className={s.controls} id="drop">
+          <div className={s.purpose} role="tablist" aria-label="What to do with it">
+            <button role="tab" aria-selected={purpose === "mint"} onClick={() => setPurpose("mint")}>
+              Mint to my wallet
+            </button>
+            <button role="tab" aria-selected={purpose === "drop"} onClick={() => setPurpose("drop")}>
+              Sell it as a drop
+            </button>
+          </div>
+
           <div className={s.tabs} role="tablist">
             <button role="tab" aria-selected={mode === "plate"} onClick={() => setMode("plate")}>
               Generative artwork
@@ -225,24 +283,70 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
             </label>
           )}
 
-          <p className={s.muted}>
-            Minting into <b>{current?.label ?? "—"}</b>. The NFT goes straight to your wallet and is transferable, so you can
-            list it right away.
-          </p>
+          {purpose === "drop" ? (
+            current ? (
+              <LaunchDrop
+                key={current.address}
+                collection={current}
+                artwork={{ mode, seed, title, url }}
+                usdMint={usdMint}
+                clock={clock}
+                onLaunched={reload}
+              />
+            ) : (
+              <p className={s.muted}>Create a collection first; a drop sells pieces of it.</p>
+            )
+          ) : current?.inDrop ? (
+            <div className={s.dropLive}>
+              <p className={s.muted}>
+                <b>{current.label}</b> is in a drop, which holds its mint key until it ends. New pieces come from the drop.
+              </p>
+              <Link href={`/drop/${current.address}`} className={s.view}>
+                Go to the drop →
+              </Link>
+            </div>
+          ) : (
+            <>
+              <label className={s.field}>
+                <span className={s.k}>Copies</span>
+                <input
+                  value={copies}
+                  onChange={(e) => setCopies(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                  inputMode="numeric"
+                  aria-describedby="copies-note"
+                />
+              </label>
+              <p className={s.muted} id="copies-note">
+                {Number(copies) > 1
+                  ? `${Math.min(MAX_COPIES, Number(copies))} copies of the same work, numbered as an edition. One approval covers them all.`
+                  : <>Minting into <b>{current?.label ?? "—"}</b>. The NFT goes straight to your wallet and you can list it right away.</>}
+              </p>
 
-          <button className={s.cast} onClick={castPiece} disabled={castTx.busy || !current || (mode === "url" && !url.trim())}>
-            Mint NFT
-          </button>
-          {formError && (
-            <p className={s.status} data-stage="error">
-              {formError}
-            </p>
-          )}
-          <StatusLine state={castTx.state} />
-          {cast && castTx.state.stage === "done" && (
-            <Link href={`/item/${cast}`} className={s.view}>
-              View your NFT and list it
-            </Link>
+              <button
+                className={s.cast}
+                onClick={castPiece}
+                disabled={castTx.busy || copiesRun.busy || !current || (mode === "url" && !url.trim())}
+              >
+                {Number(copies) > 1 ? `Mint ${Math.min(MAX_COPIES, Number(copies))} copies` : "Mint NFT"}
+              </button>
+              {formError && (
+                <p className={s.status} data-stage="error">
+                  {formError}
+                </p>
+              )}
+              <StatusLine state={castTx.state} />
+              {Object.entries(copiesRun.steps).map(([k, st]) => (
+                <p key={k} className={s.status}>
+                  <span>Copy {Number(k.slice(5)) + 1}</span>
+                  <StepLabel state={st} done="Minted" />
+                </p>
+              ))}
+              {cast && (castTx.state.stage === "done" || copiesRun.phase === "done") && (
+                <Link href={`/item/${cast}`} className={s.view}>
+                  View your NFT and list it
+                </Link>
+              )}
+            </>
           )}
         </div>
       </div>

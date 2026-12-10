@@ -20,6 +20,9 @@ static char const CLAIM_TAG[]      = "patina.claim";
 static char const INFO_TAG[]       = "patina.info";
 static char const PROFILE_TAG[]    = "patina.profile";
 static char const COFFER_TAG[]     = "patina.coffer";
+static char const DROP_TAG[]       = "patina.drop";
+static char const ALLOW_TAG[]      = "patina.allow";
+static char const MINTED_TAG[]     = "patina.minted";
 
 /* Layouts owned by other programs, taken from their published ABIs. */
 
@@ -57,6 +60,22 @@ typedef struct __attribute__(( packed )) {
   ushort dest_idx;
   ushort mint_idx;
 } nft_transfer_ix_t;
+
+typedef struct __attribute__(( packed )) {
+  uint   discriminant;
+  ushort mint_idx;
+  ushort nft_idx;
+  ushort owner_idx;
+  ulong  flags;
+  uchar  uri[ PATINA_URI_LEN ];
+  uchar  proof[ PATINA_MAX_MINT_PROOF ];
+} nft_mint_to_ix_t;
+
+typedef struct __attribute__(( packed )) {
+  uint        discriminant;
+  ushort      mint_idx;
+  tn_pubkey_t new_authority;
+} nft_set_authority_ix_t;
 
 typedef struct __attribute__(( packed )) {
   uchar  tag;
@@ -205,6 +224,8 @@ load_own( ushort idx, uchar type, ulong sz, ulong err ) {
 #define load_info( idx )    ( (patina_info_t *)load_own( idx, PATINA_ACCOUNT_INFO_V1, sizeof( patina_info_t ), PATINA_ERR_BAD_INFO ) )
 #define load_profile( idx ) ( (patina_profile_t *)load_own( idx, PATINA_ACCOUNT_PROFILE_V1, sizeof( patina_profile_t ), PATINA_ERR_BAD_PROFILE ) )
 #define load_coll_offer( idx ) ( (patina_coll_offer_t *)load_own( idx, PATINA_ACCOUNT_COLL_OFFER_V1, sizeof( patina_coll_offer_t ), PATINA_ERR_BAD_OFFER ) )
+#define load_drop( idx )    ( (patina_drop_t *)load_own( idx, PATINA_ACCOUNT_DROP_V1, sizeof( patina_drop_t ), PATINA_ERR_BAD_DROP ) )
+#define load_minted( idx )  ( (patina_minted_t *)load_own( idx, PATINA_ACCOUNT_MINTED_V1, sizeof( patina_minted_t ), PATINA_ERR_BAD_DROP ) )
 
 /* Listings opened before 3.0 are LISTING_V1, the same layout without an
    expiry. Both are read; giving an old one an expiry widens it in place. */
@@ -316,6 +337,33 @@ load_collection( ushort idx, tn_pubkey_t const * mint ) {
   check( is_derived( idx, seed ), PATINA_ERR_BAD_COLLECTION );
   if( !tsdk_account_exists( idx ) ) return NULL;
   return load_own( idx, PATINA_ACCOUNT_COLLECTION_V1, sizeof( patina_collection_t ), PATINA_ERR_BAD_COLLECTION );
+}
+
+static void
+drop_address( tn_pubkey_t const * mint, tn_pubkey_t * out ) {
+  uchar seed[ TN_SEED_SIZE ];
+  hashed_seed( DROP_TAG, sizeof( DROP_TAG ) - 1UL, mint, NULL, seed );
+  tsdk_create_program_defined_account_address( tsdk_get_current_program_acc_addr( ), 0U, seed, out );
+}
+
+/* Whether the collection's owner signed. While a drop runs the drop account
+   holds the mint authority, and the creator it records stands in for it; the
+   caller lists that drop account anywhere in the transaction. */
+static int
+creator_authorized( nft_mint_t const * mint, tn_pubkey_t const * mint_key ) {
+  if( tsdk_is_account_authorized_by_pubkey( &mint->mint_authority ) ) return 1;
+
+  tn_pubkey_t drop_key;
+  drop_address( mint_key, &drop_key );
+  if( !same_key( &mint->mint_authority, &drop_key ) ) return 0;
+
+  ulong cnt = tsdk_txn_account_cnt( tsdk_get_txn( ) );
+  for( ulong i = 0UL; i < cnt; i++ ) {
+    if( !same_key( addr_at( (ushort)i ), &drop_key ) ) continue;
+    patina_drop_t const * drop = load_drop( (ushort)i );
+    return tsdk_is_account_authorized_by_pubkey( &drop->creator );
+  }
+  return 0;
 }
 
 /* Where a party gets paid. THRU lands on the party's own account; THRUSD on
@@ -687,7 +735,7 @@ handle_set_collection( uchar const * data, ulong sz ) {
 
   patina_config_t const * cfg  = load_config( args->config_idx );
   nft_mint_t const *      mint = load_nft_mint( args->mint_idx );
-  check( tsdk_is_account_authorized_by_pubkey( &mint->mint_authority ), PATINA_ERR_UNAUTHORIZED );
+  check( creator_authorized( mint, addr_at( args->mint_idx ) ), PATINA_ERR_UNAUTHORIZED );
 
   /* THRUSD royalties need somewhere to land before a single sale can settle. */
   if( args->royalty_bps ) {
@@ -1143,7 +1191,7 @@ handle_set_info( uchar const * data, ulong sz ) {
   check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
 
   nft_mint_t const * mint = load_nft_mint( args->mint_idx );
-  check( tsdk_is_account_authorized_by_pubkey( &mint->mint_authority ), PATINA_ERR_UNAUTHORIZED );
+  check( creator_authorized( mint, addr_at( args->mint_idx ) ), PATINA_ERR_UNAUTHORIZED );
 
   uchar seed[ TN_SEED_SIZE ];
   hashed_seed( INFO_TAG, sizeof( INFO_TAG ) - 1UL, addr_at( args->mint_idx ), NULL, seed );
@@ -1391,6 +1439,313 @@ handle_accept_coll_offer( uchar const * data, ulong sz ) {
   tsdk_return( TSDK_SUCCESS );
 }
 
+/* ---- 3.1: drops ------------------------------------------------------------ */
+
+/* A template fits if every "{n}" can grow to the longest number. */
+static int
+uri_fits( uchar const * tmpl ) {
+  ulong len = 0UL;
+  ulong marks = 0UL;
+  while( len < PATINA_URI_LEN && tmpl[ len ] ) {
+    if( len + 2UL < PATINA_URI_LEN && tmpl[ len ] == '{' && tmpl[ len + 1UL ] == 'n' && tmpl[ len + 2UL ] == '}' ) marks++;
+    len++;
+  }
+  return len > 0UL && len + 17UL * marks <= PATINA_URI_LEN;
+}
+
+static void
+expand_uri( uchar const * tmpl, ulong number, uchar * out ) {
+  uchar digits[ 20 ];
+  ulong nd = 0UL;
+  do {
+    digits[ nd++ ] = (uchar)( '0' + number % 10UL );
+    number /= 10UL;
+  } while( number );
+
+  ulong o = 0UL;
+  ulong i = 0UL;
+  while( i < PATINA_URI_LEN && tmpl[ i ] ) {
+    if( i + 2UL < PATINA_URI_LEN && tmpl[ i ] == '{' && tmpl[ i + 1UL ] == 'n' && tmpl[ i + 2UL ] == '}' ) {
+      check( o + nd <= PATINA_URI_LEN, PATINA_ERR_BAD_DROP );
+      for( ulong k = nd; k > 0UL; k-- ) out[ o++ ] = digits[ k - 1UL ];
+      i += 3UL;
+    } else {
+      check( o < PATINA_URI_LEN, PATINA_ERR_BAD_DROP );
+      out[ o++ ] = tmpl[ i++ ];
+    }
+  }
+  while( o < PATINA_URI_LEN ) out[ o++ ] = 0U;
+}
+
+static void
+hand_authority( ushort nft_program_idx, ushort mint_idx, tn_pubkey_t const * to, ushort auth_idx ) {
+  nft_set_authority_ix_t ix = { .discriminant = 5U, .mint_idx = mint_idx, .new_authority = *to };
+  invoke( &ix, sizeof( ix ), nft_program_idx, auth_idx );
+}
+
+static void
+handle_set_drop( uchar const * data, ulong sz ) {
+  check( sz >= sizeof( patina_set_drop_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_set_drop_args_t const * args = (patina_set_drop_args_t const *)data;
+  check( sz == sizeof( patina_set_drop_args_t ) + args->proof_sz, PATINA_ERR_BAD_INSTRUCTION );
+
+  ushort const idxs[] = { args->config_idx, args->drop_idx, args->mint_idx, args->nft_program_idx,
+                          args->collection_idx, args->payout_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+  check( tsdk_is_program_at_idx( args->nft_program_idx, &NFT_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
+  check( args->currency == PATINA_CURRENCY_THRU || args->currency == PATINA_CURRENCY_THRUSD, PATINA_ERR_BAD_CURRENCY );
+
+  ulong now = now_slot( );
+  check( args->start_slot <= args->public_slot, PATINA_ERR_BAD_DROP );
+  check( !args->end_slot || ( args->end_slot > args->public_slot && args->end_slot > now ), PATINA_ERR_BAD_DROP );
+  check( args->supply <= PATINA_MAX_DROP_SUPPLY, PATINA_ERR_BAD_DROP );
+  check( args->supply || args->end_slot, PATINA_ERR_BAD_DROP );
+  check( uri_fits( args->uri ), PATINA_ERR_BAD_DROP );
+
+  patina_config_t const * cfg      = load_config( args->config_idx );
+  nft_mint_t const *      mint     = load_nft_mint( args->mint_idx );
+  tn_pubkey_t const *     mint_key = addr_at( args->mint_idx );
+
+  /* Collectors should know what they are minting into. */
+  patina_collection_t const * coll = load_collection( args->collection_idx, mint_key );
+  check( coll != NULL && coll->name[ 0 ] != 0U, PATINA_ERR_BAD_COLLECTION );
+
+  uchar seed[ TN_SEED_SIZE ];
+  hashed_seed( DROP_TAG, sizeof( DROP_TAG ) - 1UL, mint_key, NULL, seed );
+  check( is_derived( args->drop_idx, seed ), PATINA_ERR_BAD_DROP );
+
+  patina_drop_t * drop;
+  tn_pubkey_t     creator;
+  int             take = 1;
+  if( tsdk_account_exists( args->drop_idx ) ) {
+    drop = load_drop( args->drop_idx );
+    if( drop->state == PATINA_DROP_OPEN ) {
+      check( tsdk_is_account_authorized_by_pubkey( &drop->creator ), PATINA_ERR_UNAUTHORIZED );
+      check( drop->minted == 0UL, PATINA_ERR_DROP_LOCKED );
+      creator = drop->creator;
+      take    = 0;
+    } else {
+      check( tsdk_is_account_authorized_by_pubkey( &mint->mint_authority ), PATINA_ERR_UNAUTHORIZED );
+      creator = mint->mint_authority;
+    }
+    make_writable( args->drop_idx );
+  } else {
+    check( tsdk_is_account_authorized_by_pubkey( &mint->mint_authority ), PATINA_ERR_UNAUTHORIZED );
+    creator = mint->mint_authority;
+    drop    = create_account( args->drop_idx, seed, data + sizeof( *args ), args->proof_sz, sizeof( patina_drop_t ) );
+    drop->account_type = PATINA_ACCOUNT_DROP_V1;
+    drop->mint         = *mint_key;
+  }
+  check_recipient( args->currency, args->payout_idx, &creator, cfg );
+
+  drop->state        = PATINA_DROP_OPEN;
+  drop->currency     = args->currency;
+  drop->wallet_limit = args->wallet_limit;
+  drop->creator      = creator;
+  drop->payout       = *addr_at( args->payout_idx );
+  drop->price        = args->price;
+  drop->allow_price  = args->allow_price;
+  drop->start_slot   = args->start_slot;
+  drop->public_slot  = args->public_slot;
+  drop->end_slot     = args->end_slot;
+  drop->supply       = args->supply;
+  drop->minted       = 0UL;
+  drop->opened_slot  = now;
+  drop->first_id     = mint->next_id;
+  memcpy( drop->uri, args->uri, PATINA_URI_LEN );
+
+  if( take ) hand_authority( args->nft_program_idx, args->mint_idx, addr_at( args->drop_idx ), 0U );
+
+  emit( PATINA_EVENT_DROP_OPENED, args->currency, mint_key, &creator, args->price );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_close_drop( uchar const * data, ulong sz ) {
+  check( sz == sizeof( patina_close_drop_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_close_drop_args_t const * args = (patina_close_drop_args_t const *)data;
+
+  ushort const idxs[] = { args->drop_idx, args->mint_idx, args->nft_program_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+  check( tsdk_is_program_at_idx( args->nft_program_idx, &NFT_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
+
+  patina_drop_t * drop = load_drop( args->drop_idx );
+  check( drop->state == PATINA_DROP_OPEN, PATINA_ERR_BAD_DROP );
+  check( same_key( &drop->mint, addr_at( args->mint_idx ) ), PATINA_ERR_BAD_DROP );
+
+  int over = ( drop->end_slot && now_slot( ) > drop->end_slot ) || ( drop->supply && drop->minted >= drop->supply );
+  check( over || tsdk_is_account_authorized_by_pubkey( &drop->creator ), PATINA_ERR_UNAUTHORIZED );
+
+  make_writable( args->drop_idx );
+  drop->state = PATINA_DROP_CLOSED;
+
+  nft_mint_t const * mint = load_nft_mint( args->mint_idx );
+  if( same_key( &mint->mint_authority, addr_at( args->drop_idx ) ) ) {
+    hand_authority( args->nft_program_idx, args->mint_idx, &drop->creator, args->drop_idx );
+  }
+
+  emit( PATINA_EVENT_DROP_CLOSED, drop->currency, &drop->mint, &drop->creator, drop->minted );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static int
+on_allowlist( ushort idx, tn_pubkey_t const * mint, tn_pubkey_t const * buyer, uint pos ) {
+  uchar seed[ TN_SEED_SIZE ];
+  hashed_seed( ALLOW_TAG, sizeof( ALLOW_TAG ) - 1UL, mint, NULL, seed );
+  if( !is_derived( idx, seed ) || !tsdk_account_exists( idx ) || !tsdk_is_account_owned_by_current_program( idx ) ) return 0;
+
+  tsdk_account_meta_t const * meta = tsdk_get_account_meta( idx );
+  uchar const *               data = tsdk_get_account_data_ptr( idx );
+  if( !tsdk_account_is_at_least( data, meta->data_sz, PATINA_ACCOUNT_ALLOWLIST_V1, sizeof( patina_allowlist_t ) ) ) return 0;
+
+  patina_allowlist_t const * list = (patina_allowlist_t const *)data;
+  if( pos >= list->count ) return 0;
+  if( meta->data_sz < sizeof( patina_allowlist_t ) + (ulong)list->count * sizeof( tn_pubkey_t ) ) return 0;
+  return same_key( data + sizeof( patina_allowlist_t ) + (ulong)pos * sizeof( tn_pubkey_t ), buyer );
+}
+
+/* Counts one more mint against the buyer's limit in this drop. */
+static void
+count_mint( ushort idx, patina_drop_t const * drop, tn_pubkey_t const * buyer, uchar const * proof, ulong proof_sz ) {
+  uchar seed[ TN_SEED_SIZE ];
+  hashed_seed( MINTED_TAG, sizeof( MINTED_TAG ) - 1UL, &drop->mint, buyer, seed );
+  check( is_derived( idx, seed ), PATINA_ERR_BAD_DROP );
+
+  patina_minted_t * receipt;
+  if( tsdk_account_exists( idx ) ) {
+    receipt = load_minted( idx );
+    make_writable( idx );
+  } else {
+    check( proof_sz > 0UL, PATINA_ERR_BAD_DROP );
+    receipt = create_account( idx, seed, proof, proof_sz, sizeof( patina_minted_t ) );
+    receipt->account_type = PATINA_ACCOUNT_MINTED_V1;
+    receipt->mint         = drop->mint;
+    receipt->buyer        = *buyer;
+    receipt->opened_slot  = drop->opened_slot;
+    receipt->count        = 0UL;
+  }
+
+  /* A count from an earlier drop of the same collection does not carry over. */
+  if( receipt->opened_slot != drop->opened_slot ) {
+    receipt->opened_slot = drop->opened_slot;
+    receipt->count       = 0UL;
+  }
+  check( receipt->count < drop->wallet_limit, PATINA_ERR_WALLET_LIMIT );
+  receipt->count += 1UL;
+}
+
+static void
+handle_mint_drop( uchar const * data, ulong sz ) {
+  check( sz >= sizeof( patina_mint_drop_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_mint_drop_args_t const * args = (patina_mint_drop_args_t const *)data;
+  check( sz == sizeof( patina_mint_drop_args_t ) + args->proof_sz, PATINA_ERR_BAD_INSTRUCTION );
+  check( args->nft_proof_sz <= args->proof_sz && args->nft_proof_sz <= PATINA_MAX_MINT_PROOF, PATINA_ERR_BAD_INSTRUCTION );
+
+  ushort const idxs[] = { args->config_idx, args->drop_idx, args->mint_idx, args->nft_idx, args->nft_program_idx,
+                          args->buyer_idx, args->pay_from_idx, args->pay_program_idx, args->payout_idx,
+                          args->treasury_idx, args->allowlist_idx, args->receipt_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+  check( tsdk_is_program_at_idx( args->nft_program_idx, &NFT_PROGRAM ), PATINA_ERR_BAD_PROGRAM );
+
+  patina_config_t const * cfg  = load_config( args->config_idx );
+  patina_drop_t *         drop = load_drop( args->drop_idx );
+  check( drop->state == PATINA_DROP_OPEN, PATINA_ERR_BAD_DROP );
+  check( same_key( &drop->mint, addr_at( args->mint_idx ) ), PATINA_ERR_BAD_DROP );
+
+  ulong now = now_slot( );
+  check( now >= drop->start_slot, PATINA_ERR_DROP_NOT_STARTED );
+  check( !drop->end_slot || now <= drop->end_slot, PATINA_ERR_DROP_ENDED );
+  check( !drop->supply || drop->minted < drop->supply, PATINA_ERR_SOLD_OUT );
+
+  tn_pubkey_t const * buyer = addr_at( args->buyer_idx );
+  check( tsdk_is_account_authorized_by_idx( args->buyer_idx ), PATINA_ERR_UNAUTHORIZED );
+
+  /* The buyer signs for the price of the phase they think they are in. */
+  int   early = now < drop->public_slot;
+  ulong price = early ? drop->allow_price : drop->price;
+  check( args->price == price && args->currency == drop->currency, PATINA_ERR_PRICE_CHANGED );
+  if( early ) check( on_allowlist( args->allowlist_idx, &drop->mint, buyer, args->allow_pos ), PATINA_ERR_NOT_ALLOWED );
+
+  uchar const * proof = data + sizeof( *args );
+  if( drop->wallet_limit ) {
+    count_mint( args->receipt_idx, drop, buyer, proof + args->nft_proof_sz, args->proof_sz - args->nft_proof_sz );
+  }
+
+  if( price ) {
+    check_payer( drop->currency, args->pay_from_idx, buyer, cfg );
+    check_recipient( drop->currency, args->payout_idx, &drop->creator, cfg );
+    check_treasury( drop->currency, args->treasury_idx, cfg );
+    ulong fee = share_of( price, cfg->fee_bps );
+    pay( drop->currency, args->pay_program_idx, args->pay_from_idx, args->payout_idx, price - fee );
+    pay( drop->currency, args->pay_program_idx, args->pay_from_idx, args->treasury_idx, fee );
+  }
+
+  nft_mint_t const * mint = load_nft_mint( args->mint_idx );
+  nft_mint_to_ix_t   ix;
+  ix.discriminant = 1U;
+  ix.mint_idx     = args->mint_idx;
+  ix.nft_idx      = args->nft_idx;
+  ix.owner_idx    = args->buyer_idx;
+  ix.flags        = 3UL;
+  expand_uri( drop->uri, mint->next_id + 1UL, ix.uri );
+  memcpy( ix.proof, proof, args->nft_proof_sz );
+
+  make_writable( args->drop_idx );
+  drop->minted += 1UL;
+
+  invoke( &ix, sizeof( ix ) - PATINA_MAX_MINT_PROOF + args->nft_proof_sz, args->nft_program_idx, args->drop_idx );
+
+  emit( PATINA_EVENT_MINTED, drop->currency, addr_at( args->nft_idx ), buyer, price );
+  tsdk_return( TSDK_SUCCESS );
+}
+
+static void
+handle_set_allowlist( uchar const * data, ulong sz ) {
+  check( sz >= sizeof( patina_set_allowlist_args_t ), PATINA_ERR_BAD_INSTRUCTION );
+  patina_set_allowlist_args_t const * args = (patina_set_allowlist_args_t const *)data;
+  check( sz == sizeof( patina_set_allowlist_args_t ) + args->data_sz, PATINA_ERR_BAD_INSTRUCTION );
+  check( args->proof_sz <= args->data_sz && ( args->data_sz - args->proof_sz ) % sizeof( tn_pubkey_t ) == 0UL,
+         PATINA_ERR_BAD_INSTRUCTION );
+
+  ushort const idxs[] = { args->drop_idx, args->allowlist_idx };
+  check_indices( idxs, sizeof( idxs ) / sizeof( idxs[ 0 ] ) );
+
+  ulong n = ( args->data_sz - args->proof_sz ) / sizeof( tn_pubkey_t );
+  check( args->total <= PATINA_MAX_ALLOWLIST && args->offset <= args->total && n <= args->total - args->offset,
+         PATINA_ERR_BAD_ALLOWLIST );
+
+  patina_drop_t const * drop = load_drop( args->drop_idx );
+  check( tsdk_is_account_authorized_by_pubkey( &drop->creator ), PATINA_ERR_UNAUTHORIZED );
+
+  uchar seed[ TN_SEED_SIZE ];
+  hashed_seed( ALLOW_TAG, sizeof( ALLOW_TAG ) - 1UL, &drop->mint, NULL, seed );
+  check( is_derived( args->allowlist_idx, seed ), PATINA_ERR_BAD_ALLOWLIST );
+
+  ushort        idx     = args->allowlist_idx;
+  uchar const * payload = data + sizeof( *args );
+  ulong         want    = sizeof( patina_allowlist_t ) + (ulong)args->total * sizeof( tn_pubkey_t );
+  if( tsdk_account_exists( idx ) ) {
+    tsdk_account_meta_t const * meta = tsdk_get_account_meta( idx );
+    check( tsdk_is_account_owned_by_current_program( idx ) &&
+           tsdk_account_is_at_least( tsdk_get_account_data_ptr( idx ), meta->data_sz, PATINA_ACCOUNT_ALLOWLIST_V1, sizeof( patina_allowlist_t ) ),
+           PATINA_ERR_BAD_ALLOWLIST );
+    make_writable( idx );
+    if( meta->data_sz != want ) check( tsys_account_resize( idx, want ) == TSDK_SUCCESS, PATINA_ERR_ACCOUNT_WRITE );
+  } else {
+    check( args->proof_sz > 0U, PATINA_ERR_BAD_ALLOWLIST );
+    patina_allowlist_t * fresh = create_account( idx, seed, payload, args->proof_sz, want );
+    fresh->account_type = PATINA_ACCOUNT_ALLOWLIST_V1;
+    fresh->mint         = drop->mint;
+  }
+
+  uchar *              raw  = tsdk_get_account_data_ptr( idx );
+  patina_allowlist_t * list = (patina_allowlist_t *)raw;
+  list->count = args->total;
+  memcpy( raw + sizeof( patina_allowlist_t ) + (ulong)args->offset * sizeof( tn_pubkey_t ), payload + args->proof_sz,
+          n * sizeof( tn_pubkey_t ) );
+  tsdk_return( TSDK_SUCCESS );
+}
+
 /* The VM hands every frame its own instruction bytes in a0/a1. Reading them
    from the transaction instead would break as soon as the wallet program
    invokes us, since the transaction body then holds the wallet's payload. */
@@ -1420,6 +1775,10 @@ start( uchar const * data, ulong sz ) {
     case PATINA_IX_MAKE_COLL_OFFER:   handle_make_coll_offer( data, sz );   break;
     case PATINA_IX_CANCEL_COLL_OFFER: handle_cancel_coll_offer( data, sz ); break;
     case PATINA_IX_ACCEPT_COLL_OFFER: handle_accept_coll_offer( data, sz ); break;
+    case PATINA_IX_SET_DROP:          handle_set_drop( data, sz );          break;
+    case PATINA_IX_CLOSE_DROP:        handle_close_drop( data, sz );        break;
+    case PATINA_IX_MINT_DROP:         handle_mint_drop( data, sz );         break;
+    case PATINA_IX_SET_ALLOWLIST:     handle_set_allowlist( data, sz );     break;
     default: break;
   }
   tsdk_revert( PATINA_ERR_BAD_INSTRUCTION );

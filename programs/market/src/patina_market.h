@@ -24,6 +24,10 @@
 #define PATINA_IX_MAKE_COLL_OFFER   (18)
 #define PATINA_IX_CANCEL_COLL_OFFER (19)
 #define PATINA_IX_ACCEPT_COLL_OFFER (20)
+#define PATINA_IX_SET_DROP          (21)
+#define PATINA_IX_CLOSE_DROP        (22)
+#define PATINA_IX_MINT_DROP         (23)
+#define PATINA_IX_SET_ALLOWLIST     (24)
 
 #define PATINA_CURRENCY_THRU   ((uchar)0)
 #define PATINA_CURRENCY_THRUSD ((uchar)1)
@@ -40,6 +44,9 @@
 #define PATINA_ACCOUNT_INFO_V1       ((uchar)9)
 #define PATINA_ACCOUNT_PROFILE_V1    ((uchar)10)
 #define PATINA_ACCOUNT_COLL_OFFER_V1 ((uchar)11)
+#define PATINA_ACCOUNT_DROP_V1       ((uchar)12)
+#define PATINA_ACCOUNT_ALLOWLIST_V1  ((uchar)13)
+#define PATINA_ACCOUNT_MINTED_V1     ((uchar)14)
 
 #define PATINA_LISTING_CLOSED ((uchar)0)
 #define PATINA_LISTING_OPEN   ((uchar)1)
@@ -49,6 +56,9 @@
 
 #define PATINA_AUCTION_CLOSED ((uchar)0)
 #define PATINA_AUCTION_OPEN   ((uchar)1)
+
+#define PATINA_DROP_CLOSED ((uchar)0)
+#define PATINA_DROP_OPEN   ((uchar)1)
 
 /* Bounds on how long bidding runs, and how far a late bid pushes the end out. */
 #define PATINA_MIN_AUCTION_SLOTS    (60UL)
@@ -61,6 +71,12 @@
 
 /* A collection offer can buy at most this many pieces. */
 #define PATINA_MAX_OFFER_QTY        (50UL)
+
+/* Drops: the most one drop can mint, and the longest allowlist it can carry. */
+#define PATINA_MAX_DROP_SUPPLY      (100000UL)
+#define PATINA_MAX_ALLOWLIST        (5000UL)
+/* Room for the creation proof of a piece minted in a drop; real ones are about 100 bytes. */
+#define PATINA_MAX_MINT_PROOF       (640UL)
 
 #define PATINA_EVENT_LISTED          ((uchar)1)
 #define PATINA_EVENT_REPRICED        ((uchar)2)
@@ -76,6 +92,9 @@
 #define PATINA_EVENT_COLL_OFFER_MADE      ((uchar)12)
 #define PATINA_EVENT_COLL_OFFER_WITHDRAWN ((uchar)13)
 #define PATINA_EVENT_VERIFIED             ((uchar)14)
+#define PATINA_EVENT_DROP_OPENED          ((uchar)15)
+#define PATINA_EVENT_MINTED               ((uchar)16)
+#define PATINA_EVENT_DROP_CLOSED          ((uchar)17)
 
 #define PATINA_MAX_FEE_BPS     ((ushort)1000)
 #define PATINA_MAX_ROYALTY_BPS ((ushort)1000)
@@ -86,6 +105,7 @@
 #define PATINA_DISCORD_LEN     (48UL)
 #define PATINA_PROFILE_NAME_LEN (32UL)
 #define PATINA_BIO_LEN         (160UL)
+#define PATINA_URI_LEN         (256UL)
 
 #define PATINA_ERR_BAD_INSTRUCTION   (0x7001UL)
 #define PATINA_ERR_BAD_ACCOUNT_INDEX (0x7002UL)
@@ -122,6 +142,14 @@
 #define PATINA_ERR_BAD_INFO          (0x7021UL)
 #define PATINA_ERR_BAD_PROFILE       (0x7022UL)
 #define PATINA_ERR_BAD_QUANTITY      (0x7023UL)
+#define PATINA_ERR_BAD_DROP          (0x7024UL)
+#define PATINA_ERR_DROP_NOT_STARTED  (0x7025UL)
+#define PATINA_ERR_DROP_ENDED        (0x7026UL)
+#define PATINA_ERR_SOLD_OUT          (0x7027UL)
+#define PATINA_ERR_NOT_ALLOWED       (0x7028UL)
+#define PATINA_ERR_WALLET_LIMIT      (0x7029UL)
+#define PATINA_ERR_DROP_LOCKED       (0x702AUL)
+#define PATINA_ERR_BAD_ALLOWLIST     (0x702BUL)
 
 typedef struct __attribute__(( packed )) {
   uchar       account_type;
@@ -198,6 +226,51 @@ typedef struct __attribute__(( packed )) {
   ulong       created_slot;
   ulong       expiry_slot;
 } patina_coll_offer_t;
+
+/* A primary sale. While it is open this account holds the collection's mint
+   authority, so pieces only come into being through mint_drop, on the terms
+   below; closing hands the authority back to creator. Pieces get uri with
+   every "{n}" replaced by their number in the collection, counting from 1.
+   The terms can change until the first piece is minted and are fixed after.
+   Address: pda(market, sha256("patina.drop" || mint)). */
+typedef struct __attribute__(( packed )) {
+  uchar       account_type;
+  uchar       state;
+  uchar       currency;
+  ushort      wallet_limit;   /* 0: no limit */
+  tn_pubkey_t mint;
+  tn_pubkey_t creator;
+  tn_pubkey_t payout;
+  ulong       price;
+  ulong       allow_price;    /* what the allowlist pays before public_slot */
+  ulong       start_slot;
+  ulong       public_slot;    /* equal to start_slot when there is no allowlist phase */
+  ulong       end_slot;       /* 0: runs until sold out */
+  ulong       supply;         /* 0: open edition, which needs an end_slot */
+  ulong       minted;
+  ulong       opened_slot;
+  ulong       first_id;
+  uchar       uri[ PATINA_URI_LEN ];
+} patina_drop_t;
+
+/* The wallets that may mint during a drop's allowlist phase: count addresses
+   follow this header. Address: pda(market, sha256("patina.allow" || mint)). */
+typedef struct __attribute__(( packed )) {
+  uchar       account_type;
+  tn_pubkey_t mint;
+  uint        count;
+} patina_allowlist_t;
+
+/* How many pieces a wallet has minted in the drop opened at opened_slot; only
+   kept for drops with a wallet limit. Address:
+   pda(market, sha256("patina.minted" || mint || buyer)). */
+typedef struct __attribute__(( packed )) {
+  uchar       account_type;
+  tn_pubkey_t mint;
+  tn_pubkey_t buyer;
+  ulong       opened_slot;
+  ulong       count;
+} patina_minted_t;
 
 /* Set by whoever holds the collection's mint authority. */
 typedef struct __attribute__(( packed )) {
@@ -559,5 +632,74 @@ typedef struct __attribute__(( packed )) {
   ushort token_program_idx;
   ulong  price;
 } patina_accept_coll_offer_args_t;
+
+/* Opens a drop, or changes one nobody has minted from yet. payout is where
+   the creator wants to be paid: themselves for THRU, a THRUSD account they
+   own for THRUSD. The collection needs a name before it can drop. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  uchar  currency;
+  ushort config_idx;
+  ushort drop_idx;
+  ushort mint_idx;
+  ushort nft_program_idx;
+  ushort collection_idx;
+  ushort payout_idx;
+  ushort wallet_limit;
+  ulong  price;
+  ulong  allow_price;
+  ulong  start_slot;
+  ulong  public_slot;
+  ulong  end_slot;
+  ulong  supply;
+  uchar  uri[ PATINA_URI_LEN ];
+  uint   proof_sz;
+} patina_set_drop_args_t;
+
+/* The creator may close a drop at any time; anyone may once it has ended or sold out. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  ushort drop_idx;
+  ushort mint_idx;
+  ushort nft_program_idx;
+} patina_close_drop_args_t;
+
+/* nft is the piece about to be minted, pda(nft, sha256(mint || next_id)).
+   allowlist is read only before public_slot, at allow_pos; receipt is only
+   touched when the drop limits mints per wallet. proof holds the piece's
+   creation proof (nft_proof_sz bytes), then the receipt's if it is new. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  uchar  currency;
+  ushort config_idx;
+  ushort drop_idx;
+  ushort mint_idx;
+  ushort nft_idx;
+  ushort nft_program_idx;
+  ushort buyer_idx;
+  ushort pay_from_idx;
+  ushort pay_program_idx;
+  ushort payout_idx;
+  ushort treasury_idx;
+  ushort allowlist_idx;
+  ushort receipt_idx;
+  uint   allow_pos;
+  ulong  price;
+  uint   nft_proof_sz;
+  uint   proof_sz;
+} patina_mint_drop_args_t;
+
+/* Writes addresses offset .. offset + n - 1 of a list total long, resizing
+   it to total. data holds the creation proof (proof_sz bytes) when the list is
+   new, then the n addresses. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  ushort drop_idx;
+  ushort allowlist_idx;
+  uint   total;
+  uint   offset;
+  uint   proof_sz;
+  uint   data_sz;
+} patina_set_allowlist_args_t;
 
 #endif /* PATINA_MARKET_H */

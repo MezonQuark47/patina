@@ -110,3 +110,14 @@ export function parseJsonDocument(text: string): PieceMeta {
     return emptyMeta;
   }
 }
+
+/**
+ * A drop's URI for generated plates. Numbered, every piece gets its own plate
+ * and its number in the name; otherwise every piece is the same edition.
+ */
+export function plateTemplate(seed: string, name: string, collection: string, numbered: boolean) {
+  const qs = new URLSearchParams({ n: numbered ? `${name} #{n}` : name, c: collection }).toString().replaceAll("%7Bn%7D", "{n}");
+  const uri = `patina:plate/${seed}${numbered ? "{n}" : ""}?${qs}`;
+  if (new TextEncoder().encode(uri).length + (numbered ? 34 : 0) > 256) throw new Error("Name and collection are too long to fit on-chain");
+  return uri;
+}

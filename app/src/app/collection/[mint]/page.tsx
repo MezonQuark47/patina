@@ -6,6 +6,7 @@ import { getCollectionAnalytics, similarCollections } from "@/chain/explore";
 import { explorer } from "@/chain/network";
 import { getActivity, getChainClock, getCollection, getConfig, getVault } from "@/chain/server";
 import { MakeCollectionOffer } from "@/components/collection/CollectionOffers";
+import { currentPrice, PhaseChip, priceLabel, Progress } from "@/components/drop/DropCard";
 import { CollectionView } from "@/components/collection/CollectionView";
 import { Follow } from "@/components/collection/Follow";
 import { Artwork } from "@/components/piece/Artwork";
@@ -50,6 +51,7 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
   const listedShare = detail.items.length ? Math.round((stats.listed / detail.items.length) * 100) : 0;
   const ownerShare = detail.items.length ? Math.round((stats.owners / detail.items.length) * 100) : 0;
   const royalty = detail.profile?.royaltyBps ?? 0;
+  const drop = detail.drop && detail.drop.open && detail.drop.phase !== "sold-out" && detail.drop.phase !== "ended" ? detail.drop : null;
 
   return (
     <>
@@ -67,9 +69,9 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
                 {detail.verified && <Verified size={30} title="Verified by Patina" />}
               </h1>
               <p className={s.by}>
-                <Link href={`/u/${detail.authority}`}>
-                  <Avatar address={detail.authority} size={22} />
-                  By <b>{short(detail.authority)}</b>
+                <Link href={`/u/${detail.creator}`}>
+                  <Avatar address={detail.creator} size={22} />
+                  By <b>{short(detail.creator)}</b>
                 </Link>
               </p>
             </div>
@@ -80,6 +82,19 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
             </div>
           </div>
         </header>
+
+        {drop && (
+          <Link href={`/drop/${mint}`} className={s.dropBand}>
+            <PhaseChip drop={drop} inline />
+            <span className={s.dropText}>
+              <b>{drop.edition ? "Edition drop" : "Drop"}</b> · {priceLabel(currentPrice(drop), drop.currency)}
+            </span>
+            <span className={s.dropBar}>
+              <Progress drop={drop} />
+            </span>
+            <span className={s.dropGo}>{drop.phase === "upcoming" ? "See the drop" : "Mint"} →</span>
+          </Link>
+        )}
 
         {(info?.about || info?.website || info?.x || info?.discord) && (
           <section className={s.about}>

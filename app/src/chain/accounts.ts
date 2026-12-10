@@ -19,6 +19,11 @@ class Reader {
     this.at += 2;
     return v;
   }
+  u32() {
+    const v = this.view.getUint32(this.at, true);
+    this.at += 4;
+    return v;
+  }
   u64() {
     const v = this.view.getBigUint64(this.at, true);
     this.at += 8;
@@ -374,3 +379,68 @@ export function decodeCollectionOffer(data: Uint8Array): CollectionOffer | null 
     expirySlot: r.u64(),
   };
 }
+
+export const DROP_SIZE = 429;
+export const ALLOWLIST_HEADER = 37;
+export const MINT_RECEIPT_SIZE = 81;
+
+export type Drop = {
+  open: boolean;
+  currency: Currency;
+  /** Most pieces one wallet may mint; 0 for no limit. */
+  walletLimit: number;
+  mint: string;
+  creator: string;
+  payout: string;
+  price: bigint;
+  allowPrice: bigint;
+  startSlot: bigint;
+  /** Equal to startSlot when the drop has no allowlist phase. */
+  publicSlot: bigint;
+  /** 0 when the drop runs until it sells out. */
+  endSlot: bigint;
+  /** 0 for an open edition. */
+  supply: bigint;
+  minted: bigint;
+  openedSlot: bigint;
+  firstId: bigint;
+  /** Every "{n}" becomes the piece's number in the collection. */
+  uri: string;
+};
+
+export function decodeDrop(data: Uint8Array): Drop | null {
+  if (data.length !== DROP_SIZE || data[0] !== 12) return null;
+  const r = new Reader(data);
+  r.u8();
+  const open = r.u8() === 1;
+  const currency = CURRENCY_BY_CODE[r.u8()] ?? "THRU";
+  const walletLimit = r.u16();
+  const mint = r.key();
+  const creator = r.key();
+  const payout = r.key();
+  const [price, allowPrice, startSlot, publicSlot, endSlot, supply, minted, openedSlot, firstId] = Array.from({ length: 9 }, () => r.u64());
+  const raw = r.raw(256);
+  const end = raw.indexOf(0);
+  const uri = new TextDecoder().decode(end === -1 ? raw : raw.subarray(0, end));
+  return { open, currency, walletLimit, mint, creator, payout, price, allowPrice, startSlot, publicSlot, endSlot, supply, minted, openedSlot, firstId, uri };
+}
+
+export function decodeAllowlist(data: Uint8Array): { mint: string; addresses: string[] } | null {
+  if (data.length < ALLOWLIST_HEADER || data[0] !== 13) return null;
+  const r = new Reader(data);
+  r.u8();
+  const mint = r.key();
+  const count = r.u32();
+  if (data.length < ALLOWLIST_HEADER + count * 32) return null;
+  return { mint, addresses: Array.from({ length: count }, () => r.key()) };
+}
+
+export function decodeMintReceipt(data: Uint8Array): { mint: string; buyer: string; openedSlot: bigint; count: bigint } | null {
+  if (data.length !== MINT_RECEIPT_SIZE || data[0] !== 14) return null;
+  const r = new Reader(data);
+  r.u8();
+  return { mint: r.key(), buyer: r.key(), openedSlot: r.u64(), count: r.u64() };
+}
+
+/** The piece's metadata URI as the drop will write it. */
+export const dropUri = (template: string, number: bigint) => template.replaceAll("{n}", number.toString());

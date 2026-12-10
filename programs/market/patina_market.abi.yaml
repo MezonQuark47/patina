@@ -2,8 +2,8 @@ abi:
   package: "patina.market"
   name: "Patina Market"
   abi-version: 1
-  package-version: "3.0.0"
-  description: "Fixed-price NFT listings with optional expiry, escrowed offers on single pieces and whole collections, and timed auctions settled in THRU or THRUSD, with creator royalties. Collections publish a description and links, wallets a public profile, and the config admin marks checked collections as verified. Listed and auctioned NFTs are held by their listing or auction account; offer and bid money waits in the market vault."
+  package-version: "3.1.0"
+  description: "Fixed-price NFT listings with optional expiry, escrowed offers on single pieces and whole collections, and timed auctions settled in THRU or THRUSD, with creator royalties. Collections publish a description and links, wallets a public profile, and the config admin marks checked collections as verified. Creators run drops: while one is open the drop account holds the collection's mint authority and mints pieces to buyers at the drop's price, with an optional allowlist phase, per-wallet limit, supply cap or end date, then hands the authority back. Listed and auctioned NFTs are held by their listing or auction account; offer and bid money waits in the market vault."
   imports: []
   options:
     program-metadata:
@@ -149,6 +149,26 @@ types:
                     variant-type:
                       type-ref:
                         name: "AcceptCollectionOfferArgs"
+                  - name: "set_drop"
+                    tag-value: 21
+                    variant-type:
+                      type-ref:
+                        name: "SetDropArgs"
+                  - name: "close_drop"
+                    tag-value: 22
+                    variant-type:
+                      type-ref:
+                        name: "CloseDropArgs"
+                  - name: "mint_drop"
+                    tag-value: 23
+                    variant-type:
+                      type-ref:
+                        name: "MintDropArgs"
+                  - name: "set_allowlist"
+                    tag-value: 24
+                    variant-type:
+                      type-ref:
+                        name: "SetAllowlistArgs"
 
   - name: "ConfigureArgs"
     kind:
@@ -1001,6 +1021,189 @@ types:
             field-type:
               primitive: u64
 
+  # Opens a drop, or changes one nobody has minted from yet. Every "{n}" in uri becomes the piece's number.
+  - name: "SetDropArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "drop_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_program_idx"
+            field-type:
+              primitive: u16
+          - name: "collection_idx"
+            field-type:
+              primitive: u16
+          - name: "payout_idx"
+            field-type:
+              primitive: u16
+          - name: "wallet_limit"
+            field-type:
+              primitive: u16
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "allow_price"
+            field-type:
+              primitive: u64
+          - name: "start_slot"
+            field-type:
+              primitive: u64
+          - name: "public_slot"
+            field-type:
+              primitive: u64
+          - name: "end_slot"
+            field-type:
+              primitive: u64
+          - name: "supply"
+            field-type:
+              primitive: u64
+          - name: "uri"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 256
+                element-type:
+                  primitive: u8
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  # The creator any time; anyone once the drop has ended or sold out. The mint authority goes back to the creator.
+  - name: "CloseDropArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "drop_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_program_idx"
+            field-type:
+              primitive: u16
+
+  # proof is the new piece's creation proof (nft_proof_sz bytes), then the mint receipt's when one is opened.
+  - name: "MintDropArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "drop_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_program_idx"
+            field-type:
+              primitive: u16
+          - name: "buyer_idx"
+            field-type:
+              primitive: u16
+          - name: "pay_from_idx"
+            field-type:
+              primitive: u16
+          - name: "pay_program_idx"
+            field-type:
+              primitive: u16
+          - name: "payout_idx"
+            field-type:
+              primitive: u16
+          - name: "treasury_idx"
+            field-type:
+              primitive: u16
+          - name: "allowlist_idx"
+            field-type:
+              primitive: u16
+          - name: "receipt_idx"
+            field-type:
+              primitive: u16
+          - name: "allow_pos"
+            field-type:
+              primitive: u32
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "nft_proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  # data is the creation proof (proof_sz bytes) when the list is new, then the addresses to write at offset.
+  - name: "SetAllowlistArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "drop_idx"
+            field-type:
+              primitive: u16
+          - name: "allowlist_idx"
+            field-type:
+              primitive: u16
+          - name: "total"
+            field-type:
+              primitive: u32
+          - name: "offset"
+            field-type:
+              primitive: u32
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "data_sz"
+            field-type:
+              primitive: u32
+          - name: "data"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["data_sz"]
+                element-type:
+                  primitive: u8
+
   - name: "Auction"
     kind:
       struct:
@@ -1409,6 +1612,110 @@ types:
             field-type:
               primitive: u64
 
+  - name: "Drop"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "state"
+            field-type:
+              primitive: u8
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "wallet_limit"
+            field-type:
+              primitive: u16
+          - name: "mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "creator"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "payout"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "allow_price"
+            field-type:
+              primitive: u64
+          - name: "start_slot"
+            field-type:
+              primitive: u64
+          - name: "public_slot"
+            field-type:
+              primitive: u64
+          - name: "end_slot"
+            field-type:
+              primitive: u64
+          - name: "supply"
+            field-type:
+              primitive: u64
+          - name: "minted"
+            field-type:
+              primitive: u64
+          - name: "opened_slot"
+            field-type:
+              primitive: u64
+          - name: "first_id"
+            field-type:
+              primitive: u64
+          - name: "uri"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 256
+                element-type:
+                  primitive: u8
+
+  - name: "Allowlist"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "count"
+            field-type:
+              primitive: u32
+          - name: "addresses"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["count"]
+                element-type:
+                  type-ref:
+                    name: "Pubkey"
+
+  - name: "MintReceipt"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "buyer"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "opened_slot"
+            field-type:
+              primitive: u64
+          - name: "count"
+            field-type:
+              primitive: u64
+
   # Account values are never reused. A new layout takes the next unused value.
   - name: "MarketProgramAccount"
     kind:
@@ -1481,6 +1788,21 @@ types:
                     variant-type:
                       type-ref:
                         name: "CollectionOffer"
+                  - name: "drop_v1"
+                    tag-value: 12
+                    variant-type:
+                      type-ref:
+                        name: "Drop"
+                  - name: "allowlist_v1"
+                    tag-value: 13
+                    variant-type:
+                      type-ref:
+                        name: "Allowlist"
+                  - name: "minted_v1"
+                    tag-value: 14
+                    variant-type:
+                      type-ref:
+                        name: "MintReceipt"
 
   - name: "MarketEventData"
     kind:
@@ -1585,6 +1907,21 @@ types:
                         name: "MarketEventData"
                   - name: "verified"
                     tag-value: 14
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "drop_opened"
+                    tag-value: 15
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "minted"
+                    tag-value: 16
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "drop_closed"
+                    tag-value: 17
                     variant-type:
                       type-ref:
                         name: "MarketEventData"
@@ -1744,4 +2081,36 @@ types:
                   - name: "bad_quantity"
                     tag-value: 28707
                     comment: "A collection offer must be for 1 to 50 pieces."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_drop"
+                    tag-value: 28708
+                    comment: "The drop account is not this collection's, is closed, or its terms are invalid."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "drop_not_started"
+                    tag-value: 28709
+                    comment: "The drop has not opened yet."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "drop_ended"
+                    tag-value: 28710
+                    comment: "The drop is over."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "sold_out"
+                    tag-value: 28711
+                    comment: "Every piece in the drop has been minted."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "not_allowed"
+                    tag-value: 28712
+                    comment: "Only the allowlist can mint before the public sale."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "wallet_limit"
+                    tag-value: 28713
+                    comment: "This wallet has minted as many pieces as the drop allows."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "drop_locked"
+                    tag-value: 28714
+                    comment: "The terms are fixed once the first piece is minted."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_allowlist"
+                    tag-value: 28715
+                    comment: "The allowlist write is out of range or the account is not this drop's."
                     variant-type: { struct: { fields: [] } }

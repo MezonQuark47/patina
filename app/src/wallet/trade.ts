@@ -3,6 +3,7 @@ import type { Thru } from "@thru/sdk/client";
 import { decodeAddress, encodeAddress } from "@thru/sdk/helpers";
 
 import {
+  decodeAllowlist,
   decodeAuction,
   decodeClaim,
   decodeCollection,
@@ -10,42 +11,56 @@ import {
   decodeInfo,
   decodeProfile,
   decodeConfig,
+  decodeDrop,
   decodeListing,
+  decodeMintReceipt,
   decodeNft,
+  decodeNftMint,
   type Auction,
   type CollectionInfo,
   type CollectionOffer,
+  type Drop,
   type Listing,
   type WalletProfile,
 } from "@/chain/accounts";
 import { fromRaw } from "@/chain/amount";
 import {
+  allowlistAddress,
   auctionAddress,
   claimAddress,
   collectionOfferAddress,
   collectionProfileAddress,
+  dropAddress,
   infoAddress,
   listingAddress,
   marketConfigAddress,
+  mintReceiptAddress,
+  nftAddress,
   profileAddress,
   vaultAddress,
 } from "@/chain/addresses";
 import {
+  ALLOWLIST_CHUNK,
   acceptCollectionOfferIx,
   bidIx,
   buyIx,
   cancelAuctionIx,
   cancelCollectionOfferIx,
   cancelIx,
+  closeDropIx,
   createAuctionIx,
   listIx,
   makeCollectionOfferIx,
+  mintDropIx,
   repriceIx,
+  setAllowlistIx,
+  setDropIx,
   setInfoIx,
   setProfileIx,
   setVerifiedIx,
   settleAuctionIx,
   withdrawClaimIx,
+  type DropTerms,
   type InfoFields,
   type ProfileFields,
 } from "@/chain/instructions";
@@ -497,7 +512,7 @@ export async function infoCall(thru: Thru, mint: string, name: string, fields: I
   return {
     program: PROGRAM.market,
     readWrite: [info],
-    readOnly: [mint],
+    readOnly: [mint, dropAddress(mint)],
     stateUnits: exists ? 0 : 1,
     label: `Update the details of ${quoted(name)}`,
     build: async (at) => setInfoIx(at, { ...fields, info, mint, proof: exists ? undefined : await creationProof(thru, info) }),
@@ -640,4 +655,153 @@ export function acceptCollectionOfferCall(
         price: offer.price,
       }),
   };
+}
+
+export async function readDrop(thru: Thru, mint: string): Promise<Drop | null> {
+  const bytes = await data(thru, dropAddress(mint));
+  return bytes ? decodeDrop(bytes) : null;
+}
+
+export async function readAllowlist(thru: Thru, mint: string): Promise<string[]> {
+  const bytes = await data(thru, allowlistAddress(mint));
+  return (bytes && decodeAllowlist(bytes)?.addresses) || [];
+}
+
+/**
+ * Opens a drop, or changes one nobody has minted from yet. Opening hands the
+ * collection's mint authority to the drop account until the drop closes.
+ * payout is the creator for THRU, a THRUSD account they own otherwise.
+ */
+export async function dropCall(thru: Thru, collection: { mint: string; name: string }, terms: DropTerms, payout: string): Promise<WalletCall> {
+  const drop = dropAddress(collection.mint);
+  const config = marketConfigAddress();
+  const profile = collectionProfileAddress(collection.mint);
+  const current = await readDrop(thru, collection.mint);
+  const exists = (await data(thru, drop)) !== null;
+  return {
+    program: PROGRAM.market,
+    readWrite: [drop, collection.mint],
+    readOnly: [config, PROGRAM.nft, profile, payout],
+    stateUnits: exists ? 0 : 1,
+    label: current?.open ? `Update the drop for ${quoted(collection.name)}` : `Open a drop for ${quoted(collection.name)}`,
+    build: async (at) =>
+      setDropIx(at, {
+        ...terms,
+        config,
+        drop,
+        mint: collection.mint,
+        collection: profile,
+        payout,
+        proof: exists ? undefined : await creationProof(thru, drop),
+      }),
+  };
+}
+
+/** Ends the drop and gives the mint authority back to the creator. */
+export function closeDropCall(collection: { mint: string; name: string }): WalletCall {
+  const drop = dropAddress(collection.mint);
+  return {
+    program: PROGRAM.market,
+    readWrite: [drop, collection.mint],
+    readOnly: [PROGRAM.nft],
+    label: `End the drop for ${quoted(collection.name)}`,
+    build: (at) => closeDropIx(at, { drop, mint: collection.mint }),
+  };
+}
+
+/** The allowlist in chunks, one call each; the first opens the list if it is new. */
+export async function allowlistCalls(thru: Thru, mint: string, addresses: string[]): Promise<WalletCall[]> {
+  const drop = dropAddress(mint);
+  const allowlist = allowlistAddress(mint);
+  const exists = (await data(thru, allowlist)) !== null;
+  const chunks: string[][] = [];
+  for (let i = 0; i < addresses.length; i += ALLOWLIST_CHUNK) chunks.push(addresses.slice(i, i + ALLOWLIST_CHUNK));
+  if (!chunks.length) chunks.push([]);
+  return chunks.map((chunk, i) => {
+    const create = i === 0 && !exists;
+    return {
+      program: PROGRAM.market,
+      readWrite: [allowlist],
+      readOnly: [drop],
+      stateUnits: create ? 1 : 0,
+      label: chunks.length > 1 ? `Save the allowlist (${i + 1} of ${chunks.length})` : "Save the allowlist",
+      build: async (at) =>
+        setAllowlistIx(at, {
+          drop,
+          allowlist,
+          total: addresses.length,
+          offset: i * ALLOWLIST_CHUNK,
+          addresses: chunk,
+          proof: create ? await creationProof(thru, allowlist) : undefined,
+        }),
+    };
+  });
+}
+
+export type MintPhase = "allowlist" | "public";
+
+/**
+ * Mints the collection's next piece to `buyer`. The piece's address depends on
+ * how many came before it, so build this right before sending; if someone
+ * mints first, the call fails and a fresh one picks the next number.
+ */
+export async function mintCall(
+  thru: Thru,
+  buyer: string,
+  drop: Drop & { name: string },
+  phase: MintPhase,
+  market: TradeConfig,
+  usdAccount: string | null,
+  allowPos = 0,
+): Promise<WalletCall> {
+  const mintBytes = await data(thru, drop.mint);
+  const state = mintBytes && decodeNftMint(mintBytes);
+  if (!state) throw new Error("Could not read the collection.");
+  const nft = nftAddress(drop.mint, state.nextId);
+
+  const price = phase === "allowlist" ? drop.allowPrice : drop.price;
+  const usdPay = drop.currency === "THRUSD";
+  const payProgram = usdPay ? PROGRAM.token : await nativePayProgram(thru, buyer);
+  const payFrom = usdPay ? (usdAccount ?? "") : buyer;
+  const treasury = usdPay ? market.treasuryUsd : market.treasury;
+  const config = marketConfigAddress();
+  const dropAcc = dropAddress(drop.mint);
+  const allowlist = allowlistAddress(drop.mint);
+  const receipt = mintReceiptAddress(drop.mint, buyer);
+  const counted = drop.walletLimit > 0;
+  const newReceipt = counted && (await data(thru, receipt)) === null;
+
+  return {
+    program: PROGRAM.market,
+    readWrite: [dropAcc, drop.mint, nft, buyer, payFrom, drop.payout, treasury, ...(counted ? [receipt] : [])],
+    readOnly: [config, PROGRAM.nft, payProgram, allowlist, ...(counted ? [] : [receipt])],
+    stateUnits: newReceipt ? 2 : 1,
+    label: price ? `Mint from ${quoted(drop.name)} for ${fromRaw(price, drop.currency)} ${drop.currency}` : `Mint from ${quoted(drop.name)} for free`,
+    build: async (at) =>
+      mintDropIx(at, {
+        currency: drop.currency,
+        config,
+        drop: dropAcc,
+        mint: drop.mint,
+        nft,
+        buyer,
+        payFrom,
+        payProgram,
+        payout: drop.payout,
+        treasury,
+        allowlist,
+        receipt,
+        allowPos,
+        price,
+        nftProof: await creationProof(thru, nft),
+        receiptProof: newReceipt ? await creationProof(thru, receipt) : undefined,
+      }),
+  };
+}
+
+/** How many pieces `buyer` has minted from the drop opened at `openedSlot`. */
+export async function mintedBy(thru: Thru, mint: string, buyer: string, openedSlot: bigint) {
+  const bytes = await data(thru, mintReceiptAddress(mint, buyer));
+  const r = bytes && decodeMintReceipt(bytes);
+  return r && r.openedSlot === openedSlot ? Number(r.count) : 0;
 }

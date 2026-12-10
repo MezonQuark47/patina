@@ -34,4 +34,12 @@ export const MARKET_ERRORS: Record<number, string> = {
   0x7021: "Those collection details belong to a different collection.",
   0x7022: "That profile belongs to a different wallet.",
   0x7023: "A collection offer can be for 1 to 50 items.",
+  0x7024: "This drop is closed, or its settings don't work: check the dates, the supply and the artwork address.",
+  0x7025: "This drop hasn't opened yet.",
+  0x7026: "This drop is over.",
+  0x7027: "Sold out. Every item in this drop has been minted.",
+  0x7028: "Only wallets on the allowlist can mint before the public sale.",
+  0x7029: "This wallet has minted as many as the drop allows.",
+  0x702a: "Someone has already minted from this drop, so its terms can no longer change. You can still end it.",
+  0x702b: "The allowlist is too long, or it belongs to a different drop.",
 };

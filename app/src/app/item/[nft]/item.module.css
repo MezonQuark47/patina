@@ -378,3 +378,29 @@
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 16px;
 }
+
+.dropLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: #fff;
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+
+.dropLink:hover {
+  border-color: var(--text);
+}
+
+.dropLink b {
+  font-weight: 600;
+}
+
+.dropLink span:last-child {
+  flex: none;
+  font-weight: 600;
+}

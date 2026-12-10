@@ -368,3 +368,116 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.purpose {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  background: var(--ink-3);
+}
+
+.purpose button {
+  height: 38px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bone-dim);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.purpose button[aria-selected="true"] {
+  background: #fff;
+  color: var(--bone);
+  box-shadow: 0 1px 2px rgba(16, 17, 19, 0.08);
+}
+
+.field select {
+  height: 44px;
+  padding: 0 12px;
+  background: var(--ink-2);
+  border: 1px solid var(--rule-strong);
+  outline: none;
+  font: inherit;
+  font-size: 15px;
+}
+
+.field input:disabled,
+.field select:disabled {
+  color: var(--bone-faint);
+}
+
+.drop {
+  display: grid;
+  gap: 16px;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.choice button {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule-strong);
+  text-align: left;
+  transition: border-color 0.2s;
+}
+
+.choice button b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.choice button span {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--bone-dim);
+}
+
+.choice button[aria-checked="true"] {
+  border-color: var(--bone);
+  box-shadow: inset 0 0 0 1px var(--bone);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--bone-2);
+  cursor: pointer;
+}
+
+.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--bone);
+}
+
+.listBox {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px dashed var(--rule-strong);
+}
+
+.listBox .area {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.dropLive {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--rule-strong);
+  background: var(--ink-2);
+}

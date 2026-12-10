@@ -58,7 +58,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
   ]);
   if (!detail) notFound();
 
-  const { piece, listing, collection, marks, rank, traits, related, offers, profile, auction, collectionOffers } = detail;
+  const { piece, listing, collection, marks, rank, traits, related, offers, profile, auction, collectionOffers, edition, drop } = detail;
   const name = pieceName(piece);
   const open = listing?.open ?? false;
   const seller = auction?.seller ?? (open ? listing!.seller : null);
@@ -116,8 +116,8 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
               {collection && (
                 <p className={s.byline}>
                   By{" "}
-                  <Link href={`/u/${collection.authority}`}>
-                    <Avatar address={collection.authority} size={18} /> {short(collection.authority)}
+                  <Link href={`/u/${collection.creator}`}>
+                    <Avatar address={collection.creator} size={18} /> {short(collection.creator)}
                   </Link>
                 </p>
               )}
@@ -177,7 +177,11 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                   <dd className={s.uri}>{piece.uri || "On chain"}</dd>
                 </div>
               </dl>
-              {collection && (
+              {collection && drop && collection.authority === drop.address ? (
+                <p className={s.fine}>
+                  While its drop runs, this collection&apos;s mint key sits with the drop account, which can only mint new pieces on the drop&apos;s terms.
+                </p>
+              ) : collection && (
                 <p className={s.fine}>
                   The collection authority ({short(collection.authority)}) can move, burn or update any item it minted, including
                   listed ones.
@@ -199,7 +203,12 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                   <Avatar address={owner} size={20} /> {short(owner)}
                 </Link>
               </span>
-              {rank && (
+              {edition && (
+                <span className={s.rank}>
+                  Edition {edition.number} <small>{edition.of ? `of ${edition.of}` : "· open edition"}</small>
+                </span>
+              )}
+              {rank && !edition && (
                 <span className={s.rank}>
                   Rarity #{rank.position} <small>of {rank.of}</small>
                 </span>
@@ -234,6 +243,15 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                   tradeConfig && vault ? <StartAuction piece={pieceRef} config={tradeConfig} royalty={royalty} clock={clock} /> : undefined
                 }
               />
+            )}
+
+            {drop && (
+              <Link href={`/drop/${piece.mint}`} className={s.dropLink}>
+                <span>
+                  <b>{collectionName}</b> is {drop.phase === "upcoming" ? "opening a drop soon" : "minting now"}
+                </span>
+                <span>{drop.phase === "upcoming" ? "See the drop" : "Mint one"} →</span>
+              </Link>
             )}
 
             <section className={s.card}>
@@ -278,7 +296,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
               {[...marks].reverse().map((m) => (
                 <div key={`${m.signature}-${m.kind}`} className={s.tr} role="row" data-kind={m.kind}>
                   <span className={s.event}>{EVENT[m.kind]}</span>
-                  <span className={s.amt}>{m.price && m.currency && m.kind !== "minted" ? `${fromRaw(BigInt(m.price), m.currency)} ${m.currency}` : "—"}</span>
+                  <span className={s.amt}>{m.kind === "minted" && m.price === "0" ? "Free" : m.price && m.currency ? `${fromRaw(BigInt(m.price), m.currency)} ${m.currency}` : "—"}</span>
                   {m.actor ? (
                     <Link href={`/u/${m.actor}`} className={s.who}>
                       <Avatar address={m.actor} size={20} /> {short(m.actor)}
