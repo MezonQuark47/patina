@@ -8,6 +8,7 @@ import { Artwork } from "@/components/piece/Artwork";
 import { Avatar } from "@/components/shell/Avatar";
 import { short } from "@/lib/format";
 import { pairText } from "@/lib/price";
+import { Verified } from "@/components/shell/Verified";
 import s from "./Featured.module.css";
 
 const DWELL_MS = 6500;
@@ -35,7 +36,9 @@ export function Featured({ rows }: { rows: CollectionRow[] }) {
           </div>
           <div className={s.copy}>
             <p className={s.tag}>Featured collection</p>
-            <h2 className={s.name}>{c.name ?? "Untitled collection"}</h2>
+            <h2 className={s.name}>
+              {c.name ?? "Untitled collection"} {c.verified && <Verified size={30} />}
+            </h2>
             {c.authority && (
               <p className={s.by}>
                 <Avatar address={c.authority} size={22} /> By {short(c.authority, 5, 4)}

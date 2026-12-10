@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { DECIMALS, type Currency } from "@/chain/network";
 import type { AuctionView, ListingView, Piece } from "@/chain/server";
 import { PieceCard } from "@/components/piece/PieceCard";
+import { Verified } from "@/components/shell/Verified";
 import s from "./ExploreGrid.module.css";
 
 type Status = "buy" | "auction";
@@ -76,6 +77,7 @@ export function ExploreGrid({ listings, auctions }: { listings: ListingView[]; a
   const [max, setMax] = useState("");
   const [colls, setColls] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sort, setSort] = useState<Sort>("recent");
   const [density, setDensity] = useState<Density>("large");
 
@@ -94,6 +96,7 @@ export function ExploreGrid({ listings, auctions }: { listings: ListingView[]; a
       if (status.size && !status.has(r.status)) return false;
       if (currency && r.currency !== currency) return false;
       if (colls.size && !colls.has(r.piece.mint)) return false;
+      if (verifiedOnly && !r.piece.verified) return false;
       const lo = parse(min, r.currency);
       const hi = parse(max, r.currency);
       const p = BigInt(r.price);
@@ -113,7 +116,7 @@ export function ExploreGrid({ listings, auctions }: { listings: ListingView[]; a
       const d = cmp(BigInt(a.price), BigInt(b.price));
       return sort === "low" ? d : -d;
     });
-  }, [all, status, currency, colls, min, max, query, sort]);
+  }, [all, status, currency, colls, min, max, query, sort, verifiedOnly]);
 
   const toggle = <T,>(set: Set<T>, value: T, update: (s: Set<T>) => void) => {
     const next = new Set(set);
@@ -124,6 +127,7 @@ export function ExploreGrid({ listings, auctions }: { listings: ListingView[]; a
 
   const chips = [
     ...[...status].map((v) => ({ key: `s-${v}`, label: v === "buy" ? "Buy now" : "On auction", clear: () => toggle(status, v, setStatus) })),
+    ...(verifiedOnly ? [{ key: "v", label: "Verified only", clear: () => setVerifiedOnly(false) }] : []),
     ...(currency ? [{ key: "c", label: currency, clear: () => setCurrency(null) }] : []),
     ...(min || max ? [{ key: "p", label: `Price ${min || "0"} – ${max || "∞"}`, clear: () => (setMin(""), setMax("")) }] : []),
     ...[...colls].map((m) => ({ key: `m-${m}`, label: collections.find(([a]) => a === m)?.[1].name ?? "Collection", clear: () => toggle(colls, m, setColls) })),
@@ -134,6 +138,7 @@ export function ExploreGrid({ listings, auctions }: { listings: ListingView[]; a
     setMin("");
     setMax("");
     setColls(new Set());
+    setVerifiedOnly(false);
   };
 
   return (
@@ -194,6 +199,12 @@ export function ExploreGrid({ listings, auctions }: { listings: ListingView[]; a
                 ))}
               </div>
             </div>
+            <label className={s.toggle}>
+              <span>
+                <Verified size={15} /> Verified collections only
+              </span>
+              <input type="checkbox" role="switch" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
+            </label>
             <div className={s.group}>
               <p className={s.k}>Currency</p>
               <div className={s.pills}>

@@ -34,9 +34,17 @@ class Reader {
     this.at += n;
     return v;
   }
+  /** A zero-padded UTF-8 field, cleaned of anything that could disguise it. */
+  text(n: number, limit = n) {
+    const raw = this.raw(n);
+    const end = raw.indexOf(0);
+    return cleanText(new TextDecoder().decode(end === -1 ? raw : raw.subarray(0, end)), limit);
+  }
 }
 
+/** Listings from before 3.0 have no expiry; relisting or repricing widens them. */
 export const LISTING_SIZE = 196;
+export const LISTING_V2_SIZE = 204;
 export const CONFIG_SIZE = 131;
 export const NFT_SIZE = 337;
 export const NFT_MINT_SIZE = 49;
@@ -54,10 +62,14 @@ export type Listing = {
   lastPrice: bigint;
   lastCurrency: Currency;
   sales: bigint;
+  /** Slot after which the listing can no longer be bought; 0 for never. */
+  expirySlot: bigint;
 };
 
 export function decodeListing(data: Uint8Array): Listing | null {
-  if (data.length !== LISTING_SIZE || data[0] !== 2) return null;
+  const v1 = data.length === LISTING_SIZE && data[0] === 2;
+  const v2 = data.length === LISTING_V2_SIZE && data[0] === 8;
+  if (!v1 && !v2) return null;
   const r = new Reader(data);
   r.u8();
   return {
@@ -73,6 +85,7 @@ export function decodeListing(data: Uint8Array): Listing | null {
     lastPrice: r.u64(),
     lastCurrency: CURRENCY_BY_CODE[r.u8()] ?? "THRU",
     sales: r.u64(),
+    expirySlot: v2 ? r.u64() : 0n,
   };
 }
 
@@ -151,9 +164,7 @@ export function decodeCollection(data: Uint8Array): CollectionProfile | null {
   const mint = r.key();
   const creator = r.key();
   const creatorUsd = r.key();
-  const raw = r.raw(48);
-  const end = raw.indexOf(0);
-  const name = cleanText(new TextDecoder().decode(end === -1 ? raw : raw.subarray(0, end)), 48);
+  const name = r.text(48);
   return { royaltyBps, mint, creator, creatorUsd, name };
 }
 
@@ -242,10 +253,13 @@ export function decodeAuction(data: Uint8Array): Auction | null {
   };
 }
 
+/** Since 3.0 every raise clears the last bid by at least 1%, whatever the auction was created with. */
+export const MIN_STEP_BPS = 100;
+
 /** The least the next bid may be: the reserve, then the leading bid plus its step (at least one raw unit). */
 export function nextBid(a: Pick<Auction, "bid" | "reserve" | "stepBps">): bigint {
   if (a.bid === 0n) return a.reserve;
-  const b = BigInt(a.stepBps);
+  const b = BigInt(Math.max(a.stepBps, MIN_STEP_BPS));
   const step = (a.bid / 10_000n) * b + ((a.bid % 10_000n) * b) / 10_000n;
   return a.bid + (step > 0n ? step : 1n);
 }
@@ -264,4 +278,99 @@ export function decodeVault(data: Uint8Array): { usdAccount: string } | null {
   const r = new Reader(data);
   r.u8();
   return { usdAccount: r.key() };
+}
+
+export const INFO_SIZE = 450;
+
+export type CollectionInfo = {
+  /** Set by Patina's admin; only counts while the collection still has the name it was verified under. */
+  verified: boolean;
+  mint: string;
+  verifiedSlot: bigint;
+  verifiedName: string | null;
+  about: string | null;
+  website: string | null;
+  x: string | null;
+  discord: string | null;
+};
+
+/** Links are shown only in shapes we expect: https sites, X handles, discord invites. */
+const site = (v: string | null) => (v && /^https:\/\/[^\s<>"]+$/.test(v) ? v : null);
+const handle = (v: string | null) => (v && /^[A-Za-z0-9_]{1,15}$/.test(v) ? v : null);
+const invite = (v: string | null) => (v && /^[A-Za-z0-9-]{2,32}$/.test(v) ? v : null);
+
+export function decodeInfo(data: Uint8Array): CollectionInfo | null {
+  if (data.length !== INFO_SIZE || data[0] !== 9) return null;
+  const r = new Reader(data);
+  r.u8();
+  return {
+    verified: r.u8() === 1,
+    mint: r.key(),
+    verifiedSlot: r.u64(),
+    verifiedName: r.text(48),
+    about: r.text(200),
+    website: site(r.text(96)),
+    x: handle(r.text(16)),
+    discord: invite(r.text(48)),
+  };
+}
+
+export const PROFILE_SIZE = 369;
+
+export type WalletProfile = {
+  owner: string;
+  /** An NFT address, or null. Whether the wallet still holds it is checked when it is shown. */
+  avatar: string | null;
+  name: string | null;
+  bio: string | null;
+  website: string | null;
+  x: string | null;
+};
+
+export function decodeProfile(data: Uint8Array): WalletProfile | null {
+  if (data.length !== PROFILE_SIZE || data[0] !== 10) return null;
+  const r = new Reader(data);
+  r.u8();
+  const owner = r.key();
+  const avatar = r.key();
+  return {
+    owner,
+    avatar: avatar === EMPTY_KEY ? null : avatar,
+    name: r.text(32),
+    bio: r.text(160),
+    website: site(r.text(96)),
+    x: handle(r.text(16)),
+  };
+}
+
+export const COLL_OFFER_SIZE = 107;
+
+export type CollectionOffer = {
+  open: boolean;
+  currency: Currency;
+  mint: string;
+  buyer: string;
+  price: bigint;
+  /** Pieces still to fill. */
+  quantity: bigint;
+  filled: bigint;
+  createdSlot: bigint;
+  expirySlot: bigint;
+};
+
+export function decodeCollectionOffer(data: Uint8Array): CollectionOffer | null {
+  if (data.length !== COLL_OFFER_SIZE || data[0] !== 11) return null;
+  const r = new Reader(data);
+  r.u8();
+  return {
+    open: r.u8() === 1,
+    currency: CURRENCY_BY_CODE[r.u8()] ?? "THRU",
+    mint: r.key(),
+    buyer: r.key(),
+    price: r.u64(),
+    quantity: r.u64(),
+    filled: r.u64(),
+    createdSlot: r.u64(),
+    expirySlot: r.u64(),
+  };
 }

@@ -11,17 +11,28 @@ import { Avatar } from "@/components/shell/Avatar";
 import { short } from "@/lib/format";
 import { pairText } from "@/lib/price";
 import { Analytics } from "./Analytics";
+import { CollectionOffers, type MarketBits } from "./CollectionOffers";
 import { Sweep } from "./Sweep";
 import s from "./CollectionView.module.css";
 
-type Tab = "items" | "analytics" | "activity" | "holders";
+type Tab = "items" | "offers" | "analytics" | "activity" | "holders";
 type Sort = "low" | "high" | "rarity" | "number";
 type Status = "buy" | "auction";
 
 const priceOf = (i: CollectionItem) => (i.listing ? BigInt(i.listing.price) : i.auction ? BigInt(i.auction.bid !== "0" ? i.auction.bid : i.auction.reserve) : null);
 const currencyOf = (i: CollectionItem) => i.listing?.currency ?? i.auction?.currency ?? null;
 
-export function CollectionView({ detail, analytics, activity }: { detail: CollectionDetail; analytics: AnalyticsData; activity: ActivityRow[] }) {
+export function CollectionView({
+  detail,
+  analytics,
+  market,
+  activity,
+}: {
+  detail: CollectionDetail;
+  analytics: AnalyticsData;
+  market: MarketBits;
+  activity: ActivityRow[];
+}) {
   const [tab, setTab] = useState<Tab>("items");
   const [status, setStatus] = useState<Set<Status>>(new Set());
   const [sort, setSort] = useState<Sort>("low");
@@ -80,6 +91,7 @@ export function CollectionView({ detail, analytics, activity }: { detail: Collec
         {(
           [
             ["items", "Items", detail.items.length],
+            ["offers", "Offers", detail.offers.length],
             ["analytics", "Analytics", null],
             ["activity", "Activity", activity.length],
             ["holders", "Holders", holders.length],
@@ -187,6 +199,8 @@ export function CollectionView({ detail, analytics, activity }: { detail: Collec
           </div>
         </div>
       )}
+
+      {tab === "offers" && <CollectionOffers mint={detail.address} name={detail.name ?? "Untitled collection"} offers={detail.offers} market={market} />}
 
       {tab === "analytics" && <Analytics data={analytics} asks={asks} names={names} />}
 

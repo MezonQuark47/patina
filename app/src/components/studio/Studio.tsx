@@ -13,6 +13,7 @@ import { short } from "@/lib/format";
 import { useHoldings } from "@/wallet/useHoldings";
 import { creationProof } from "@/wallet/trade";
 import { useSession, useTx, type TxState } from "@/wallet/useSession";
+import { CollectionDetails } from "./CollectionDetails";
 import { CollectionSettings } from "./CollectionSettings";
 import s from "./Studio.module.css";
 
@@ -175,6 +176,9 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
 
         {current && (
           <CollectionSettings key={current.address} collection={current} label={current.label} usdMint={usdMint} onSaved={reload} />
+        )}
+        {current && (
+          <CollectionDetails key={`details-${current.address}`} collection={current} name={current.label} />
         )}
       </aside>
 

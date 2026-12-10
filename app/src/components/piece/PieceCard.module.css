@@ -108,6 +108,9 @@
 }
 
 .coll {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   overflow: hidden;
   font-size: 12px;
   color: var(--text-3);

@@ -3,7 +3,7 @@ import "server-only";
 import { looksAlike } from "@/lib/lookalike";
 
 import { analyse, type Analytics, type Pair, type Range, type Window } from "./analytics";
-import { getCollection, getCollections, marketEvents, type CollectionDetail, type MarketRow, type Piece } from "./server";
+import { getCollection, getCollections, getVerifiedMints, marketEvents, type CollectionDetail, type MarketRow, type Piece } from "./server";
 
 export type CollectionRow = {
   address: string;
@@ -20,6 +20,7 @@ export type CollectionRow = {
   royaltyBps: number;
   authority: string | null;
   windows: Record<Range, Window> | null;
+  verified: boolean;
 };
 
 /** Charts and windowed stats for one collection page. */
@@ -54,6 +55,7 @@ export async function getCollectionRows(): Promise<CollectionRow[]> {
       royaltyBps: d?.profile?.royaltyBps ?? 0,
       authority: d?.authority ?? null,
       windows: d ? analyse(events, new Set(items.map((i) => i.address)), d.stats.floor, now).windows : null,
+      verified: d?.verified ?? false,
     };
   });
 
@@ -65,8 +67,12 @@ export async function getCollectionRows(): Promise<CollectionRow[]> {
 }
 
 /** Other collections whose names could pass for this one's at a glance. */
-export async function similarCollections(mint: string, name: string | null): Promise<{ address: string; name: string }[]> {
+export async function similarCollections(mint: string, name: string | null): Promise<{ address: string; name: string; verified: boolean }[]> {
   if (!name) return [];
   const all = await getCollections().catch(() => []);
-  return all.filter((c) => c.address !== mint && c.name && looksAlike(c.name, name)).map((c) => ({ address: c.address, name: c.name! }));
+  const close = all.filter((c) => c.address !== mint && c.name && looksAlike(c.name, name));
+  const verified = await getVerifiedMints(close.map((c) => c.address));
+  return close
+    .map((c) => ({ address: c.address, name: c.name!, verified: verified.has(c.address) }))
+    .sort((a, b) => Number(b.verified) - Number(a.verified));
 }

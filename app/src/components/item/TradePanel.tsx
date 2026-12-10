@@ -4,18 +4,42 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { feeFor, fromRaw, toRaw } from "@/chain/amount";
-import { listingAddress, marketConfigAddress } from "@/chain/addresses";
-import { repriceIx } from "@/chain/instructions";
-import { explorer, PROGRAM, type Currency } from "@/chain/network";
+import { explorer, type Currency } from "@/chain/network";
 import type { PieceMeta } from "@/chain/metadata";
 import { AddToCart } from "@/components/cart/AddToCart";
+import { Until } from "@/components/shell/Ago";
 import { short } from "@/lib/format";
-import { buyCall, listCall, withdrawCall, type TradeConfig, type TradeRoyalty } from "@/wallet/trade";
+import { buyCall, listCall, repriceCall, withdrawCall, type TradeConfig, type TradeRoyalty } from "@/wallet/trade";
 import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
 import { useSession, useTx, type TxState } from "@/wallet/useSession";
 import s from "./TradePanel.module.css";
 
-export type TradeListing = { open: boolean; seller: string; payout: string; price: string; currency: Currency };
+export type TradeListing = {
+  open: boolean;
+  seller: string;
+  payout: string;
+  price: string;
+  currency: Currency;
+  expirySlot: string;
+  expiresAt: number | null;
+  /** Past its end date: still holding the piece, but nobody can buy it. */
+  lapsed: boolean;
+};
+
+export type ChainClock = { height: string; msPerSlot: number } | null;
+
+const DAY_MS = 86_400_000;
+/** -1 keeps a listing's current end date when its price changes. */
+const DURATIONS = [
+  { label: "1 day", days: 1 },
+  { label: "7 days", days: 7 },
+  { label: "1 month", days: 30 },
+  { label: "3 months", days: 90 },
+  { label: "No end date", days: 0 },
+];
+
+export const slotIn = (days: number, clock: ChainClock) =>
+  days > 0 && clock ? BigInt(clock.height) + BigInt(Math.ceil((days * DAY_MS) / Math.max(1, clock.msPerSlot))) : 0n;
 export type TradePiece = { address: string; mint: string; owner: string; transferable: boolean; name: string; meta: PieceMeta };
 
 export function Status({ state, pending = "Confirming on Thru" }: { state: TxState; pending?: string }) {
@@ -47,12 +71,14 @@ export function TradePanel({
   listing,
   config,
   royalty,
+  clock,
   auctionForm,
 }: {
   piece: TradePiece;
   listing: TradeListing | null;
   config: TradeConfig | null;
   royalty: TradeRoyalty;
+  clock: ChainClock;
   /** Offered to the owner next to a fixed-price listing. */
   auctionForm?: React.ReactNode;
 }) {
@@ -66,8 +92,10 @@ export function TradePanel({
   const open = Boolean(listing?.open);
   const isSeller = open && address === listing!.seller;
   const isOwner = !open && address === piece.owner;
-  const listingAddr = listingAddress(piece.address);
-  const configAddr = marketConfigAddress();
+  const lapsed = Boolean(listing?.open && listing.lapsed);
+  const keeps = Boolean(listing?.open && !listing.lapsed && listing.expirySlot !== "0");
+  const [days, setDays] = useState(keeps ? -1 : 30);
+  const expiry = () => (days === -1 && listing ? BigInt(listing.expirySlot) : slotIn(days, clock));
 
   const [currency, setCurrency] = useState<Currency>(listing?.currency ?? "THRUSD");
   const [amount, setAmount] = useState(listing ? fromRaw(BigInt(listing.price), listing.currency, 9).replace(/,/g, "") : "");
@@ -99,21 +127,13 @@ export function TradePanel({
   const list = async () => {
     if (!thru || !address || !config || !parsed) return setInputError("Enter a price above zero.");
     setInputError(null);
-    await after(await run(await listCall(thru, piece, parsed, currency, payoutFor(currency))));
+    await after(await run(await listCall(thru, piece, parsed, currency, payoutFor(currency), expiry())));
   };
 
   const reprice = async () => {
     if (!config || !parsed) return setInputError("Enter a price above zero.");
     setInputError(null);
-    const payout = payoutFor(currency);
-    const sig = await run({
-      program: PROGRAM.market,
-      readWrite: [listingAddr],
-      readOnly: [configAddr, payout],
-      label: `Reprice to ${fromRaw(parsed, currency)} ${currency}`,
-      build: (at) => repriceIx(at, { currency, config: configAddr, listing: listingAddr, payout, price: parsed }),
-    });
-    await after(sig);
+    await after(await run(repriceCall(piece, parsed, currency, payoutFor(currency), expiry())));
   };
 
   const withdraw = async () => {
@@ -140,6 +160,11 @@ export function TradePanel({
       <span className={s.k}>Current price</span>
       <span className={s.figure}>{fromRaw(BigInt(listing.price), listing.currency)}</span>
       <span className={s.unit}>{listing.currency}</span>
+      {listing.expiresAt !== null && (
+        <span className={s.ends} data-lapsed={lapsed || undefined}>
+          {lapsed ? "Listing expired" : <>Listing ends <Until at={listing.expiresAt} open="" /></>}
+        </span>
+      )}
     </div>
   );
 
@@ -189,6 +214,20 @@ export function TradePanel({
     );
   };
 
+  const durationField = (
+    <label className={s.duration}>
+      <span>Listing ends after</span>
+      <select value={days} onChange={(e) => setDays(Number(e.target.value))} disabled={busy}>
+        {keeps && <option value={-1}>Keep the current end date</option>}
+        {DURATIONS.map((d) => (
+          <option key={d.days} value={d.days}>
+            {d.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   const cartButton = open && listing && (
     <AddToCart
       item={{
@@ -220,11 +259,23 @@ export function TradePanel({
     body = (
       <>
         {priceBlock}
-        <p className={s.note}>You listed this item. Edit the price or cancel the listing.</p>
-        {priceForm("Edit price", reprice)}
+        <p className={s.note}>
+          {lapsed
+            ? "Your listing has expired, so nobody can buy it. Set a price and end date to put it back on sale, or cancel to take the item back."
+            : "You listed this item. Edit the price or end date, or cancel the listing."}
+        </p>
+        {durationField}
+        {priceForm(lapsed ? "Relist" : "Save changes", reprice)}
         <button className={s.ghost} onClick={withdraw} disabled={busy}>
           Cancel listing
         </button>
+      </>
+    );
+  } else if (open && listing && lapsed) {
+    body = (
+      <>
+        {priceBlock}
+        <p className={s.note}>This listing has expired. It can be bought again once {short(listing.seller)} relists it; until then you can make an offer.</p>
       </>
     );
   } else if (open && listing) {
@@ -266,6 +317,7 @@ export function TradePanel({
         ) : (
           <>
             <p className={s.note}>You own this item. Set a price to list it for sale.</p>
+            {durationField}
             {priceForm("List for sale", list)}
           </>
         )}

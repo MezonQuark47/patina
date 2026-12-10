@@ -18,7 +18,7 @@ const RULES = [
   },
   {
     title: "Your project points back here",
-    text: "Your website or X account publishes this collection's contract address. Buyers can then check, as we did, that the badge and the project match.",
+    text: "Save your website or X account in Create, signed by the creator wallet, and publish the contract address there. Buyers can then check, as we did, that the badge and the project match.",
   },
   {
     title: "The work is original",
@@ -41,7 +41,7 @@ const FAQ = [
   },
   {
     q: "Can a badge be taken away?",
-    a: "Yes. A collection found copying others, impersonating a project, or linking to scams loses the badge. Reports go to the same address as applications.",
+    a: "Yes. A collection found copying others, impersonating a project, or linking to scams loses the badge. Changing the collection's name or links also lifts it until we check again.",
   },
   {
     q: "What about collections without one?",
@@ -81,7 +81,7 @@ export default function VerifyPage() {
           <div className={s.applyText}>
             <h2 id="apply">Apply</h2>
             <p>
-              Connect the wallet that created your collection, pick it, and tell us where your project lives. Your request goes to{" "}
+              Connect the wallet that created your collection and pick it. The links we check are the ones your wallet saved on chain. Your request goes to{" "}
               <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>. We reply within a few days, by email or on X at{" "}
               <a href={CONTACT.xUrl} target="_blank" rel="noreferrer">
                 @{CONTACT.x}

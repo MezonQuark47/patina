@@ -11,6 +11,7 @@ import { OffersPanel } from "@/components/item/OffersPanel";
 import { PriceHistory } from "@/components/item/PriceHistory";
 import { ShareBar } from "@/components/item/ShareBar";
 import { Report } from "@/components/shell/Report";
+import { Verified } from "@/components/shell/Verified";
 import { TradePanel } from "@/components/item/TradePanel";
 import { TraitGrid } from "@/components/item/TraitGrid";
 import { Artwork } from "@/components/piece/Artwork";
@@ -57,7 +58,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
   ]);
   if (!detail) notFound();
 
-  const { piece, listing, collection, marks, rank, traits, related, offers, profile, auction } = detail;
+  const { piece, listing, collection, marks, rank, traits, related, offers, profile, auction, collectionOffers } = detail;
   const name = pieceName(piece);
   const open = listing?.open ?? false;
   const seller = auction?.seller ?? (open ? listing!.seller : null);
@@ -70,7 +71,16 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
         .map((m) => ({ signature: m.signature, actor: m.actor, price: m.price, at: m.at }))
     : [];
   const tradeListing = listing
-    ? { open: listing.open, seller: listing.seller, payout: listing.payout, price: listing.price, currency: listing.currency }
+    ? {
+        open: listing.open,
+        seller: listing.seller,
+        payout: listing.payout,
+        price: listing.price,
+        currency: listing.currency,
+        expirySlot: listing.expirySlot,
+        expiresAt: listing.expiresAt,
+        lapsed: listing.lapsed,
+      }
     : null;
   const tradeConfig = config
     ? { feeBps: config.feeBps, treasury: config.treasury, treasuryUsd: config.treasuryUsd, usdMint: config.usdMint }
@@ -179,6 +189,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
           <div className={s.right}>
             <Link href={`/collection/${piece.mint}`} className={s.coll}>
               {collectionName}
+              {piece.verified && <Verified size={16} />}
             </Link>
             <h1 className={s.name}>{name}</h1>
             <div className={s.owner}>
@@ -218,6 +229,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                 listing={tradeListing}
                 config={tradeConfig}
                 royalty={royalty}
+                clock={clock}
                 auctionForm={
                   tradeConfig && vault ? <StartAuction piece={pieceRef} config={tradeConfig} royalty={royalty} clock={clock} /> : undefined
                 }
@@ -237,6 +249,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                 <p className={s.muted}>Offers reopen when the auction ends. Existing offers stay in escrow until cancelled.</p>
               ) : (
                 <OffersPanel
+                  collectionOffers={collectionOffers}
                   piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, name }}
                   listing={tradeListing}
                   offers={offers}

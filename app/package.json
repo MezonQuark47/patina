@@ -17,7 +17,9 @@
     "seed:offers": "tsx --env-file=.env.local scripts/seed-offers.ts",
     "batch": "tsx --conditions=react-server --tsconfig tsconfig.json --env-file=.env.local scripts/batch.ts",
     "auctions": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/auctions.ts",
-    "settle": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/settle-ended.ts"
+    "settle": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/settle-ended.ts",
+    "v3": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/v3.ts",
+    "verify": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/verify.ts"
   },
   "dependencies": {
     "@thru/programs": "^0.5.5",

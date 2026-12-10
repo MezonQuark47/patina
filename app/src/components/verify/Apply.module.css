@@ -47,3 +47,33 @@
   font-size: 13px;
   color: var(--up);
 }
+
+.links {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+}
+
+.links small {
+  color: var(--text-3);
+}
+
+.k {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.done {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(47, 86, 201, 0.08);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--offer);
+}

@@ -6,6 +6,7 @@ import type { Currency } from "@/chain/network";
 import type { Piece } from "@/chain/server";
 import { AddToCart } from "@/components/cart/AddToCart";
 import { Until } from "@/components/shell/Ago";
+import { Verified } from "@/components/shell/Verified";
 import { Artwork } from "./Artwork";
 import s from "./PieceCard.module.css";
 
@@ -62,7 +63,10 @@ export function PieceCard({ piece, price, currency, seller, note, rank, auction,
           {rank ? <span className={s.rank}>#{rank}</span> : null}
         </div>
         <div className={s.body}>
-          <span className={s.coll}>{piece.meta.collection ?? "Untitled collection"}</span>
+          <span className={s.coll}>
+            {piece.meta.collection ?? "Untitled collection"}
+            {piece.verified && <Verified size={13} />}
+          </span>
           <h3 className={s.name}>{name}</h3>
           <div className={s.price}>
             <span className={s.label}>{label}</span>

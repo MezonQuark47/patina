@@ -1,0 +1,133 @@
+.seg {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+}
+
+.seg button {
+  flex: 1;
+  height: 32px;
+  border-radius: 8px;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.seg button[aria-checked="true"] {
+  background: var(--paper-3);
+  color: var(--text);
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  gap: 8px;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper-3);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.total b {
+  font-family: var(--font-mono), monospace;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.table {
+  display: grid;
+}
+
+.head,
+.row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.3fr) minmax(90px, 0.8fr) minmax(140px, 1.2fr) minmax(150px, 1.2fr) minmax(110px, 1fr) 90px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+}
+
+.head {
+  height: 40px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.row {
+  min-height: 60px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+}
+
+.row[data-own] {
+  background: rgba(47, 86, 201, 0.05);
+}
+
+.row b {
+  font-weight: 500;
+}
+
+.row small {
+  color: var(--text-3);
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-text), sans-serif;
+  font-weight: 500;
+}
+
+.until {
+  color: var(--text-2);
+}
+
+.small {
+  justify-self: end;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  font-family: var(--font-text), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.small:hover {
+  border-color: var(--line-2);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 64px 20px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.empty p {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.empty span {
+  max-width: 52ch;
+  font-size: 14px;
+  color: var(--text-3);
+}

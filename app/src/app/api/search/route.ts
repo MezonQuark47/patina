@@ -15,7 +15,14 @@ export async function GET(req: Request) {
     const matchedCollections = collections
       .filter((c) => norm(c.name ?? "").includes(q) || c.address.toLowerCase() === q)
       .slice(0, 5)
-      .map((c) => ({ address: c.address, name: c.name, listed: c.listed, floor: c.floor, cover: { address: c.cover.address, meta: c.cover.meta } }));
+      .map((c) => ({
+        address: c.address,
+        name: c.name,
+        listed: c.listed,
+        floor: c.floor,
+        verified: details.find((d) => d?.address === c.address)?.verified ?? false,
+        cover: { address: c.cover.address, meta: c.cover.meta },
+      }));
 
     const items = details
       .flatMap((d) => d?.items ?? [])
@@ -26,6 +33,7 @@ export async function GET(req: Request) {
         name: i.meta.name,
         id: i.id,
         collection: i.meta.collection,
+        verified: i.verified,
         meta: i.meta,
         listing: i.listing ? { price: i.listing.price, currency: i.listing.currency } : null,
       }));

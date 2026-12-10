@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import type { Range } from "@/chain/analytics";
 import type { CollectionRow } from "@/chain/explore";
 import { Artwork } from "@/components/piece/Artwork";
+import { Verified } from "@/components/shell/Verified";
 import { pairText, type Pair } from "@/lib/price";
 import { Change } from "./Change";
 import s from "./CollectionTable.module.css";
@@ -41,6 +42,7 @@ export function CollectionTable({ rows, limit }: { rows: CollectionRow[]; limit?
   const [mode, setMode] = useState<Mode>("trending");
   const [key, setKey] = useState<Key>("volume");
   const [desc, setDesc] = useState(true);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
 
   const columns: { key: Key; label: string }[] = [
     { key: "floor", label: "Floor price" },
@@ -52,7 +54,7 @@ export function CollectionTable({ rows, limit }: { rows: CollectionRow[]; limit?
   ];
 
   const sorted = useMemo(() => {
-    const out = [...rows].sort((a, b) => {
+    const out = rows.filter((r) => !verifiedOnly || r.verified).sort((a, b) => {
       if (key === "volume") return byPair(volumeIn(a, range), volumeIn(b, range)) || salesIn(a, range) - salesIn(b, range);
       if (key === "floor") return byPair(a.floor, b.floor);
       if (key === "change") return (floorChange(a, range) ?? -Infinity) - (floorChange(b, range) ?? -Infinity);
@@ -61,7 +63,7 @@ export function CollectionTable({ rows, limit }: { rows: CollectionRow[]; limit?
     });
     if (desc) out.reverse();
     return limit ? out.slice(0, limit) : out;
-  }, [rows, key, desc, limit, range]);
+  }, [rows, key, desc, limit, range, verifiedOnly]);
 
   const sortBy = (k: Key) => {
     if (k === key) setDesc((d) => !d);
@@ -91,6 +93,10 @@ export function CollectionTable({ rows, limit }: { rows: CollectionRow[]; limit?
             Top movers
           </button>
         </div>
+        <label className={s.only}>
+          <input type="checkbox" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
+          <Verified size={15} /> Verified only
+        </label>
         <div className={s.ranges} role="radiogroup" aria-label="Time range">
           {(Object.keys(RANGE_LABEL) as Range[]).map((r) => (
             <button key={r} role="radio" aria-checked={range === r} onClick={() => setRange(r)}>
@@ -126,6 +132,7 @@ export function CollectionTable({ rows, limit }: { rows: CollectionRow[]; limit?
                 <Artwork meta={c.cover.meta} address={c.cover.address} alt="" size={120} />
               </span>
               <b>{c.name ?? "Untitled collection"}</b>
+              {c.verified && <Verified size={16} />}
             </span>
             <span className={s.num}>{pairText(c.floor)}</span>
             <span className={s.num}>

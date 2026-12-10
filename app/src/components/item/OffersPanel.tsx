@@ -8,13 +8,21 @@ import { feeFor, fromRaw, toRaw } from "@/chain/amount";
 import { collectionProfileAddress, listingAddress, marketConfigAddress, offerAddress } from "@/chain/addresses";
 import { acceptOfferIx, cancelOfferIx, makeOfferIx } from "@/chain/instructions";
 import { PROGRAM, type Currency } from "@/chain/network";
-import type { OfferView } from "@/chain/server";
+import type { CollectionOfferView, OfferView } from "@/chain/server";
 import { Until } from "@/components/shell/Ago";
 import { Avatar } from "@/components/shell/Avatar";
 import { short } from "@/lib/format";
 import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
 import { useSession, useTx } from "@/wallet/useSession";
-import { creationProof, nativePayProgram, quoted, royaltyTarget, type TradeConfig, type TradeRoyalty } from "@/wallet/trade";
+import {
+  acceptCollectionOfferCall,
+  creationProof,
+  nativePayProgram,
+  quoted,
+  royaltyTarget,
+  type TradeConfig,
+  type TradeRoyalty,
+} from "@/wallet/trade";
 import { Status, type TradeListing } from "./TradePanel";
 import s from "./OffersPanel.module.css";
 
@@ -34,6 +42,7 @@ export function OffersPanel({
   piece,
   listing,
   offers,
+  collectionOffers = [],
   config,
   royalty,
   vault,
@@ -42,6 +51,7 @@ export function OffersPanel({
   piece: { address: string; mint: string; owner: string; name: string };
   listing: TradeListing | null;
   offers: OfferView[];
+  collectionOffers?: CollectionOfferView[];
   config: TradeConfig | null;
   royalty: TradeRoyalty;
   vault: Vault;
@@ -179,7 +189,23 @@ export function OffersPanel({
     );
   };
 
-  const netFor = (o: OfferView) => {
+  const sellInto = async (o: CollectionOfferView) => {
+    if (!address) return;
+    const payout = o.currency === "THRUSD" ? usd!.address : address;
+    const call = acceptCollectionOfferCall(
+      address,
+      { address: piece.address, mint: piece.mint, name: piece.name },
+      { address: o.address, buyer: o.buyer, price: BigInt(o.price), currency: o.currency },
+      Boolean(listing?.open),
+      config,
+      royalty,
+      vault,
+      payout,
+    );
+    await after(await run(call));
+  };
+
+  const netFor = (o: { price: string }) => {
     const p = BigInt(o.price);
     return p - feeFor(p, config.feeBps) - feeFor(p, royalty?.bps ?? 0);
   };
@@ -235,6 +261,49 @@ export function OffersPanel({
         </ol>
       ) : (
         <p className={s.note}>No offers yet.</p>
+      )}
+      {collectionOffers.filter((o) => o.buyer !== address || !isHolder).length > 0 && (
+        <div className={s.coll}>
+          <p className={s.collHead}>Collection offers</p>
+          <ol className={s.list}>
+            {collectionOffers.slice(0, 4).map((o) => {
+              const own = o.buyer === address;
+              const confirming = armed === o.address;
+              return (
+                <li key={o.address} className={s.row} data-own={own}>
+                  <span className={s.amount}>
+                    {fromRaw(BigInt(o.price), o.currency)} <small>{o.currency}</small>
+                  </span>
+                  <Link href={`/u/${o.buyer}`} className={s.who}>
+                    <Avatar address={o.buyer} size={20} />
+                    {own ? "You" : short(o.buyer)}
+                    <small>· wants {o.quantity}</small>
+                  </Link>
+                  <span className={s.until}>
+                    <Until at={o.expiresAt} />
+                  </span>
+                  {isHolder && !own ? (
+                    o.currency === "THRUSD" && needsUsdAccount ? (
+                      <button className={s.small} onClick={openUsd} disabled={busy}>
+                        Set up THRUSD
+                      </button>
+                    ) : confirming ? (
+                      <button className={`${s.small} ${s.go}`} onClick={() => sellInto(o)} disabled={busy}>
+                        Confirm · {fromRaw(netFor(o), o.currency)}
+                      </button>
+                    ) : (
+                      <button className={s.small} onClick={() => setArmed(o.address)} disabled={busy}>
+                        Sell
+                      </button>
+                    )
+                  ) : (
+                    <span />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       )}
       {armed && isHolder && (
         <p className={s.note}>

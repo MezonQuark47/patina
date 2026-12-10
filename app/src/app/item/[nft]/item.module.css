@@ -168,6 +168,9 @@
 }
 
 .coll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   justify-self: start;
   font-size: 15px;
   font-weight: 600;

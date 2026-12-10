@@ -10,6 +10,24 @@
   gap: 16px;
 }
 
+.only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.only input {
+  width: 16px;
+  height: 16px;
+  margin: 0 2px 0 0;
+  accent-color: var(--text);
+}
+
 .modes,
 .ranges {
   display: flex;
@@ -109,6 +127,10 @@
   align-items: center;
   gap: 14px;
   min-width: 0;
+}
+
+.coll b + svg {
+  margin-left: -8px;
 }
 
 .coll b {

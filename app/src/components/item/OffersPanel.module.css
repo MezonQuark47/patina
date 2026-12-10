@@ -176,3 +176,25 @@
 .ghost:hover {
   border-color: var(--text);
 }
+
+.coll {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.collHead {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.who small {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--text-3);
+}

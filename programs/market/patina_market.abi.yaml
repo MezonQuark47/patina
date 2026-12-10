@@ -2,8 +2,8 @@ abi:
   package: "patina.market"
   name: "Patina Market"
   abi-version: 1
-  package-version: "2.2.0"
-  description: "Fixed-price NFT listings, escrowed offers and timed auctions settled in THRU or THRUSD, with creator royalties. Listed and auctioned NFTs are held by their listing or auction account; offer and bid money waits in the market vault."
+  package-version: "3.0.0"
+  description: "Fixed-price NFT listings with optional expiry, escrowed offers on single pieces and whole collections, and timed auctions settled in THRU or THRUSD, with creator royalties. Collections publish a description and links, wallets a public profile, and the config admin marks checked collections as verified. Listed and auctioned NFTs are held by their listing or auction account; offer and bid money waits in the market vault."
   imports: []
   options:
     program-metadata:
@@ -119,6 +119,36 @@ types:
                     variant-type:
                       type-ref:
                         name: "WithdrawClaimArgs"
+                  - name: "set_info"
+                    tag-value: 15
+                    variant-type:
+                      type-ref:
+                        name: "SetInfoArgs"
+                  - name: "set_verified"
+                    tag-value: 16
+                    variant-type:
+                      type-ref:
+                        name: "SetVerifiedArgs"
+                  - name: "set_profile"
+                    tag-value: 17
+                    variant-type:
+                      type-ref:
+                        name: "SetProfileArgs"
+                  - name: "make_collection_offer"
+                    tag-value: 18
+                    variant-type:
+                      type-ref:
+                        name: "MakeCollectionOfferArgs"
+                  - name: "cancel_collection_offer"
+                    tag-value: 19
+                    variant-type:
+                      type-ref:
+                        name: "CancelCollectionOfferArgs"
+                  - name: "accept_collection_offer"
+                    tag-value: 20
+                    variant-type:
+                      type-ref:
+                        name: "AcceptCollectionOfferArgs"
 
   - name: "ConfigureArgs"
     kind:
@@ -182,6 +212,9 @@ types:
             field-type:
               primitive: u16
           - name: "price"
+            field-type:
+              primitive: u64
+          - name: "expiry_slot"
             field-type:
               primitive: u64
           - name: "proof_sz"
@@ -283,6 +316,9 @@ types:
             field-type:
               primitive: u16
           - name: "price"
+            field-type:
+              primitive: u64
+          - name: "expiry_slot"
             field-type:
               primitive: u64
 
@@ -685,6 +721,286 @@ types:
               primitive: u16
 
   # Payload of auction_v1. Address: pda(market, sha256("patina.auction" || nft)). state: 0 closed, 1 open.
+  # Signed by the collection's mint authority. Changing any link clears the verified mark.
+  - name: "SetInfoArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "info_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "about"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 200
+                element-type:
+                  primitive: u8
+          - name: "website"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 96
+                element-type:
+                  primitive: u8
+          - name: "x"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 16
+                element-type:
+                  primitive: u8
+          - name: "discord"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 48
+                element-type:
+                  primitive: u8
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  # Config admin only. Verifying records the collection's current name.
+  - name: "SetVerifiedArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "verified"
+            field-type:
+              primitive: u8
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "info_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "collection_idx"
+            field-type:
+              primitive: u16
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  - name: "SetProfileArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "profile_idx"
+            field-type:
+              primitive: u16
+          - name: "owner_idx"
+            field-type:
+              primitive: u16
+          - name: "avatar"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "name"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 32
+                element-type:
+                  primitive: u8
+          - name: "bio"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 160
+                element-type:
+                  primitive: u8
+          - name: "website"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 96
+                element-type:
+                  primitive: u8
+          - name: "x"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 16
+                element-type:
+                  primitive: u8
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  # Escrows price * quantity in the vault; up to 50 pieces.
+  - name: "MakeCollectionOfferArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "offer_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "buyer_idx"
+            field-type:
+              primitive: u16
+          - name: "pay_from_idx"
+            field-type:
+              primitive: u16
+          - name: "pay_program_idx"
+            field-type:
+              primitive: u16
+          - name: "vault_idx"
+            field-type:
+              primitive: u16
+          - name: "escrow_idx"
+            field-type:
+              primitive: u16
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "quantity"
+            field-type:
+              primitive: u64
+          - name: "expiry_slot"
+            field-type:
+              primitive: u64
+          - name: "proof_sz"
+            field-type:
+              primitive: u32
+          - name: "proof"
+            field-type:
+              array:
+                size:
+                  field-ref:
+                    path: ["proof_sz"]
+                element-type:
+                  primitive: u8
+
+  - name: "CancelCollectionOfferArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "offer_idx"
+            field-type:
+              primitive: u16
+          - name: "vault_idx"
+            field-type:
+              primitive: u16
+          - name: "escrow_idx"
+            field-type:
+              primitive: u16
+          - name: "refund_idx"
+            field-type:
+              primitive: u16
+          - name: "token_program_idx"
+            field-type:
+              primitive: u16
+
+  - name: "AcceptCollectionOfferArgs"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "config_idx"
+            field-type:
+              primitive: u16
+          - name: "offer_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_idx"
+            field-type:
+              primitive: u16
+          - name: "mint_idx"
+            field-type:
+              primitive: u16
+          - name: "nft_program_idx"
+            field-type:
+              primitive: u16
+          - name: "seller_idx"
+            field-type:
+              primitive: u16
+          - name: "listing_idx"
+            field-type:
+              primitive: u16
+          - name: "buyer_idx"
+            field-type:
+              primitive: u16
+          - name: "vault_idx"
+            field-type:
+              primitive: u16
+          - name: "escrow_idx"
+            field-type:
+              primitive: u16
+          - name: "payout_idx"
+            field-type:
+              primitive: u16
+          - name: "treasury_idx"
+            field-type:
+              primitive: u16
+          - name: "collection_idx"
+            field-type:
+              primitive: u16
+          - name: "royalty_idx"
+            field-type:
+              primitive: u16
+          - name: "token_program_idx"
+            field-type:
+              primitive: u16
+          - name: "price"
+            field-type:
+              primitive: u64
+
   - name: "Auction"
     kind:
       struct:
@@ -902,6 +1218,197 @@ types:
             field-type:
               primitive: u64
 
+  # A listing with an expiry slot (0 = none). Older listings are widened to this layout when relisted or repriced.
+  - name: "ListingV2"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "state"
+            field-type:
+              primitive: u8
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "nft"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "seller"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "payout"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "listed_slot"
+            field-type:
+              primitive: u64
+          - name: "last_buyer"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "last_price"
+            field-type:
+              primitive: u64
+          - name: "last_currency"
+            field-type:
+              primitive: u8
+          - name: "sale_count"
+            field-type:
+              primitive: u64
+          - name: "expiry_slot"
+            field-type:
+              primitive: u64
+
+  # pda(market, sha256("patina.info" || mint)). The mark only counts while the collection's name still equals verified_name.
+  - name: "CollectionInfo"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "verified"
+            field-type:
+              primitive: u8
+          - name: "mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "verified_slot"
+            field-type:
+              primitive: u64
+          - name: "verified_name"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 48
+                element-type:
+                  primitive: u8
+          - name: "about"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 200
+                element-type:
+                  primitive: u8
+          - name: "website"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 96
+                element-type:
+                  primitive: u8
+          - name: "x"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 16
+                element-type:
+                  primitive: u8
+          - name: "discord"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 48
+                element-type:
+                  primitive: u8
+
+  # pda(market, sha256("patina.profile" || owner)).
+  - name: "Profile"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "owner"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "avatar"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "name"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 32
+                element-type:
+                  primitive: u8
+          - name: "bio"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 160
+                element-type:
+                  primitive: u8
+          - name: "website"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 96
+                element-type:
+                  primitive: u8
+          - name: "x"
+            field-type:
+              array:
+                size:
+                  literal:
+                    u64: 16
+                element-type:
+                  primitive: u8
+
+  # pda(market, sha256("patina.coffer" || mint || buyer)). quantity is what is left to fill.
+  - name: "CollectionOffer"
+    kind:
+      struct:
+        packed: true
+        fields:
+          - name: "state"
+            field-type:
+              primitive: u8
+          - name: "currency"
+            field-type:
+              primitive: u8
+          - name: "mint"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "buyer"
+            field-type:
+              type-ref:
+                name: "Pubkey"
+          - name: "price"
+            field-type:
+              primitive: u64
+          - name: "quantity"
+            field-type:
+              primitive: u64
+          - name: "filled"
+            field-type:
+              primitive: u64
+          - name: "created_slot"
+            field-type:
+              primitive: u64
+          - name: "expiry_slot"
+            field-type:
+              primitive: u64
+
   # Account values are never reused. A new layout takes the next unused value.
   - name: "MarketProgramAccount"
     kind:
@@ -954,6 +1461,26 @@ types:
                     variant-type:
                       type-ref:
                         name: "Claim"
+                  - name: "listing_v2"
+                    tag-value: 8
+                    variant-type:
+                      type-ref:
+                        name: "ListingV2"
+                  - name: "info_v1"
+                    tag-value: 9
+                    variant-type:
+                      type-ref:
+                        name: "CollectionInfo"
+                  - name: "profile_v1"
+                    tag-value: 10
+                    variant-type:
+                      type-ref:
+                        name: "Profile"
+                  - name: "collection_offer_v1"
+                    tag-value: 11
+                    variant-type:
+                      type-ref:
+                        name: "CollectionOffer"
 
   - name: "MarketEventData"
     kind:
@@ -1043,6 +1570,21 @@ types:
                         name: "MarketEventData"
                   - name: "claimed"
                     tag-value: 11
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "collection_offer_made"
+                    tag-value: 12
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "collection_offer_withdrawn"
+                    tag-value: 13
+                    variant-type:
+                      type-ref:
+                        name: "MarketEventData"
+                  - name: "verified"
+                    tag-value: 14
                     variant-type:
                       type-ref:
                         name: "MarketEventData"
@@ -1186,4 +1728,20 @@ types:
                   - name: "bad_claim"
                     tag-value: 28703
                     comment: "The claim account is not this owner's, is empty, or needs a creation proof."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "listing_expired"
+                    tag-value: 28704
+                    comment: "The listing has lapsed, or the expiry asked for is already past."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_info"
+                    tag-value: 28705
+                    comment: "The collection info account is not the one for this mint."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_profile"
+                    tag-value: 28706
+                    comment: "The profile account is not the one for this wallet."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "bad_quantity"
+                    tag-value: 28707
+                    comment: "A collection offer must be for 1 to 50 pieces."
                     variant-type: { struct: { fields: [] } }

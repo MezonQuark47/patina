@@ -25,14 +25,22 @@ app/scripts         betanet scripts: e2e run, demo seeding, config changes
 
 - `list` creates (or reuses) the listing account at `pda(market, nft)` and moves the NFT's ownership to it.
 - `buy` checks the exact price and currency the buyer signed for, pays the seller and the treasury through the EOA, wallet or token program, then has the listing release the NFT to the buyer.
-- `cancel` and `reprice` are seller-only. The listing keeps the last buyer, last price and sale count.
+- `list` and `reprice` take an optional expiry slot. A lapsed listing cannot be bought; anyone may then `cancel` it, and the piece only ever goes back to the seller. Listings made before 3.0 have the shorter `listing_v1` layout and are widened to `listing_v2` the next time they are relisted or repriced.
+- `cancel` and `reprice` are otherwise seller-only. The listing keeps the last buyer, last price and sale count.
 - `set_collection` lets a collection's mint authority set a royalty (up to 10%) and an on-chain name. The profile lives at `pda(market, sha256("patina.collection" || mint))`; `buy` and `accept_offer` derive that address themselves, so the royalty cannot be skipped.
 - `make_offer` moves the offer into the vault (THRU onto the vault account, THRUSD into its token account). `accept_offer` pays out of the vault and moves the piece, whether it sits in the seller's wallet or in its listing. `cancel_offer` refunds the buyer; anyone may sweep an expired offer, and the money still only goes back to the buyer.
+- `make_collection_offer` is the same for any piece of a collection, for 1 to 50 pieces at a price each, all escrowed up front, at `pda(market, sha256("patina.coffer" || mint || buyer))`. Each `accept_collection_offer` sells one piece into it; `cancel_collection_offer` refunds what is left.
+
+## Collections and profiles
+
+- `set_info` lets a collection's mint authority publish a description, website, X handle and Discord invite at `pda(market, sha256("patina.info" || mint))`.
+- `set_verified` is the config admin's. It marks a collection verified and records its name at that moment; the site shows the badge only while the name still matches, and `set_info` clears the mark if any link changes. `npm run verify -- <mint> [--off]` grants or removes it once a request on the Get verified page has been checked.
+- `set_profile` stores a wallet's display name, bio, links and chosen profile picture (an NFT it holds) at `pda(market, sha256("patina.profile" || owner))`. Names are not unique, so the site always shows the address beside them.
 
 ## Auctions
 
 - `create_auction` moves the piece into its auction account at `pda(market, sha256("patina.auction" || nft))`, with a reserve, a minimum raise (`step_bps`) and a length in slots (60 to 20,000,000).
-- `bid` takes the new bid into the vault and, in the same transaction, refunds the bid it beats. The first bid must meet the reserve; each later one must clear the leader by the step, and at least one raw unit. A bid inside the last 400 slots (about a minute) pushes the close out to 400 slots from that bid.
+- `bid` takes the new bid into the vault and, in the same transaction, refunds the bid it beats. The first bid must meet the reserve; each later one must clear the leader by the step, never less than 1% (auctions are created with at least that), and at least one raw unit. The leader cannot outbid themselves, so a lead can only be extended by someone paying more. A bid inside the last 400 slots (about a minute) pushes the close out to 400 slots from that bid.
 - `settle_auction` is open to anyone once the close has passed. With a bid, the vault pays the seller, the fee and the royalty, and the piece goes to the winner; without one, the piece goes back to the seller.
 - `cancel_auction` is the seller's, and only until the first bid.
 - `withdraw_claim` pays out THRU the vault is holding for someone (see below).
@@ -116,6 +124,8 @@ npm run offers                  # vault, royalties, offers
 npm run seed:offers             # demo royalties and offers
 npm run batch                   # the cart and bulk-tool builders, end to end
 npm run auctions                # auctions in both currencies, refunds, reverts, settlement
+npm run v3                      # 3.0: listing expiry, auction rules, details, verification, profiles, collection offers
+npm run verify -- <mint>        # grant the verified badge (admin key only); add --off to remove it
 npm run settle                  # one keeper pass: settle every auction past its close
 npm run seed                    # adds two demo collections to the shelf
 npm run configure -- <mint> 250 # change the fee (admin key only)

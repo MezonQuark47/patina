@@ -6,30 +6,48 @@ import {
   decodeAuction,
   decodeClaim,
   decodeCollection,
+  decodeCollectionOffer,
+  decodeInfo,
+  decodeProfile,
   decodeConfig,
   decodeListing,
   decodeNft,
   type Auction,
+  type CollectionInfo,
+  type CollectionOffer,
   type Listing,
+  type WalletProfile,
 } from "@/chain/accounts";
 import { fromRaw } from "@/chain/amount";
 import {
   auctionAddress,
   claimAddress,
+  collectionOfferAddress,
   collectionProfileAddress,
+  infoAddress,
   listingAddress,
   marketConfigAddress,
+  profileAddress,
   vaultAddress,
 } from "@/chain/addresses";
 import {
+  acceptCollectionOfferIx,
   bidIx,
   buyIx,
   cancelAuctionIx,
+  cancelCollectionOfferIx,
   cancelIx,
   createAuctionIx,
   listIx,
+  makeCollectionOfferIx,
+  repriceIx,
+  setInfoIx,
+  setProfileIx,
+  setVerifiedIx,
   settleAuctionIx,
   withdrawClaimIx,
+  type InfoFields,
+  type ProfileFields,
 } from "@/chain/instructions";
 import { PROGRAM, type Currency } from "@/chain/network";
 import type { WalletCall } from "./submit";
@@ -136,7 +154,14 @@ export async function buyCall(
   };
 }
 
-export async function listCall(thru: Thru, piece: PieceRef, price: bigint, currency: Currency, payout: string): Promise<WalletCall> {
+export async function listCall(
+  thru: Thru,
+  piece: PieceRef,
+  price: bigint,
+  currency: Currency,
+  payout: string,
+  expirySlot = 0n,
+): Promise<WalletCall> {
   const listing = listingAddress(piece.address);
   const config = marketConfigAddress();
   const exists = (await data(thru, listing)) !== null;
@@ -155,8 +180,21 @@ export async function listCall(thru: Thru, piece: PieceRef, price: bigint, curre
         mint: piece.mint,
         payout,
         price,
+        expirySlot,
         proof: exists ? undefined : await creationProof(thru, listing),
       }),
+  };
+}
+
+export function repriceCall(piece: PieceRef, price: bigint, currency: Currency, payout: string, expirySlot = 0n): WalletCall {
+  const listing = listingAddress(piece.address);
+  const config = marketConfigAddress();
+  return {
+    program: PROGRAM.market,
+    readWrite: [listing],
+    readOnly: [config, payout],
+    label: `Change the price of ${quoted(piece.name)} to ${fromRaw(price, currency)} ${currency}`,
+    build: (at) => repriceIx(at, { currency, config, listing, payout, price, expirySlot }),
   };
 }
 
@@ -432,5 +470,174 @@ export function withdrawCall(seller: string, piece: PieceRef): WalletCall {
     readOnly: [PROGRAM.nft],
     label: `Withdraw ${quoted(piece.name)}`,
     build: (at) => cancelIx(at, { listing, nft: piece.address, mint: piece.mint, seller }),
+  };
+}
+
+/* ---- 3.0: collection info, verification, profiles, collection offers ---- */
+
+export async function readInfo(thru: Thru, mint: string): Promise<CollectionInfo | null> {
+  const bytes = await data(thru, infoAddress(mint));
+  return bytes ? decodeInfo(bytes) : null;
+}
+
+export async function readProfile(thru: Thru, owner: string): Promise<WalletProfile | null> {
+  const bytes = await data(thru, profileAddress(owner));
+  return bytes ? decodeProfile(bytes) : null;
+}
+
+export async function readCollectionOffer(thru: Thru, mint: string, buyer: string): Promise<CollectionOffer | null> {
+  const bytes = await data(thru, collectionOfferAddress(mint, buyer));
+  return bytes ? decodeCollectionOffer(bytes) : null;
+}
+
+/** The collection's description and links, signed by its mint authority. */
+export async function infoCall(thru: Thru, mint: string, name: string, fields: InfoFields): Promise<WalletCall> {
+  const info = infoAddress(mint);
+  const exists = (await data(thru, info)) !== null;
+  return {
+    program: PROGRAM.market,
+    readWrite: [info],
+    readOnly: [mint],
+    stateUnits: exists ? 0 : 1,
+    label: `Update the details of ${quoted(name)}`,
+    build: async (at) => setInfoIx(at, { ...fields, info, mint, proof: exists ? undefined : await creationProof(thru, info) }),
+  };
+}
+
+/** Config admin only. */
+export async function verifyCall(thru: Thru, mint: string, verified: boolean): Promise<WalletCall> {
+  const info = infoAddress(mint);
+  const config = marketConfigAddress();
+  const exists = (await data(thru, info)) !== null;
+  return {
+    program: PROGRAM.market,
+    readWrite: [info],
+    readOnly: [config, mint, collectionProfileAddress(mint)],
+    stateUnits: exists ? 0 : 1,
+    label: verified ? "Verify collection" : "Remove verification",
+    build: async (at) =>
+      setVerifiedIx(at, {
+        verified,
+        config,
+        info,
+        mint,
+        collection: collectionProfileAddress(mint),
+        proof: exists ? undefined : await creationProof(thru, info),
+      }),
+  };
+}
+
+export async function profileCall(thru: Thru, owner: string, fields: ProfileFields): Promise<WalletCall> {
+  const profile = profileAddress(owner);
+  const exists = (await data(thru, profile)) !== null;
+  return {
+    program: PROGRAM.market,
+    readWrite: [profile],
+    readOnly: [owner],
+    stateUnits: exists ? 0 : 1,
+    label: "Update your Patina profile",
+    build: async (at) => setProfileIx(at, { ...fields, profile, owner, proof: exists ? undefined : await creationProof(thru, profile) }),
+  };
+}
+
+export type CollectionOfferTerms = { currency: Currency; price: bigint; quantity: bigint; expirySlot: bigint };
+
+/** Puts price × quantity into the vault; payFrom is the buyer for THRU, their THRUSD account otherwise. */
+export async function collectionOfferCall(
+  thru: Thru,
+  buyer: string,
+  collection: { mint: string; name: string },
+  terms: CollectionOfferTerms,
+  vault: Vault,
+  usdAccount: string | null,
+): Promise<WalletCall> {
+  const offer = collectionOfferAddress(collection.mint, buyer);
+  const config = marketConfigAddress();
+  const exists = (await data(thru, offer)) !== null;
+  const usdPay = terms.currency === "THRUSD";
+  const payFrom = usdPay ? (usdAccount ?? "") : buyer;
+  const payProgram = usdPay ? PROGRAM.token : await nativePayProgram(thru, buyer);
+  const escrow = escrowOf(vault, terms.currency);
+  const each = `${fromRaw(terms.price, terms.currency)} ${terms.currency}`;
+  return {
+    program: PROGRAM.market,
+    readWrite: [offer, payFrom, escrow, vault.address],
+    readOnly: [config, collection.mint, payProgram],
+    stateUnits: exists ? 0 : 1,
+    label:
+      terms.quantity > 1n
+        ? `Offer ${each} each for up to ${terms.quantity} items from ${quoted(collection.name)}`
+        : `Offer ${each} for any item from ${quoted(collection.name)}`,
+    build: async (at) =>
+      makeCollectionOfferIx(at, {
+        currency: terms.currency,
+        config,
+        offer,
+        mint: collection.mint,
+        buyer,
+        payFrom,
+        payProgram,
+        vault: vault.address,
+        escrow,
+        price: terms.price,
+        quantity: terms.quantity,
+        expirySlot: terms.expirySlot,
+        proof: exists ? undefined : await creationProof(thru, offer),
+      }),
+  };
+}
+
+/** refund is the buyer for THRU, any THRUSD account they own otherwise. Anyone may sweep an expired offer. */
+export function cancelCollectionOfferCall(offer: { address: string; currency: Currency }, collectionName: string, vault: Vault, refund: string): WalletCall {
+  const config = marketConfigAddress();
+  const escrow = escrowOf(vault, offer.currency);
+  return {
+    program: PROGRAM.market,
+    readWrite: [offer.address, vault.address, escrow, refund],
+    readOnly: [config, PROGRAM.token],
+    label: `Cancel your collection offer on ${quoted(collectionName)}`,
+    build: (at) => cancelCollectionOfferIx(at, { config, offer: offer.address, vault: vault.address, escrow, refund }),
+  };
+}
+
+/** Sells one piece into a collection offer. payout is the seller for THRU, their THRUSD account otherwise. */
+export function acceptCollectionOfferCall(
+  seller: string,
+  piece: PieceRef,
+  offer: { address: string; buyer: string; price: bigint; currency: Currency },
+  listed: boolean,
+  market: TradeConfig,
+  royalty: TradeRoyalty,
+  vault: Vault,
+  payout: string,
+): WalletCall {
+  const config = marketConfigAddress();
+  const treasury = offer.currency === "THRUSD" ? market.treasuryUsd : market.treasury;
+  const royaltyTo = royaltyTarget(royalty, offer.currency, treasury);
+  const listingRef = listed ? listingAddress(piece.address) : seller;
+  const escrow = escrowOf(vault, offer.currency);
+  const profile = collectionProfileAddress(piece.mint);
+  return {
+    program: PROGRAM.market,
+    readWrite: [offer.address, piece.address, piece.mint, seller, listingRef, offer.buyer, vault.address, escrow, payout, treasury, royaltyTo],
+    readOnly: [config, PROGRAM.nft, PROGRAM.token, profile],
+    label: `Sell ${quoted(piece.name)} for ${fromRaw(offer.price, offer.currency)} ${offer.currency}`,
+    build: (at) =>
+      acceptCollectionOfferIx(at, {
+        config,
+        offer: offer.address,
+        nft: piece.address,
+        mint: piece.mint,
+        seller,
+        listing: listingRef,
+        buyer: offer.buyer,
+        vault: vault.address,
+        escrow,
+        payout,
+        treasury,
+        collection: profile,
+        royalty: royaltyTo,
+        price: offer.price,
+      }),
   };
 }

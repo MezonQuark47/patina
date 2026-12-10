@@ -53,5 +53,15 @@ export const auctionAddress = (nft: string) =>
 export const claimAddress = (owner: string) =>
   pda(PROGRAM.market, deriveAddress([text("patina.claim"), decodeAddress(owner)]).bytes);
 
+/** What a collection says about itself, and whether Patina has verified it. */
+export const infoAddress = (mint: string) => pda(PROGRAM.market, deriveAddress([text("patina.info"), decodeAddress(mint)]).bytes);
+
+/** A wallet's public profile. */
+export const profileAddress = (owner: string) => pda(PROGRAM.market, deriveAddress([text("patina.profile"), decodeAddress(owner)]).bytes);
+
+/** One collection offer per buyer per collection; reused after it closes. */
+export const collectionOfferAddress = (mint: string, buyer: string) =>
+  pda(PROGRAM.market, deriveAddress([text("patina.coffer"), decodeAddress(mint), decodeAddress(buyer)]).bytes);
+
 export const VAULT_SEED = seed32("patina.vault");
 export const vaultAddress = () => pda(PROGRAM.market, VAULT_SEED);

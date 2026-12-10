@@ -107,7 +107,11 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
     held: shown.length,
     listed: data?.listed.length ?? 0,
     auctions: data?.auctions.length ?? 0,
-    offers: (data?.offersMade.length ?? 0) + (data?.offersReceived.length ?? 0),
+    offers:
+      (data?.offersMade.length ?? 0) +
+      (data?.offersReceived.length ?? 0) +
+      (data?.collectionOffersMade?.length ?? 0) +
+      (data?.collectionOffersReceived?.length ?? 0),
     collections: data?.collections.length ?? 0,
     watching: watched.length,
   };
@@ -180,7 +184,14 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
 
       {tab === "watching" && <Watching />}
 
-      {data && tab === "offers" && <OffersTab made={data.offersMade} received={data.offersReceived} />}
+      {data && tab === "offers" && (
+        <OffersTab
+          made={data.offersMade}
+          received={data.offersReceived}
+          collectionMade={data.collectionOffersMade}
+          collectionReceived={data.collectionOffersReceived}
+        />
+      )}
 
       {error && <p className={s.notice}>{error}</p>}
       {loading && !data && <p className={s.muted}>Loading your items from Thru…</p>}

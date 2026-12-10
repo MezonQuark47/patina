@@ -9,11 +9,27 @@ import type { Currency } from "@/chain/network";
 import type { PieceMeta } from "@/chain/metadata";
 import { Artwork } from "@/components/piece/Artwork";
 import { short } from "@/lib/format";
+import { Verified } from "./Verified";
 import s from "./Search.module.css";
 
 type Result = {
-  collections: { address: string; name: string | null; listed: number; floor: { THRU: string | null; THRUSD: string | null }; cover: { address: string; meta: PieceMeta } }[];
-  items: { address: string; name: string | null; id: string; collection: string | null; meta: PieceMeta; listing: { price: string; currency: Currency } | null }[];
+  collections: {
+    address: string;
+    name: string | null;
+    listed: number;
+    verified: boolean;
+    floor: { THRU: string | null; THRUSD: string | null };
+    cover: { address: string; meta: PieceMeta };
+  }[];
+  items: {
+    address: string;
+    name: string | null;
+    id: string;
+    collection: string | null;
+    verified: boolean;
+    meta: PieceMeta;
+    listing: { price: string; currency: Currency } | null;
+  }[];
   account: string | null;
 };
 
@@ -136,7 +152,9 @@ export function Search() {
                 <span className={s.thumb}>
                   <Artwork meta={c.cover.meta} address={c.cover.address} size={96} alt="" />
                 </span>
-                <span className={s.name}>{c.name ?? "Untitled collection"}</span>
+                <span className={s.name}>
+                  {c.name ?? "Untitled collection"} {c.verified && <Verified size={14} />}
+                </span>
                 <span className={s.meta}>
                   Floor {floorText(c.floor)} · {c.listed} listed
                 </span>

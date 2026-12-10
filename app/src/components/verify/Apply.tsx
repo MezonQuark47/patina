@@ -1,27 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import type { CollectionInfo } from "@/chain/accounts";
 import { CONTACT, mailto } from "@/lib/contact";
 import { short } from "@/lib/format";
 import { useHoldings } from "@/wallet/useHoldings";
 import { useSession } from "@/wallet/useSession";
+import { readInfo } from "@/wallet/trade";
 import a from "@/components/shell/actions.module.css";
 import s from "./Apply.module.css";
 
-const HANDLE = /^@?[A-Za-z0-9_]{1,15}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * The request names a collection the connected wallet created, and the links
+ * we check come from the chain, where only that wallet could have written them.
+ */
 export function Apply() {
-  const { address, signIn, isConnecting } = useSession();
+  const { address, signIn, isConnecting, thru } = useSession();
   const { data, loading } = useHoldings(address);
   const [picked, setPicked] = useState("");
-  const [site, setSite] = useState("");
-  const [x, setX] = useState("");
+  const [infos, setInfos] = useState<Record<string, CollectionInfo | null>>({});
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [sent, setSent] = useState(false);
+
+  const collections = data?.collections ?? [];
+  const chosen = collections.find((c) => c.address === picked) ?? collections[0] ?? null;
+  const chosenAddress = chosen?.address ?? null;
+
+  useEffect(() => {
+    if (!thru || !chosenAddress) return;
+    let live = true;
+    readInfo(thru, chosenAddress).then((info) => {
+      if (live) setInfos((m) => ({ ...m, [chosenAddress]: info }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [thru, chosenAddress]);
 
   if (!address) {
     return (
@@ -34,9 +53,6 @@ export function Apply() {
       </div>
     );
   }
-
-  const collections = data?.collections ?? [];
-  const chosen = collections.find((c) => c.address === picked) ?? collections[0] ?? null;
 
   if (loading && !data) return <div className={s.card}>Looking up your collections…</div>;
 
@@ -54,23 +70,24 @@ export function Apply() {
     );
   }
 
-  const siteOk = !site.trim() || /^https:\/\/[^\s]+\.[^\s]+$/.test(site.trim());
-  const xOk = !x.trim() || HANDLE.test(x.trim());
+  const info = chosenAddress ? infos[chosenAddress] : undefined;
+  const hasLinks = Boolean(info?.website || info?.x);
   const emailOk = EMAIL.test(email.trim());
-  const ready = siteOk && xOk && emailOk && Boolean(site.trim() || x.trim());
   const missing = [
     !chosen.name && "a collection name",
     !chosen.hasProfile && "creator earnings",
     chosen.supply === "0" && "a first minted item",
+    info !== undefined && !hasLinks && "a website or X account",
   ].filter(Boolean) as string[];
+  const ready = emailOk && !missing.length && !info?.verified;
 
   const body = [
     `Collection: ${chosen.name ?? "(no name yet)"}`,
     `Contract: ${chosen.address}`,
     `Creator wallet: ${address}`,
     `Items minted: ${chosen.supply}`,
-    `Website: ${site.trim() || "-"}`,
-    `X: ${x.trim() ? `@${x.trim().replace(/^@/, "")}` : "-"}`,
+    `Website (on chain): ${info?.website ?? "-"}`,
+    `X (on chain): ${info?.x ? `@${info.x}` : "-"}`,
     `Contact email: ${email.trim()}`,
     "",
     note.trim() || "(no note)",
@@ -96,45 +113,55 @@ export function Apply() {
           ))}
         </select>
       </label>
-      {missing.length > 0 && (
-        <p className={s.todo}>
-          Before we can verify it, add {missing.join(", ")} in{" "}
-          <Link href="/studio" className={s.inline}>
-            Create
-          </Link>
-          .
-        </p>
+
+      {info?.verified ? (
+        <p className={s.done}>This collection is already verified.</p>
+      ) : (
+        <>
+          <div className={s.links}>
+            <span className={s.k}>Links saved on chain</span>
+            {info === undefined ? (
+              <span>Reading…</span>
+            ) : hasLinks ? (
+              <span>
+                {[info?.website, info?.x && `@${info.x}`].filter(Boolean).join(" · ")}
+                <small> signed by your creator wallet</small>
+              </span>
+            ) : (
+              <span>None yet</span>
+            )}
+          </div>
+          {missing.length > 0 && (
+            <p className={s.todo}>
+              Before we can verify it, add {missing.join(", ")} in{" "}
+              <Link href="/studio" className={s.inline}>
+                Create
+              </Link>
+              .
+            </p>
+          )}
+          <label className={a.field}>
+            <span>Email for our reply</span>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@studio.com" aria-invalid={Boolean(email) && !emailOk} />
+          </label>
+          <label className={a.field}>
+            <span>Anything we should know (optional)</span>
+            <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value.slice(0, 1500))} placeholder="Who you are, where the art comes from, links to past work" />
+          </label>
+          <p className={a.small}>
+            Put the contract address <code>{short(chosen.address, 6, 6)}</code> on your website or in your X bio before you send, so we can match them.
+          </p>
+          <div className={a.buttons}>
+            <button type="submit" className={a.primary} disabled={!ready}>
+              Send request
+            </button>
+            <a className={a.secondary} href={CONTACT.xUrl} target="_blank" rel="noreferrer">
+              Ask on X
+            </a>
+          </div>
+          {sent && <p className={s.sent}>Your mail app should have opened with the request filled in. Send it from there and we&apos;ll be in touch.</p>}
+        </>
       )}
-      <div className={s.two}>
-        <label className={a.field}>
-          <span>Website</span>
-          <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="https://" aria-invalid={!siteOk} />
-        </label>
-        <label className={a.field}>
-          <span>X account</span>
-          <input value={x} onChange={(e) => setX(e.target.value)} placeholder="@yourproject" aria-invalid={!xOk} />
-        </label>
-      </div>
-      <label className={a.field}>
-        <span>Email for our reply</span>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@studio.com" aria-invalid={Boolean(email) && !emailOk} />
-      </label>
-      <label className={a.field}>
-        <span>Anything we should know (optional)</span>
-        <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value.slice(0, 1500))} placeholder="Who you are, where the art comes from, links to past work" />
-      </label>
-      <p className={a.small}>
-        Add the contract address <code>{short(chosen.address, 6, 6)}</code> to your website or X bio before you send, so we can match them.
-      </p>
-      <div className={a.buttons}>
-        <button type="submit" className={a.primary} disabled={!ready}>
-          Send request
-        </button>
-        <a className={a.secondary} href={CONTACT.xUrl} target="_blank" rel="noreferrer">
-          Ask on X
-        </a>
-      </div>
-      {sent && <p className={s.sent}>Your mail app should have opened with the request filled in. Send it from there and we&apos;ll be in touch.</p>}
     </form>
   );
 }

@@ -156,7 +156,7 @@ async function main() {
   };
   const startThru = await open(lotThru, "THRU", 1_000n, 1000, 90n);
   await open(lotUsd, "THRUSD", 2_000_000n, 500, 90n);
-  await open(lotCancel, "THRU", 1n, 0, 90n);
+  await open(lotCancel, "THRU", 1n, 100, 90n);
   check((await ownerOf(lotThru.address)) !== bob.address, "the auction holds the piece");
   console.log("  Lot A in THRU from 1000 raw, Lot B in THRUSD from 2, Lot C in THRU");
 

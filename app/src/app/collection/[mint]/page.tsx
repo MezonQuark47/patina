@@ -4,16 +4,18 @@ import { notFound } from "next/navigation";
 
 import { getCollectionAnalytics, similarCollections } from "@/chain/explore";
 import { explorer } from "@/chain/network";
-import { getActivity, getCollection } from "@/chain/server";
+import { getActivity, getChainClock, getCollection, getConfig, getVault } from "@/chain/server";
+import { MakeCollectionOffer } from "@/components/collection/CollectionOffers";
 import { CollectionView } from "@/components/collection/CollectionView";
 import { Follow } from "@/components/collection/Follow";
 import { Artwork } from "@/components/piece/Artwork";
 import { Avatar } from "@/components/shell/Avatar";
 import { Colophon } from "@/components/shell/Colophon";
 import { Report } from "@/components/shell/Report";
+import { Verified } from "@/components/shell/Verified";
 import { short } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
-import { pairText } from "@/lib/price";
+import { money, pairText } from "@/lib/price";
 import { LiveRefresh } from "@/live/LiveRefresh";
 import s from "./collection.module.css";
 
@@ -30,7 +32,17 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
   if (!isAddress(mint)) notFound();
   const [detail, activity] = await Promise.all([getCollection(mint), getActivity().catch(() => [])]);
   if (!detail) notFound();
-  const [analytics, lookalikes] = await Promise.all([getCollectionAnalytics(detail), similarCollections(mint, detail.name)]);
+  const [analytics, lookalikes, config, vault, clock] = await Promise.all([
+    getCollectionAnalytics(detail),
+    similarCollections(mint, detail.name),
+    getConfig().catch(() => null),
+    getVault().catch(() => null),
+    getChainClock().catch(() => null),
+  ]);
+  const market = { usdMint: config?.usdMint ?? null, vault, clock };
+  const topOffer = detail.offers[0] ?? null;
+  const verifiedTwin = detail.verified ? null : (lookalikes.find((l) => l.verified) ?? null);
+  const info = detail.info;
   const currencies = (["THRUSD", "THRU"] as const).filter((c) => detail.items.some((i) => (i.listing?.currency ?? i.auction?.currency) === c));
 
   const { stats } = detail;
@@ -50,7 +62,10 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
           <div className={s.identity}>
             <div className={s.logo}>{cover && <Artwork meta={cover.meta} address={cover.address} alt="" size={320} />}</div>
             <div className={s.titles}>
-              <h1 className={s.name}>{detail.name ?? "Untitled collection"}</h1>
+              <h1 className={s.name}>
+                {detail.name ?? "Untitled collection"}
+                {detail.verified && <Verified size={30} title="Verified by Patina" />}
+              </h1>
               <p className={s.by}>
                 <Link href={`/u/${detail.authority}`}>
                   <Avatar address={detail.authority} size={22} />
@@ -59,13 +74,61 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
               </p>
             </div>
             <div className={s.actions}>
+              <MakeCollectionOffer mint={mint} name={detail.name ?? "Untitled collection"} market={market} offers={detail.offers} />
               <Follow mint={mint} name={detail.name ?? "Untitled collection"} currencies={[...currencies]} />
               <Report kind="collection" name={detail.name ?? "Untitled collection"} address={mint} />
             </div>
           </div>
         </header>
 
-        {lookalikes.length > 0 && (
+        {(info?.about || info?.website || info?.x || info?.discord) && (
+          <section className={s.about}>
+            {info.about && <p>{info.about}</p>}
+            <ul className={s.links}>
+              {info.website && (
+                <li>
+                  <a href={info.website} target="_blank" rel="noreferrer nofollow ugc">
+                    {info.website.replace(/^https:\/\//, "").replace(/\/$/, "")} ↗
+                  </a>
+                </li>
+              )}
+              {info.x && (
+                <li>
+                  <a href={`https://x.com/${info.x}`} target="_blank" rel="noreferrer nofollow ugc">
+                    @{info.x} on X ↗
+                  </a>
+                </li>
+              )}
+              {info.discord && (
+                <li>
+                  <a href={`https://discord.gg/${info.discord}`} target="_blank" rel="noreferrer nofollow ugc">
+                    Discord ↗
+                  </a>
+                </li>
+              )}
+            </ul>
+            {!detail.verified && (info.website || info.x) && (
+              <p className={s.unverified}>Links are set by the collection&apos;s creator and have not been checked by Patina.</p>
+            )}
+          </section>
+        )}
+
+        {verifiedTwin ? (
+          <aside className={s.caution} data-strong role="note">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
+              <path d="M10 2.5 18 16.5H2Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+              <path d="M10 8v4M10 14.2v.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            <p>
+              <b>This is not the verified {verifiedTwin.name}.</b> A collection with a verified badge goes by a name close to this one. If that is the project you
+              mean, buy from{" "}
+              <Link href={`/collection/${verifiedTwin.address}`}>
+                {verifiedTwin.name} ({short(verifiedTwin.address, 4, 4)})
+              </Link>{" "}
+              instead.
+            </p>
+          </aside>
+        ) : !detail.verified && lookalikes.length > 0 && (
           <aside className={s.caution} role="note">
             <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
               <path d="M10 2.5 18 16.5H2Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -105,6 +168,10 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
               <dd>{pairText(stats.floor)}</dd>
             </div>
             <div>
+              <dt>Top offer</dt>
+              <dd>{topOffer ? `${money(topOffer.price, topOffer.currency)} ${topOffer.currency}` : "—"}</dd>
+            </div>
+            <div>
               <dt>Total volume</dt>
               <dd>{pairText(stats.volume, "0")}</dd>
             </div>
@@ -125,7 +192,7 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
           </dl>
         </div>
 
-        <CollectionView detail={detail} analytics={analytics} activity={activity.filter((a) => a.piece?.mint === mint)} />
+        <CollectionView detail={detail} analytics={analytics} market={market} activity={activity.filter((a) => a.piece?.mint === mint)} />
       </main>
       <Colophon />
     </>

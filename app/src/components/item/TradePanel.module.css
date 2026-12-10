@@ -214,3 +214,33 @@
     transform: scale(0.7);
   }
 }
+
+.ends {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.ends[data-lapsed] {
+  color: var(--down);
+  font-weight: 600;
+}
+
+.duration {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.duration select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  color: var(--text);
+}

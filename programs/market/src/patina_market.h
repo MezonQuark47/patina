@@ -18,6 +18,12 @@
 #define PATINA_IX_SETTLE_AUCTION (12)
 #define PATINA_IX_CANCEL_AUCTION (13)
 #define PATINA_IX_WITHDRAW_CLAIM (14)
+#define PATINA_IX_SET_INFO       (15)
+#define PATINA_IX_SET_VERIFIED   (16)
+#define PATINA_IX_SET_PROFILE    (17)
+#define PATINA_IX_MAKE_COLL_OFFER   (18)
+#define PATINA_IX_CANCEL_COLL_OFFER (19)
+#define PATINA_IX_ACCEPT_COLL_OFFER (20)
 
 #define PATINA_CURRENCY_THRU   ((uchar)0)
 #define PATINA_CURRENCY_THRUSD ((uchar)1)
@@ -30,6 +36,10 @@
 #define PATINA_ACCOUNT_VAULT_V1      ((uchar)5)
 #define PATINA_ACCOUNT_AUCTION_V1    ((uchar)6)
 #define PATINA_ACCOUNT_CLAIM_V1      ((uchar)7)
+#define PATINA_ACCOUNT_LISTING_V2    ((uchar)8)
+#define PATINA_ACCOUNT_INFO_V1       ((uchar)9)
+#define PATINA_ACCOUNT_PROFILE_V1    ((uchar)10)
+#define PATINA_ACCOUNT_COLL_OFFER_V1 ((uchar)11)
 
 #define PATINA_LISTING_CLOSED ((uchar)0)
 #define PATINA_LISTING_OPEN   ((uchar)1)
@@ -45,6 +55,12 @@
 #define PATINA_MAX_AUCTION_SLOTS    (20000000UL)
 #define PATINA_AUCTION_EXTEND_SLOTS (400UL)
 #define PATINA_MAX_STEP_BPS         ((ushort)5000)
+/* Every bid has to clear the last by at least this much, whatever the auction
+   was created with, so a lead can only be extended by someone paying more. */
+#define PATINA_MIN_STEP_BPS         ((ushort)100)
+
+/* A collection offer can buy at most this many pieces. */
+#define PATINA_MAX_OFFER_QTY        (50UL)
 
 #define PATINA_EVENT_LISTED          ((uchar)1)
 #define PATINA_EVENT_REPRICED        ((uchar)2)
@@ -57,10 +73,19 @@
 #define PATINA_EVENT_AUCTION_CLOSED  ((uchar)9)
 #define PATINA_EVENT_HELD            ((uchar)10)
 #define PATINA_EVENT_CLAIMED         ((uchar)11)
+#define PATINA_EVENT_COLL_OFFER_MADE      ((uchar)12)
+#define PATINA_EVENT_COLL_OFFER_WITHDRAWN ((uchar)13)
+#define PATINA_EVENT_VERIFIED             ((uchar)14)
 
 #define PATINA_MAX_FEE_BPS     ((ushort)1000)
 #define PATINA_MAX_ROYALTY_BPS ((ushort)1000)
 #define PATINA_NAME_LEN        (48UL)
+#define PATINA_ABOUT_LEN       (200UL)
+#define PATINA_SITE_LEN        (96UL)
+#define PATINA_HANDLE_LEN      (16UL)
+#define PATINA_DISCORD_LEN     (48UL)
+#define PATINA_PROFILE_NAME_LEN (32UL)
+#define PATINA_BIO_LEN         (160UL)
 
 #define PATINA_ERR_BAD_INSTRUCTION   (0x7001UL)
 #define PATINA_ERR_BAD_ACCOUNT_INDEX (0x7002UL)
@@ -93,6 +118,10 @@
 #define PATINA_ERR_BID_TOO_LOW       (0x701DUL)
 #define PATINA_ERR_BAD_DURATION      (0x701EUL)
 #define PATINA_ERR_BAD_CLAIM         (0x701FUL)
+#define PATINA_ERR_LISTING_EXPIRED   (0x7020UL)
+#define PATINA_ERR_BAD_INFO          (0x7021UL)
+#define PATINA_ERR_BAD_PROFILE       (0x7022UL)
+#define PATINA_ERR_BAD_QUANTITY      (0x7023UL)
 
 typedef struct __attribute__(( packed )) {
   uchar       account_type;
@@ -117,7 +146,58 @@ typedef struct __attribute__(( packed )) {
   ulong       last_price;
   uchar       last_currency;
   ulong       sale_count;
+  /* Only on LISTING_V2. Zero means the listing never lapses. */
+  ulong       expiry_slot;
 } patina_listing_t;
+
+/* A LISTING_V1 account is the same layout without expiry_slot. */
+#define PATINA_LISTING_V1_SZ ( sizeof( patina_listing_t ) - sizeof( ulong ) )
+
+/* What a collection says about itself, and whether Patina has checked it.
+   The authority writes the text and links; only the config admin sets
+   verified. verified_name is the collection's name when it was verified, so a
+   rename after the fact does not carry the badge with it. Address:
+   pda(market, sha256("patina.info" || mint)). */
+typedef struct __attribute__(( packed )) {
+  uchar       account_type;
+  uchar       verified;
+  tn_pubkey_t mint;
+  ulong       verified_slot;
+  uchar       verified_name[ PATINA_NAME_LEN ];
+  uchar       about[ PATINA_ABOUT_LEN ];
+  uchar       website[ PATINA_SITE_LEN ];
+  uchar       x[ PATINA_HANDLE_LEN ];
+  uchar       discord[ PATINA_DISCORD_LEN ];
+} patina_info_t;
+
+/* A wallet's public profile. avatar is an NFT address or all zeros; whether
+   the wallet still holds it is for readers to check. Address:
+   pda(market, sha256("patina.profile" || owner)). */
+typedef struct __attribute__(( packed )) {
+  uchar       account_type;
+  tn_pubkey_t owner;
+  tn_pubkey_t avatar;
+  uchar       name[ PATINA_PROFILE_NAME_LEN ];
+  uchar       bio[ PATINA_BIO_LEN ];
+  uchar       website[ PATINA_SITE_LEN ];
+  uchar       x[ PATINA_HANDLE_LEN ];
+} patina_profile_t;
+
+/* An offer on any piece of a collection, for up to quantity pieces at price
+   each. The money for all of them waits in the vault; quantity counts down as
+   pieces are sold into it. Address: pda(market, sha256("patina.coffer" || mint || buyer)). */
+typedef struct __attribute__(( packed )) {
+  uchar       account_type;
+  uchar       state;
+  uchar       currency;
+  tn_pubkey_t mint;
+  tn_pubkey_t buyer;
+  ulong       price;
+  ulong       quantity;
+  ulong       filled;
+  ulong       created_slot;
+  ulong       expiry_slot;
+} patina_coll_offer_t;
 
 /* Set by whoever holds the collection's mint authority. */
 typedef struct __attribute__(( packed )) {
@@ -205,6 +285,7 @@ typedef struct __attribute__(( packed )) {
   ushort nft_program_idx;
   ushort payout_idx;
   ulong  price;
+  ulong  expiry_slot;
   uint   proof_sz;
 } patina_list_args_t;
 
@@ -247,6 +328,7 @@ typedef struct __attribute__(( packed )) {
   ushort listing_idx;
   ushort payout_idx;
   ulong  price;
+  ulong  expiry_slot;
 } patina_reprice_args_t;
 
 typedef struct __attribute__(( packed )) {
@@ -394,5 +476,88 @@ typedef struct __attribute__(( packed )) {
   ushort nft_program_idx;
   ushort seller_idx;
 } patina_cancel_auction_args_t;
+
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  ushort info_idx;
+  ushort mint_idx;
+  uchar  about[ PATINA_ABOUT_LEN ];
+  uchar  website[ PATINA_SITE_LEN ];
+  uchar  x[ PATINA_HANDLE_LEN ];
+  uchar  discord[ PATINA_DISCORD_LEN ];
+  uint   proof_sz;
+} patina_set_info_args_t;
+
+/* collection_idx is read for the name being vouched for; it must exist to verify. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  uchar  verified;
+  ushort config_idx;
+  ushort info_idx;
+  ushort mint_idx;
+  ushort collection_idx;
+  uint   proof_sz;
+} patina_set_verified_args_t;
+
+typedef struct __attribute__(( packed )) {
+  uchar       tag;
+  ushort      profile_idx;
+  ushort      owner_idx;
+  tn_pubkey_t avatar;
+  uchar       name[ PATINA_PROFILE_NAME_LEN ];
+  uchar       bio[ PATINA_BIO_LEN ];
+  uchar       website[ PATINA_SITE_LEN ];
+  uchar       x[ PATINA_HANDLE_LEN ];
+  uint        proof_sz;
+} patina_set_profile_args_t;
+
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  uchar  currency;
+  ushort config_idx;
+  ushort offer_idx;
+  ushort mint_idx;
+  ushort buyer_idx;
+  ushort pay_from_idx;
+  ushort pay_program_idx;
+  ushort vault_idx;
+  ushort escrow_idx;
+  ulong  price;
+  ulong  quantity;
+  ulong  expiry_slot;
+  uint   proof_sz;
+} patina_make_coll_offer_args_t;
+
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  ushort config_idx;
+  ushort offer_idx;
+  ushort vault_idx;
+  ushort escrow_idx;
+  ushort refund_idx;
+  ushort token_program_idx;
+} patina_cancel_coll_offer_args_t;
+
+/* Same accounts as accepting an offer on one piece; the piece is any of the
+   collection's, in the seller's wallet or in the seller's own listing. */
+typedef struct __attribute__(( packed )) {
+  uchar  tag;
+  ushort config_idx;
+  ushort offer_idx;
+  ushort nft_idx;
+  ushort mint_idx;
+  ushort nft_program_idx;
+  ushort seller_idx;
+  ushort listing_idx;
+  ushort buyer_idx;
+  ushort vault_idx;
+  ushort escrow_idx;
+  ushort payout_idx;
+  ushort treasury_idx;
+  ushort collection_idx;
+  ushort royalty_idx;
+  ushort token_program_idx;
+  ulong  price;
+} patina_accept_coll_offer_args_t;
 
 #endif /* PATINA_MARKET_H */

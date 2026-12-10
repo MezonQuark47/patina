@@ -1,18 +1,24 @@
 import {
+  AcceptCollectionOfferArgs,
   AcceptOfferArgs,
   BidArgs,
   BuyArgs,
   CancelArgs,
   CancelAuctionArgs,
+  CancelCollectionOfferArgs,
   CancelOfferArgs,
   ConfigureArgs,
   CreateAuctionArgs,
   InitVaultArgs,
   ListArgs,
+  MakeCollectionOfferArgs,
   MakeOfferArgs,
   MarketInstruction,
   RepriceArgs,
   SetCollectionArgs,
+  SetInfoArgs,
+  SetProfileArgs,
+  SetVerifiedArgs,
   SettleAuctionArgs,
   WithdrawClaimArgs,
 } from "./generated/patina/market/types";
@@ -60,6 +66,8 @@ export type ListParams = {
   mint: string;
   payout: string;
   price: bigint;
+  /** Slot after which the listing can no longer be bought; 0 for never. */
+  expirySlot?: bigint;
   /** Creation proof for the listing account. Omit when it already exists. */
   proof?: Uint8Array;
 };
@@ -74,6 +82,7 @@ export function listIx(at: IndexOf, p: ListParams) {
     .set_nft_program_idx(at(PROGRAM.nft))
     .set_payout_idx(at(p.payout))
     .set_price(p.price)
+    .set_expiry_slot(p.expirySlot ?? 0n)
     .proof()
     .write(p.proof ?? new Uint8Array())
     .finish()
@@ -134,7 +143,7 @@ export function buyIx(at: IndexOf, p: BuyParams) {
 
 export function repriceIx(
   at: IndexOf,
-  p: { currency: Currency; config: string; listing: string; payout: string; price: bigint },
+  p: { currency: Currency; config: string; listing: string; payout: string; price: bigint; expirySlot?: bigint },
 ) {
   const args = RepriceArgs.builder()
     .set_currency(CURRENCY_CODE[p.currency])
@@ -142,6 +151,7 @@ export function repriceIx(
     .set_listing_idx(at(p.listing))
     .set_payout_idx(at(p.payout))
     .set_price(p.price)
+    .set_expiry_slot(p.expirySlot ?? 0n)
     .build();
   return market("reprice", args);
 }
@@ -457,4 +467,122 @@ export function cancelAuctionIx(at: IndexOf, p: { auction: string; nft: string; 
     .set_seller_idx(at(p.seller))
     .build();
   return market("cancel_auction", args);
+}
+
+/** A UTF-8 string in a zero-padded field of exactly `size` bytes. */
+export function fixedText(value: string, size: number, label: string): number[] {
+  const encoded = new TextEncoder().encode(value.trim());
+  if (encoded.length > size) throw new Error(`${label} is longer than ${size} bytes`);
+  const out = new Uint8Array(size);
+  out.set(encoded);
+  return Array.from(out);
+}
+
+export type InfoFields = { about: string; website: string; x: string; discord: string };
+
+export function setInfoIx(at: IndexOf, p: InfoFields & { info: string; mint: string; proof?: Uint8Array }) {
+  const args = SetInfoArgs.builder()
+    .set_info_idx(at(p.info))
+    .set_mint_idx(at(p.mint))
+    .set_about(fixedText(p.about, 200, "Description"))
+    .set_website(fixedText(p.website, 96, "Website"))
+    .set_x(fixedText(p.x, 16, "X handle"))
+    .set_discord(fixedText(p.discord, 48, "Discord invite"))
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
+    .build();
+  return market("set_info", args);
+}
+
+export function setVerifiedIx(
+  at: IndexOf,
+  p: { verified: boolean; config: string; info: string; mint: string; collection: string; proof?: Uint8Array },
+) {
+  const args = SetVerifiedArgs.builder()
+    .set_verified(p.verified ? 1 : 0)
+    .set_config_idx(at(p.config))
+    .set_info_idx(at(p.info))
+    .set_mint_idx(at(p.mint))
+    .set_collection_idx(at(p.collection))
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
+    .build();
+  return market("set_verified", args);
+}
+
+export type ProfileFields = { avatar: string | null; name: string; bio: string; website: string; x: string };
+
+export function setProfileIx(at: IndexOf, p: ProfileFields & { profile: string; owner: string; proof?: Uint8Array }) {
+  const args = SetProfileArgs.builder()
+    .set_profile_idx(at(p.profile))
+    .set_owner_idx(at(p.owner))
+    .set_avatar(p.avatar ? decodeAddress(p.avatar) : new Uint8Array(32))
+    .set_name(fixedText(p.name, 32, "Name"))
+    .set_bio(fixedText(p.bio, 160, "Bio"))
+    .set_website(fixedText(p.website, 96, "Website"))
+    .set_x(fixedText(p.x, 16, "X handle"))
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
+    .build();
+  return market("set_profile", args);
+}
+
+export type MakeCollectionOfferParams = Omit<MakeOfferParams, "nft"> & { quantity: bigint };
+
+export function makeCollectionOfferIx(at: IndexOf, p: MakeCollectionOfferParams) {
+  const args = MakeCollectionOfferArgs.builder()
+    .set_currency(CURRENCY_CODE[p.currency])
+    .set_config_idx(at(p.config))
+    .set_offer_idx(at(p.offer))
+    .set_mint_idx(at(p.mint))
+    .set_buyer_idx(at(p.buyer))
+    .set_pay_from_idx(at(p.payFrom))
+    .set_pay_program_idx(at(p.payProgram))
+    .set_vault_idx(at(p.vault))
+    .set_escrow_idx(at(p.escrow))
+    .set_price(p.price)
+    .set_quantity(p.quantity)
+    .set_expiry_slot(p.expirySlot)
+    .proof()
+    .write(p.proof ?? new Uint8Array())
+    .finish()
+    .build();
+  return market("make_collection_offer", args);
+}
+
+export function cancelCollectionOfferIx(at: IndexOf, p: { config: string; offer: string; vault: string; escrow: string; refund: string }) {
+  const args = CancelCollectionOfferArgs.builder()
+    .set_config_idx(at(p.config))
+    .set_offer_idx(at(p.offer))
+    .set_vault_idx(at(p.vault))
+    .set_escrow_idx(at(p.escrow))
+    .set_refund_idx(at(p.refund))
+    .set_token_program_idx(at(PROGRAM.token))
+    .build();
+  return market("cancel_collection_offer", args);
+}
+
+export function acceptCollectionOfferIx(at: IndexOf, p: AcceptOfferParams) {
+  const args = AcceptCollectionOfferArgs.builder()
+    .set_config_idx(at(p.config))
+    .set_offer_idx(at(p.offer))
+    .set_nft_idx(at(p.nft))
+    .set_mint_idx(at(p.mint))
+    .set_nft_program_idx(at(PROGRAM.nft))
+    .set_seller_idx(at(p.seller))
+    .set_listing_idx(at(p.listing))
+    .set_buyer_idx(at(p.buyer))
+    .set_vault_idx(at(p.vault))
+    .set_escrow_idx(at(p.escrow))
+    .set_payout_idx(at(p.payout))
+    .set_treasury_idx(at(p.treasury))
+    .set_collection_idx(at(p.collection))
+    .set_royalty_idx(at(p.royalty))
+    .set_token_program_idx(at(PROGRAM.token))
+    .set_price(p.price)
+    .build();
+  return market("accept_collection_offer", args);
 }
