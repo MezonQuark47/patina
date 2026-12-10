@@ -50,31 +50,33 @@ export function Vitrine({ chain }: { chain: ChainPulse }) {
     const appear = { v: 0 };
 
     const step = (name: string) => one(`[data-step='${name}']`);
+    // autoAlpha, not opacity: a faded-out layer is also hidden, so it stops catching the clicks
+    // meant for whatever shows through it (the finale sits right over the hero's button).
     const tl = gsap.timeline({ paused: true, defaults: { ease: "power2.inOut" } });
-    tl.to(one("[data-hero]"), { opacity: 0, y: -40, duration: 6, ease: "power1.in" }, 3)
+    tl.to(one("[data-hero]"), { autoAlpha: 0, y: -40, duration: 6, ease: "power1.in" }, 3)
       .to(word, { w: 1, duration: 6 }, 11)
       .to(spin, { v: Math.PI, duration: 8 }, 11)
       .to(scales, { gem: 0, duration: 4, ease: "power2.in" }, 11)
       .to(scales, { lens: 1, duration: 6, ease: "back.out(1.6)" }, 14)
-      .fromTo(step("sight"), { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 5, ease: "power2.out" }, 17)
-      .to(step("sight"), { opacity: 0, y: -30, duration: 4, ease: "power1.in" }, 31)
+      .fromTo(step("sight"), { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 5, ease: "power2.out" }, 17)
+      .to(step("sight"), { autoAlpha: 0, y: -30, duration: 4, ease: "power1.in" }, 31)
       .to(word, { w: 2, duration: 6 }, 33)
       .to(spin, { v: Math.PI * 2, duration: 8 }, 33)
       .to(scales, { lens: 0, duration: 4, ease: "power2.in" }, 33)
       .to(scales, { rings: 1, duration: 6, ease: "back.out(1.6)" }, 36)
-      .fromTo(step("bound"), { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 5, ease: "power2.out" }, 39)
-      .to(step("bound"), { opacity: 0, y: -30, duration: 4, ease: "power1.in" }, 53)
+      .fromTo(step("bound"), { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 5, ease: "power2.out" }, 39)
+      .to(step("bound"), { autoAlpha: 0, y: -30, duration: 4, ease: "power1.in" }, 53)
       .to(word, { w: 3, duration: 6 }, 55)
       .to(spin, { v: Math.PI * 3, duration: 8 }, 55)
       .to(scales, { rings: 0, duration: 4, ease: "power2.in" }, 55)
       .to(scales, { vault: 1, duration: 6, ease: "back.out(1.6)" }, 58)
-      .fromTo(step("alone"), { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 5, ease: "power2.out" }, 61)
-      .to(step("alone"), { opacity: 0, y: -30, duration: 4, ease: "power1.in" }, 75)
+      .fromTo(step("alone"), { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 5, ease: "power2.out" }, 61)
+      .to(step("alone"), { autoAlpha: 0, y: -30, duration: 4, ease: "power1.in" }, 75)
       .to(word, { w: 4, duration: 6 }, 77)
       .to(spin, { v: Math.PI * 4, duration: 8 }, 77)
       .to(scales, { vault: 0, duration: 4, ease: "power2.in" }, 77)
       .to(scales, { gem: 1.12, duration: 7, ease: "back.out(1.4)" }, 80)
-      .fromTo(step("inside"), { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 6, ease: "power2.out" }, 85)
+      .fromTo(step("inside"), { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 6, ease: "power2.out" }, 85)
       .set({}, {}, 100);
 
     const film = one("[data-film]");

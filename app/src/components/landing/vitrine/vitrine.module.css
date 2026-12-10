@@ -165,16 +165,20 @@
   color: var(--paper);
 }
 
+/* The line grows on hover without changing the button's width, so the button
+   does not shift under the pointer. */
 .btn::after {
   content: "";
-  width: 18px;
+  width: 34px;
   height: 1px;
   background: currentColor;
-  transition: width 0.5s var(--ease);
+  transform: scaleX(0.53);
+  transform-origin: left center;
+  transition: transform 0.5s var(--ease);
 }
 
 .btn:hover::after {
-  width: 34px;
+  transform: scaleX(1);
 }
 
 .btnGhost {
@@ -194,6 +198,7 @@
   z-index: 2;
   width: min(400px, 30vw);
   opacity: 0;
+  visibility: hidden;
   transform: translateY(-50%);
 }
 
@@ -271,6 +276,7 @@
   display: grid;
   gap: 28px;
   opacity: 0;
+  visibility: hidden;
 }
 
 .finaleTitle {
