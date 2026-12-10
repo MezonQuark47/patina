@@ -3,22 +3,25 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import type { Analytics as AnalyticsData } from "@/chain/analytics";
 import type { ActivityRow, CollectionDetail, CollectionItem } from "@/chain/server";
 import { ActivityList } from "@/components/activity/ActivityList";
 import { PieceCard } from "@/components/piece/PieceCard";
 import { Avatar } from "@/components/shell/Avatar";
 import { short } from "@/lib/format";
+import { pairText } from "@/lib/price";
+import { Analytics } from "./Analytics";
 import { Sweep } from "./Sweep";
 import s from "./CollectionView.module.css";
 
-type Tab = "items" | "activity" | "holders";
+type Tab = "items" | "analytics" | "activity" | "holders";
 type Sort = "low" | "high" | "rarity" | "number";
 type Status = "buy" | "auction";
 
 const priceOf = (i: CollectionItem) => (i.listing ? BigInt(i.listing.price) : i.auction ? BigInt(i.auction.bid !== "0" ? i.auction.bid : i.auction.reserve) : null);
 const currencyOf = (i: CollectionItem) => i.listing?.currency ?? i.auction?.currency ?? null;
 
-export function CollectionView({ detail, activity }: { detail: CollectionDetail; activity: ActivityRow[] }) {
+export function CollectionView({ detail, analytics, activity }: { detail: CollectionDetail; analytics: AnalyticsData; activity: ActivityRow[] }) {
   const [tab, setTab] = useState<Tab>("items");
   const [status, setStatus] = useState<Set<Status>>(new Set());
   const [sort, setSort] = useState<Sort>("low");
@@ -61,6 +64,8 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
   }, [detail.items]);
 
   const traitTypes = Object.entries(detail.traits);
+  const asks = useMemo(() => detail.items.flatMap((i) => (i.listing ? [{ price: i.listing.price, currency: i.listing.currency }] : [])), [detail.items]);
+  const names = useMemo(() => Object.fromEntries(detail.items.map((i) => [i.address, i.meta.name ?? `#${i.id}`])), [detail.items]);
   const anyPicked = Object.values(picked).some((v) => v.size);
   const flip = <T,>(set: Set<T>, v: T) => {
     const next = new Set(set);
@@ -75,12 +80,13 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
         {(
           [
             ["items", "Items", detail.items.length],
+            ["analytics", "Analytics", null],
             ["activity", "Activity", activity.length],
             ["holders", "Holders", holders.length],
           ] as const
         ).map(([key, label, n]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-            {label} <span>{n}</span>
+            {label} {n !== null && <span>{n}</span>}
           </button>
         ))}
       </div>
@@ -131,6 +137,7 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
                             <span>{value}</span>
                             <small>
                               {count} · {Math.round((count / detail.items.length) * 100)}%
+                              {detail.traitFloors[type]?.[value] && <em>Floor {pairText(detail.traitFloors[type][value])}</em>}
                             </small>
                           </label>
                         ))}
@@ -180,6 +187,8 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
           </div>
         </div>
       )}
+
+      {tab === "analytics" && <Analytics data={analytics} asks={asks} names={names} />}
 
       {tab === "activity" && <ActivityList rows={activity} empty="No activity in this collection yet." />}
 

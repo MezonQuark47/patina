@@ -1,5 +1,56 @@
+.block {
+  display: grid;
+  gap: 12px;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.modes,
+.ranges {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.modes button,
+.ranges button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-3);
+  transition: color 0.2s, background-color 0.2s;
+}
+
+.ranges button {
+  min-width: 46px;
+  padding: 0 10px;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.modes button:hover,
+.ranges button:hover {
+  color: var(--text);
+}
+
+.modes button[aria-selected="true"],
+.ranges button[aria-checked="true"] {
+  background: var(--paper-3);
+  color: var(--text);
+}
+
 .wrap {
-  --cols: 44px minmax(220px, 2.4fr) repeat(2, minmax(120px, 1.2fr)) repeat(4, minmax(70px, 0.7fr));
+  --cols: 44px minmax(220px, 2.4fr) minmax(120px, 1.2fr) minmax(84px, 0.8fr) minmax(120px, 1.2fr) repeat(3, minmax(64px, 0.6fr));
   display: grid;
 }
 

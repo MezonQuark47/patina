@@ -10,6 +10,7 @@ import { GiftPanel } from "@/components/item/GiftPanel";
 import { OffersPanel } from "@/components/item/OffersPanel";
 import { PriceHistory } from "@/components/item/PriceHistory";
 import { ShareBar } from "@/components/item/ShareBar";
+import { Report } from "@/components/shell/Report";
 import { TradePanel } from "@/components/item/TradePanel";
 import { TraitGrid } from "@/components/item/TraitGrid";
 import { Artwork } from "@/components/piece/Artwork";
@@ -90,7 +91,10 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                 <span className={s.chain}>
                   <i aria-hidden /> Thru
                 </span>
-                <ShareBar address={piece.address} name={name} />
+                <div className={s.mediaTools}>
+                  <ShareBar address={piece.address} name={name} />
+                  <Report kind="item" name={name} address={piece.address} />
+                </div>
               </div>
               <div className={s.art}>
                 <Artwork meta={piece.meta} address={piece.address} alt={name} size={1100} />

@@ -80,6 +80,21 @@
   }
 }
 
+.corner {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.card:hover .corner,
+.card:focus-within .corner,
+.corner:has([data-pinned]) {
+  opacity: 1;
+}
+
 .rank {
   right: 10px;
   font-family: var(--font-mono), monospace;

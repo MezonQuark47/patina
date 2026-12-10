@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { feeFor, fromRaw, toRaw } from "@/chain/amount";
 import type { Currency } from "@/chain/network";
@@ -47,19 +47,7 @@ function useSelection(keys: string[]) {
   };
 }
 
-function Tile({
-  piece,
-  on,
-  onToggle,
-  reason,
-  extra,
-}: {
-  piece: Piece;
-  on: boolean;
-  onToggle: () => void;
-  reason?: string;
-  extra?: React.ReactNode;
-}) {
+function Tile({ piece, on, onToggle, reason, extra }: { piece: Piece; on: boolean; onToggle: () => void; reason?: string; extra?: React.ReactNode }) {
   const name = pieceName(piece);
   return (
     <button className={s.tile} role="checkbox" aria-checked={on} onClick={onToggle} disabled={Boolean(reason)}>
@@ -124,7 +112,17 @@ function Toolbar({
 }
 
 /** "In your wallet": pick several pieces and list them in one run. */
-export function HeldShelf({ pieces, usdMint, onChanged }: { pieces: Piece[]; usdMint: string | null; onChanged: () => void }) {
+export function HeldShelf({
+  pieces,
+  usdMint,
+  onChanged,
+  corner,
+}: {
+  pieces: Piece[];
+  usdMint: string | null;
+  onChanged: () => void;
+  corner?: (piece: Piece) => ReactNode;
+}) {
   const { address, thru } = useSession();
   const keys = useMemo(() => pieces.map((p) => p.address), [pieces]);
   const sel = useSelection(keys);
@@ -206,7 +204,7 @@ export function HeldShelf({ pieces, usdMint, onChanged }: { pieces: Piece[]; usd
         />
         <div className={s.grid}>
           {pieces.map((p) => (
-            <PieceCard key={p.address} piece={p} note="Not listed" />
+            <PieceCard key={p.address} piece={p} note="Not listed" corner={corner?.(p)} />
           ))}
         </div>
       </>
@@ -316,8 +314,8 @@ export function HeldShelf({ pieces, usdMint, onChanged }: { pieces: Piece[]; usd
           {batch.note && <p className={s.note}>{batch.note}</p>}
           {!running && chosen.length > 1 && (
             <p className={s.muted}>
-              The {terms ? `${terms.feeBps / 100}% ` : ""}market fee and any creator royalty come out of each sale. Your wallet asks once
-              for a short signing session, then lists each piece in turn.
+              The {terms ? `${terms.feeBps / 100}% ` : ""}market fee and any creator royalty come out of each sale. Your wallet asks once for a short signing
+              session, then lists each piece in turn.
             </p>
           )}
         </div>

@@ -37,6 +37,18 @@
   border-bottom: 1px solid var(--line);
 }
 
+.mediaTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mediaTools button[aria-haspopup] {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+
 .chain {
   display: inline-flex;
   align-items: center;

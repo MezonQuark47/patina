@@ -361,7 +361,7 @@ async function provenance(nft: string): Promise<Mark[]> {
   return marks;
 }
 
-export type TraitStat = Trait & { count: number; share: number };
+export type TraitStat = Trait & { count: number; share: number; floor: Pair | null };
 
 export type PieceDetail = {
   piece: Piece;
@@ -414,7 +414,7 @@ export function getPiece(address: string): Promise<PieceDetail | null> {
       rank: self && total > 1 ? { position: self.rank, of: total } : null,
       traits: p.traits.map((tr) => {
         const count = coll?.traits[tr.type]?.[tr.value] ?? 1;
-        return { ...tr, count, share: total ? count / total : 1 };
+        return { ...tr, count, share: total ? count / total : 1, floor: coll?.traitFloors[tr.type]?.[tr.value] ?? null };
       }),
       related,
       offers: offers.filter((o) => o.nft === address).sort((x, y) => Number(BigInt(y.price) - BigInt(x.price))),
@@ -585,10 +585,10 @@ export type ActivityRow = MarketEvent & {
  * program and payload size on the node, and stamps each event with its block
  * time, so one request covers the whole ledger.
  */
-type MarketRow = Omit<ActivityRow, "piece">;
+export type MarketRow = Omit<ActivityRow, "piece">;
 
 /** Every market event, newest first, a few pages deep. */
-function marketEvents(): Promise<MarketRow[]> {
+export function marketEvents(): Promise<MarketRow[]> {
   return cached("market-events", 8_000, async () => {
     const filter = new Filter({
       expression: "event.program.value == params.address && event.payload_size == uint(74)",
@@ -644,6 +644,8 @@ export type CollectionDetail = {
   minted: number;
   items: CollectionItem[];
   traits: TraitTable;
+  /** The cheapest fixed-price listing carrying each trait value. */
+  traitFloors: Record<string, Record<string, Pair>>;
   stats: { listed: number; owners: number; sales: number; floor: Pair; volume: Pair };
 };
 
@@ -653,10 +655,10 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
     const m = acc && acc.owner === PROGRAM.nft ? decodeNftMint(acc.data) : null;
     if (!m) return null;
 
-    const [pieces, listings, activity, profile, auctions] = await Promise.all([
+    const [pieces, listings, events, profile, auctions] = await Promise.all([
       getCollectionPieces(mint),
       allListings(),
-      getActivity().catch(() => [] as ActivityRow[]),
+      marketEvents().catch(() => [] as MarketRow[]),
       getCollectionProfile(mint),
       getAuctions().catch(() => [] as AuctionView[]),
     ]);
@@ -680,7 +682,18 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
       };
     });
 
-    const sold = activity.filter((a) => a.kind === "sold" && a.piece?.mint === mint);
+    const traitFloors: CollectionDetail["traitFloors"] = {};
+    for (const i of items) {
+      if (!i.listing) continue;
+      for (const t of i.traits) {
+        const slot = ((traitFloors[t.type] ??= {})[t.value] ??= { THRU: null, THRUSD: null });
+        const cur = slot[i.listing.currency];
+        if (cur === null || BigInt(i.listing.price) < BigInt(cur)) slot[i.listing.currency] = i.listing.price;
+      }
+    }
+
+    const inCollection = new Set(pieces.map((p) => p.address));
+    const sold = events.filter((e) => e.kind === "sold" && inCollection.has(e.nft));
     const openRows = [...open.values()];
     const floorIn = (c: Currency) => minOf(openRows.filter((l) => l.currency === c).map((l) => BigInt(l.price)));
     const volumeIn = (c: Currency) => sumOf(sold.filter((a) => a.currency === c).map((a) => BigInt(a.price)));
@@ -693,6 +706,7 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
       minted: Number(m.supply),
       items,
       traits: table,
+      traitFloors,
       stats: {
         listed: open.size,
         owners: new Set(items.map((i) => i.holder)).size,

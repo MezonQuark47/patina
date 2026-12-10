@@ -1,0 +1,49 @@
+.card {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper-2);
+  box-shadow: var(--shadow);
+}
+
+.lead {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.todo {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(212, 70, 31, 0.08);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.inline {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card code {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.sent {
+  margin: 0;
+  font-size: 13px;
+  color: var(--up);
+}

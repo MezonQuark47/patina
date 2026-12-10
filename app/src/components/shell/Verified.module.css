@@ -1,0 +1,17 @@
+.seal {
+  flex: none;
+  display: inline-block;
+  vertical-align: -0.12em;
+}
+
+.body {
+  fill: var(--offer);
+}
+
+.tick {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

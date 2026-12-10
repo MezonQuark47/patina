@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getCollectionAnalytics, similarCollections } from "@/chain/explore";
 import { explorer } from "@/chain/network";
 import { getActivity, getCollection } from "@/chain/server";
 import { CollectionView } from "@/components/collection/CollectionView";
+import { Follow } from "@/components/collection/Follow";
 import { Artwork } from "@/components/piece/Artwork";
 import { Avatar } from "@/components/shell/Avatar";
 import { Colophon } from "@/components/shell/Colophon";
+import { Report } from "@/components/shell/Report";
 import { short } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
 import { pairText } from "@/lib/price";
@@ -27,6 +30,8 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
   if (!isAddress(mint)) notFound();
   const [detail, activity] = await Promise.all([getCollection(mint), getActivity().catch(() => [])]);
   if (!detail) notFound();
+  const [analytics, lookalikes] = await Promise.all([getCollectionAnalytics(detail), similarCollections(mint, detail.name)]);
+  const currencies = (["THRUSD", "THRU"] as const).filter((c) => detail.items.some((i) => (i.listing?.currency ?? i.auction?.currency) === c));
 
   const { stats } = detail;
   const cover = detail.items.find((i) => i.listing || i.auction) ?? detail.items[0];
@@ -53,8 +58,35 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
                 </Link>
               </p>
             </div>
+            <div className={s.actions}>
+              <Follow mint={mint} name={detail.name ?? "Untitled collection"} currencies={[...currencies]} />
+              <Report kind="collection" name={detail.name ?? "Untitled collection"} address={mint} />
+            </div>
           </div>
         </header>
+
+        {lookalikes.length > 0 && (
+          <aside className={s.caution} role="note">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
+              <path d="M10 2.5 18 16.5H2Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+              <path d="M10 8v4M10 14.2v.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            <p>
+              <b>
+                {lookalikes.length === 1 ? "Another collection has" : `${lookalikes.length} other collections have`} a name close to this one.
+              </b>{" "}
+              Names on Patina are not unique. Before you buy, check the creator and contract address match the project you mean.{" "}
+              {lookalikes.slice(0, 3).map((l, i) => (
+                <span key={l.address}>
+                  {i > 0 && ", "}
+                  <Link href={`/collection/${l.address}`}>
+                    {l.name} ({short(l.address, 4, 4)})
+                  </Link>
+                </span>
+              ))}
+            </p>
+          </aside>
+        )}
 
         <div className={s.meta}>
           <ul className={s.badges}>
@@ -93,7 +125,7 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
           </dl>
         </div>
 
-        <CollectionView detail={detail} activity={activity.filter((a) => a.piece?.mint === mint)} />
+        <CollectionView detail={detail} analytics={analytics} activity={activity.filter((a) => a.piece?.mint === mint)} />
       </main>
       <Colophon />
     </>

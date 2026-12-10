@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { fromRaw } from "@/chain/amount";
 import type { Currency } from "@/chain/network";
@@ -21,13 +22,15 @@ type Props = {
   auction?: { bid: string; reserve: string; currency: Currency; endsAt: number | null } | null;
   /** Previous sale, shown under the price when known. */
   last?: { price: string; currency: Currency } | null;
+  /** A small control pinned to the artwork's top-left corner, outside the card's link. */
+  corner?: ReactNode;
 };
 
 export function pieceName(piece: Piece) {
   return piece.meta.name ?? `#${piece.id}`;
 }
 
-export function PieceCard({ piece, price, currency, seller, note, rank, auction, last }: Props) {
+export function PieceCard({ piece, price, currency, seller, note, rank, auction, last, corner }: Props) {
   const name = pieceName(piece);
   const bidIn = auction && auction.bid !== "0";
   const forSale = Boolean(seller && price && currency);
@@ -76,6 +79,7 @@ export function PieceCard({ piece, price, currency, seller, note, rank, auction,
           )}
         </div>
       </Link>
+      {corner && <div className={s.corner}>{corner}</div>}
       {forSale && (
         <div className={s.actions}>
           <Link href={`/item/${piece.address}`} className={s.buy}>

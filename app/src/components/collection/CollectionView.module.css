@@ -151,9 +151,17 @@
 }
 
 .check small {
+  display: grid;
+  justify-items: end;
   font-family: var(--font-mono), monospace;
   font-size: 12px;
   color: var(--text-3);
+}
+
+.check small em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-2);
 }
 
 .main {

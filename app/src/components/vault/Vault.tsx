@@ -6,12 +6,14 @@ import { useWallet } from "@thru/wallet/react";
 
 import { fromRaw } from "@/chain/amount";
 import { explorer } from "@/chain/network";
-import { PieceCard } from "@/components/piece/PieceCard";
+import type { Piece } from "@/chain/server";
+import { PieceCard, pieceName } from "@/components/piece/PieceCard";
 import { short } from "@/lib/format";
 import { useLive } from "@/live/LiveProvider";
 import { stakesOf, touches } from "@/live/notices";
 import { useHoldings } from "@/wallet/useHoldings";
 import { useBalances, useSession } from "@/wallet/useSession";
+import { useHidden } from "@/wallet/useHidden";
 import { useWatchlist } from "@/wallet/useWatchlist";
 import { HeldShelf, ListedShelf } from "./Bulk";
 import { HeldFunds } from "./HeldFunds";
@@ -19,7 +21,7 @@ import { OffersTab } from "./OffersTab";
 import { Watching } from "./Watching";
 import s from "./Vault.module.css";
 
-type Tab = "held" | "listed" | "auctions" | "offers" | "collections" | "watching";
+type Tab = "held" | "listed" | "auctions" | "offers" | "collections" | "watching" | "hidden";
 
 export function Vault({ usdMint }: { usdMint: string | null }) {
   const { address, signIn } = useSession();
@@ -33,7 +35,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
   useEffect(() => {
     const pick = () => {
       const hash = window.location.hash.slice(1);
-      if (["held", "listed", "auctions", "offers", "collections", "watching"].includes(hash)) setTab(hash as Tab);
+      if (["held", "listed", "auctions", "offers", "collections", "watching", "hidden"].includes(hash)) setTab(hash as Tab);
     };
     pick();
     window.addEventListener("hashchange", pick);
@@ -41,6 +43,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
   }, []);
   const [funding, setFunding] = useState<string | null>(null);
   const { list: watched } = useWatchlist();
+  const hidden = useHidden();
   const catchUp = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -82,8 +85,26 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
     }
   };
 
+  const shown = data?.held.filter((p) => !hidden.isHidden(p.address)) ?? [];
+  const tucked = data?.held.filter((p) => hidden.isHidden(p.address)) ?? [];
+  const hideButton = (p: Piece) => (
+    <button
+      className={s.hide}
+      onClick={() => hidden.toggle(p.address)}
+      aria-label={hidden.isHidden(p.address) ? `Unhide ${pieceName(p)}` : `Hide ${pieceName(p)}`}
+    >
+      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden>
+        <path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <circle cx="10" cy="10" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        {!hidden.isHidden(p.address) && <path d="M3.5 16.5 16.5 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />}
+      </svg>
+      {hidden.isHidden(p.address) ? "Unhide" : "Hide"}
+    </button>
+  );
+
   const counts = {
-    held: data?.held.length ?? 0,
+    hidden: tucked.length,
+    held: shown.length,
     listed: data?.listed.length ?? 0,
     auctions: data?.auctions.length ?? 0,
     offers: (data?.offersMade.length ?? 0) + (data?.offersReceived.length ?? 0),
@@ -146,12 +167,15 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
             ["offers", "Offers"],
             ["collections", "Created"],
             ["watching", "Watchlist"],
+            ["hidden", "Hidden"],
           ] as const
-        ).map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-            {label} <sup>{counts[key]}</sup>
-          </button>
-        ))}
+        )
+          .filter(([key]) => key !== "hidden" || counts.hidden > 0 || tab === "hidden")
+          .map(([key, label]) => (
+            <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+              {label} <sup>{counts[key]}</sup>
+            </button>
+          ))}
       </div>
 
       {tab === "watching" && <Watching />}
@@ -163,11 +187,30 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
 
       {data &&
         tab === "held" &&
-        (data.held.length ? (
-          <HeldShelf pieces={data.held} usdMint={usdMint} onChanged={reload} />
+        (shown.length ? (
+          <HeldShelf pieces={shown} usdMint={usdMint} onChanged={reload} corner={hideButton} />
+        ) : tucked.length ? (
+          <Empty text="Everything you own is hidden." href="/vault#hidden" cta="Show hidden items" />
         ) : (
           <Empty text="You don't own any NFTs yet." href="/market" cta="Explore NFTs" />
         ))}
+
+      {data && tab === "hidden" && (
+        <>
+          <p className={s.muted}>
+            Hidden items stay in your wallet and can still be listed or sold. They are only left out of your Collected tab in this browser.
+          </p>
+          {tucked.length ? (
+            <div className={s.grid}>
+              {tucked.map((p) => (
+                <PieceCard key={p.address} piece={p} note="Hidden" corner={hideButton(p)} />
+              ))}
+            </div>
+          ) : (
+            <Empty text="Nothing is hidden." href="/vault#held" cta="Back to Collected" />
+          )}
+        </>
+      )}
 
       {data &&
         tab === "listed" &&

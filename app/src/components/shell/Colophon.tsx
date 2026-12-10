@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { explorer, PROGRAM } from "@/chain/network";
+import { CONTACT, mailto } from "@/lib/contact";
 import { short } from "@/lib/format";
 import { Mark } from "./Masthead";
 import s from "./Colophon.module.css";
@@ -11,6 +12,7 @@ const COLUMNS = [
     links: [
       { href: "/market", label: "Explore" },
       { href: "/collections", label: "Collections" },
+      { href: "/exhibitions", label: "Exhibitions" },
       { href: "/market#auctions", label: "Live auctions" },
       { href: "/activity", label: "Activity" },
     ],
@@ -20,6 +22,7 @@ const COLUMNS = [
     links: [
       { href: "/studio", label: "Create a collection" },
       { href: "/studio#mint", label: "Mint an item" },
+      { href: "/verify", label: "Get verified" },
     ],
   },
   {
@@ -56,6 +59,14 @@ export function Colophon({ large = false }: { large?: boolean }) {
             ))}
           </nav>
         ))}
+        <div className={s.col}>
+          <p className={s.k}>Support</p>
+          <a href={mailto("Patina", "")}>{CONTACT.email}</a>
+          <a href={CONTACT.xUrl} target="_blank" rel="noreferrer">
+            @{CONTACT.x} on X
+          </a>
+          <a href={mailto("Report a problem on Patina", "What happened, and where:\n")}>Report a problem</a>
+        </div>
         <div className={s.col}>
           <p className={s.k}>Network</p>
           <a href={explorer.address(PROGRAM.market)} target="_blank" rel="noreferrer">

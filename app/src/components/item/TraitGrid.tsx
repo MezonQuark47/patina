@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import type { TraitStat } from "@/chain/server";
+import { pairText } from "@/lib/price";
 import s from "./TraitGrid.module.css";
 
 export function TraitGrid({ traits, collection }: { traits: TraitStat[]; collection: string }) {
@@ -15,6 +16,7 @@ export function TraitGrid({ traits, collection }: { traits: TraitStat[]; collect
             <span className={s.share}>
               {Math.round(t.share * 100)}% have this
             </span>
+            {t.floor && <span className={s.floor}>Floor {pairText(t.floor)}</span>}
           </Link>
         </li>
       ))}

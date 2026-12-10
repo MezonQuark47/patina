@@ -2,6 +2,7 @@ import type { LiveRow } from "@/chain/live";
 import { fromRaw } from "@/chain/amount";
 import type { Holdings } from "@/chain/server";
 import { short } from "@/lib/format";
+import type { Followed } from "@/wallet/useFollowed";
 
 export type Notice = {
   id: string;
@@ -43,7 +44,7 @@ export const touches = (row: LiveRow, me: string, s: Stakes) =>
  * none of the wallet's business. The wallet's own actions are left out; it
  * already saw those confirm.
  */
-export function noticeFor(row: LiveRow, me: string, s: Stakes, watched: Set<string>): Notice | null {
+export function noticeFor(row: LiveRow, me: string, s: Stakes, watched: Set<string>, followed: Followed[] = []): Notice | null {
   const name = row.piece?.meta.name ?? `Piece ${short(row.nft)}`;
   const price = row.currency ? `${fromRaw(BigInt(row.price), row.currency)} ${row.currency}` : "";
   const make = (title: string, body: string, urgent = false): Notice => ({ id: row.id, at: row.at ?? Date.now(), nft: row.nft, title, body, urgent });
@@ -69,7 +70,7 @@ export function noticeFor(row: LiveRow, me: string, s: Stakes, watched: Set<stri
       break;
   }
 
-  if (!watched.has(row.nft)) return null;
+  if (!watched.has(row.nft)) return collectionNotice(row, followed, name, price, make);
   switch (row.kind) {
     case "listed":
       return make(`${name} is on the shelf`, `Listed at ${price}.`);
@@ -84,4 +85,29 @@ export function noticeFor(row: LiveRow, me: string, s: Stakes, watched: Set<stri
     default:
       return null;
   }
+}
+
+/**
+ * News from a followed collection: a price alert when something is listed at or
+ * under the reader's target, otherwise a plain note that something new is up.
+ */
+function collectionNotice(
+  row: LiveRow,
+  followed: Followed[],
+  name: string,
+  price: string,
+  make: (title: string, body: string, urgent?: boolean) => Notice,
+): Notice | null {
+  const f = row.piece && followed.find((x) => x.mint === row.piece!.mint);
+  if (!f || !row.currency) return null;
+  if (row.kind === "listed" || row.kind === "repriced") {
+    if (f.alert) {
+      if (f.alert.currency !== row.currency || BigInt(row.price) > BigInt(f.alert.price)) return null;
+      const target = `${fromRaw(BigInt(f.alert.price), f.alert.currency)} ${f.alert.currency}`;
+      return make(`Price alert: ${f.name}`, `${name} is listed at ${price}, at or under your ${target} alert.`, true);
+    }
+    return make(`New in ${f.name}`, `${name} ${row.kind === "listed" ? "listed" : "repriced"} at ${price}.`);
+  }
+  if (row.kind === "auctioned" && !f.alert) return make(`Auction in ${f.name}`, `${name} is up for auction from ${price}.`);
+  return null;
 }

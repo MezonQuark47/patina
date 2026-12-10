@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Ago } from "@/components/shell/Ago";
 import { useHoldings } from "@/wallet/useHoldings";
 import { useSession } from "@/wallet/useSession";
+import { useFollowed } from "@/wallet/useFollowed";
 import { useWatchlist } from "@/wallet/useWatchlist";
 import { useLive, useLiveStatus } from "./LiveProvider";
 import { addNotice, markSeen, readNotices, readSeen, subscribeNotices } from "./noticeStore";
@@ -27,6 +28,7 @@ export function Bell() {
   const { address } = useSession();
   const { data: holdings, reload } = useHoldings(address);
   const { list: watchlist } = useWatchlist();
+  const { list: followed } = useFollowed();
   const status = useLiveStatus();
 
   const notices = useSyncExternalStore(subscribeNotices, () => (address ? readNotices(address) : NONE), () => NONE);
@@ -63,7 +65,7 @@ export function Bell() {
     if (!address) return;
     // Judge the event against what the wallet held before it, then catch up.
     const stakes = stakesOf(address, holdings);
-    const notice = noticeFor(row, address, stakes, new Set(watchlist));
+    const notice = noticeFor(row, address, stakes, new Set(watchlist), followed);
     if (touches(row, address, stakes)) {
       if (refetch.current) clearTimeout(refetch.current);
       refetch.current = setTimeout(reload, 1_200);
@@ -138,8 +140,8 @@ export function Bell() {
             </ol>
           ) : (
             <p className={s.empty}>
-              No notifications yet. Sales, bids and offers on your items, and updates on items in your watchlist, show up
-              here while Patina is open.
+              No notifications yet. Sales, bids and offers on your items, updates on items in your watchlist, and price
+              alerts for collections you follow show up here while Patina is open.
             </p>
           )}
 

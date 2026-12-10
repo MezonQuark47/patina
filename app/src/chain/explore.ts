@@ -1,8 +1,9 @@
 import "server-only";
 
-import { getCollection, getCollections, type Piece } from "./server";
+import { looksAlike } from "@/lib/lookalike";
 
-type Pair = { THRU: string | null; THRUSD: string | null };
+import { analyse, type Analytics, type Pair, type Range, type Window } from "./analytics";
+import { getCollection, getCollections, marketEvents, type CollectionDetail, type MarketRow, type Piece } from "./server";
 
 export type CollectionRow = {
   address: string;
@@ -18,14 +19,22 @@ export type CollectionRow = {
   volume: Pair;
   royaltyBps: number;
   authority: string | null;
+  windows: Record<Range, Window> | null;
 };
+
+/** Charts and windowed stats for one collection page. */
+export async function getCollectionAnalytics(detail: CollectionDetail): Promise<Analytics> {
+  const events = await marketEvents().catch(() => [] as MarketRow[]);
+  return analyse(events, new Set(detail.items.map((i) => i.address)), detail.stats.floor);
+}
 
 const big = (v: string | null) => (v ? BigInt(v) : 0n);
 
 /** Every collection with its market stats, busiest first. */
 export async function getCollectionRows(): Promise<CollectionRow[]> {
-  const summaries = await getCollections();
+  const [summaries, events] = await Promise.all([getCollections(), marketEvents().catch(() => [] as MarketRow[])]);
   const details = await Promise.all(summaries.map((c) => getCollection(c.address).catch(() => null)));
+  const now = Date.now();
 
   const rows = summaries.map<CollectionRow>((c, i) => {
     const d = details[i];
@@ -44,6 +53,7 @@ export async function getCollectionRows(): Promise<CollectionRow[]> {
       volume: d?.stats.volume ?? { THRU: null, THRUSD: null },
       royaltyBps: d?.profile?.royaltyBps ?? 0,
       authority: d?.authority ?? null,
+      windows: d ? analyse(events, new Set(items.map((i) => i.address)), d.stats.floor, now).windows : null,
     };
   });
 
@@ -52,4 +62,11 @@ export async function getCollectionRows(): Promise<CollectionRow[]> {
     if (v !== 0n) return v > 0n ? 1 : -1;
     return b.sales - a.sales || b.listed - a.listed;
   });
+}
+
+/** Other collections whose names could pass for this one's at a glance. */
+export async function similarCollections(mint: string, name: string | null): Promise<{ address: string; name: string }[]> {
+  if (!name) return [];
+  const all = await getCollections().catch(() => []);
+  return all.filter((c) => c.address !== mint && c.name && looksAlike(c.name, name)).map((c) => ({ address: c.address, name: c.name! }));
 }
