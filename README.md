@@ -111,6 +111,22 @@ npm run dev:https      # passkeys stay inside the wallet iframe; asks to trust a
 
 `app/.env.local` holds `THRU_API_KEY` for server-side reads and, optionally, `PATINA_KEEPER_KEY` for settling auctions. Both are only read on the server and never shipped to the browser.
 
+## Deploying to Vercel
+
+1. Import the GitHub repository in Vercel and set **Root Directory** to `app`. The framework preset is detected as Next.js.
+2. Add the environment variables for Production:
+   - `THRU_API_KEY`: the Thru API key from `app/.env.local`.
+   - `PATINA_KEEPER_KEY`: the keeper's hex private key from `app/.env.local`; it only pays for keeper transactions.
+   - `CRON_SECRET`: any long random string, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+3. Deploy. Every push to `main` deploys again.
+
+A serverless host keeps no process running, so the keeper loop from `src/instrumentation.ts` is off there. Instead `/api/keeper` runs one pass (close finished drops, settle closed auctions) for a caller sending `Authorization: Bearer <CRON_SECRET>`:
+
+- `app/vercel.json` has Vercel's cron call it once a day, which every plan allows.
+- `.github/workflows/keeper.yml` calls it every ten minutes once the repository has two secrets: `PATINA_URL` (the site's address, no trailing slash) and `CRON_SECRET` (the same value as in Vercel).
+
+Other things to know there: live updates (`/api/live`) are a server-sent event stream that a function holds for at most five minutes before the browser reconnects; caches and rate limits live in each function instance's memory, so add Vercel Firewall rules for stricter limits; on HTTPS the wallet's passkey prompts stay inside its own frame.
+
 ## Program
 
 Build in WSL or Linux (the Thru toolchain is x86_64 Linux only):

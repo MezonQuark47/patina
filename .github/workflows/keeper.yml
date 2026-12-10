@@ -1,0 +1,28 @@
+# Runs one keeper pass on the deployed site every ten minutes: closes drops
+# that are over and settles auctions that ended with a bid. Needs two
+# repository secrets: PATINA_URL (the site's address, no trailing slash) and
+# CRON_SECRET (the same value as in the Vercel project).
+name: Keeper
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  pass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run one keeper pass
+        env:
+          PATINA_URL: ${{ secrets.PATINA_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$PATINA_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "PATINA_URL or CRON_SECRET is not set; skipping."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 90 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$PATINA_URL/api/keeper"
