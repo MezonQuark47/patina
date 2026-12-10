@@ -50,6 +50,7 @@ export function Sweep({ items }: { items: CollectionItem[] }) {
         name: pieceName(i),
         collection: i.meta.collection,
         image: i.meta.image,
+        media: i.meta.media ?? null,
         plate: i.meta.plate,
         price: i.listing!.price,
         currency,

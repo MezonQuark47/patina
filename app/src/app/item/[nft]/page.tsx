@@ -174,7 +174,9 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
                 </div>
                 <div>
                   <dt>Metadata</dt>
-                  <dd className={s.uri}>{piece.uri || "On chain"}</dd>
+                  <dd className={s.uri} title={piece.uri || undefined}>
+                    {piece.uri || "On chain"}
+                  </dd>
                 </div>
               </dl>
               {collection && drop && collection.authority === drop.address ? (

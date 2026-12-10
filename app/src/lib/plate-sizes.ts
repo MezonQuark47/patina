@@ -1,4 +1,4 @@
-/** Widths the plate route renders; the height is always 1.25 times the width. */
+/** Widths the plate and media routes render (a plate is 1.25 times as tall as it is wide). */
 export const PLATE_WIDTHS = [480, 720];
 
 /** What a plate seed may look like in a URL: piece addresses and hex seeds both fit. */

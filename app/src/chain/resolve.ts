@@ -1,5 +1,6 @@
 import "server-only";
 
+import { mediaPath } from "@/lib/media";
 import { safeFetch } from "@/lib/safe-fetch";
 import { parseJsonDocument, parseUri, type PieceMeta } from "./metadata";
 
@@ -8,12 +9,14 @@ const fetched = new Map<string, { at: number; value: Promise<PieceMeta> }>();
 const METADATA_TTL_MS = 15 * 60_000;
 const MAX_JSON_BYTES = 64 * 1024;
 
+const withMedia = (meta: PieceMeta): PieceMeta => ({ ...meta, media: mediaPath(meta.image) });
+
 export function resolveMeta(uri: string, fetchTimeoutMs = 2000): Promise<PieceMeta> {
   const meta = parseUri(uri);
-  if (!meta.json) return Promise.resolve(meta);
+  if (!meta.json) return Promise.resolve(withMedia(meta));
   const hit = fetched.get(uri);
   if (hit && Date.now() - hit.at < METADATA_TTL_MS) return hit.value;
-  const value = fetchMeta({ ...meta, json: meta.json }, fetchTimeoutMs);
+  const value = fetchMeta({ ...meta, json: meta.json }, fetchTimeoutMs).then(withMedia);
   fetched.set(uri, { at: Date.now(), value });
   if (fetched.size > 2_000) fetched.delete(fetched.keys().next().value!);
   return value;

@@ -26,6 +26,7 @@ const metaOf = (i: CartItem): PieceMeta => ({
   collection: i.collection,
   description: null,
   image: i.image,
+  media: i.media ?? null,
   plate: i.plate,
   json: null,
   attributes: [],

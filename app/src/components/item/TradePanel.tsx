@@ -236,6 +236,7 @@ export function TradePanel({
         name: piece.name,
         collection: piece.meta.collection,
         image: piece.meta.image,
+        media: piece.meta.media ?? null,
         plate: piece.meta.plate,
         price: listing.price,
         currency: listing.currency,

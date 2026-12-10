@@ -16,6 +16,7 @@
 .left,
 .right {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
 }
@@ -152,7 +153,10 @@
   text-underline-offset: 3px;
 }
 
+/* A long metadata address (a data: URI has no spaces) is cut short instead of
+   widening the whole column; the full text is in its title. */
 .uri {
+  min-width: 0;
   max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;

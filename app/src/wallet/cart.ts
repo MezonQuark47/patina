@@ -10,6 +10,8 @@ export type CartItem = {
   name: string;
   collection: string | null;
   image: string | null;
+  /** The image through the site's media route; optional so carts saved before it still load. */
+  media?: string | null;
   plate: string | null;
   price: string;
   currency: Currency;
@@ -42,7 +44,8 @@ function valid(v: unknown): v is CartItem {
     text(i.name, 200) &&
     optional(i.collection, 200) &&
     optional(i.plate, 200) &&
-    (i.image === null || (text(i.image, 2_000) && i.image.startsWith("https://")))
+    (i.image === null || (text(i.image, 2_000) && i.image.startsWith("https://"))) &&
+    (i.media == null || (text(i.media, 2_400) && i.media.startsWith("/media?src=")))
   );
 }
 

@@ -3,6 +3,8 @@ export type PieceMeta = {
   collection: string | null;
   description: string | null;
   image: string | null;
+  /** The image through the site's media route (resized and cached), set on the server; add &w=. */
+  media?: string | null;
   /** Seed for a generative plate when the piece has no image of its own. */
   plate: string | null;
   json: string | null;
