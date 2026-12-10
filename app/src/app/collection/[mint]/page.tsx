@@ -9,6 +9,7 @@ import { MakeCollectionOffer } from "@/components/collection/CollectionOffers";
 import { currentPrice, PhaseChip, priceLabel, Progress } from "@/components/drop/DropCard";
 import { CollectionView } from "@/components/collection/CollectionView";
 import { Follow } from "@/components/collection/Follow";
+import { Lookalikes } from "@/components/collection/Lookalikes";
 import { Artwork } from "@/components/piece/Artwork";
 import { Avatar } from "@/components/shell/Avatar";
 import { Colophon } from "@/components/shell/Colophon";
@@ -42,7 +43,6 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
   ]);
   const market = { usdMint: config?.usdMint ?? null, vault, clock };
   const topOffer = detail.offers[0] ?? null;
-  const verifiedTwin = detail.verified ? null : (lookalikes.find((l) => l.verified) ?? null);
   const info = detail.info;
   const currencies = (["THRUSD", "THRU"] as const).filter((c) => detail.items.some((i) => (i.listing?.currency ?? i.auction?.currency) === c));
 
@@ -128,43 +128,7 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
           </section>
         )}
 
-        {verifiedTwin ? (
-          <aside className={s.caution} data-strong role="note">
-            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
-              <path d="M10 2.5 18 16.5H2Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-              <path d="M10 8v4M10 14.2v.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-            <p>
-              <b>This is not the verified {verifiedTwin.name}.</b> A collection with a verified badge goes by a name close to this one. If that is the project you
-              mean, buy from{" "}
-              <Link href={`/collection/${verifiedTwin.address}`}>
-                {verifiedTwin.name} ({short(verifiedTwin.address, 4, 4)})
-              </Link>{" "}
-              instead.
-            </p>
-          </aside>
-        ) : !detail.verified && lookalikes.length > 0 && (
-          <aside className={s.caution} role="note">
-            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
-              <path d="M10 2.5 18 16.5H2Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-              <path d="M10 8v4M10 14.2v.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-            <p>
-              <b>
-                {lookalikes.length === 1 ? "Another collection has" : `${lookalikes.length} other collections have`} a name close to this one.
-              </b>{" "}
-              Names on Patina are not unique. Before you buy, check the creator and contract address match the project you mean.{" "}
-              {lookalikes.slice(0, 3).map((l, i) => (
-                <span key={l.address}>
-                  {i > 0 && ", "}
-                  <Link href={`/collection/${l.address}`}>
-                    {l.name} ({short(l.address, 4, 4)})
-                  </Link>
-                </span>
-              ))}
-            </p>
-          </aside>
-        )}
+        <Lookalikes verified={detail.verified} lookalikes={lookalikes} />
 
         <div className={s.meta}>
           <ul className={s.badges}>

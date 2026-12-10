@@ -5,15 +5,24 @@
  * time. Each reverts where it should.
  *
  *   npm run drops
- *   npm run drops -- --from edition     start at a later section (guards, allowlist, public, edition)
+ *   npm run drops -- --from edition     start at a later section (guards, allowlist, public, edition, attacks)
  */
 import { randomBytes } from "node:crypto";
 
 import { deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
 
 import { decodeNft, decodeNftMint, dropUri } from "../src/chain/accounts";
-import { collectionProfileAddress, dropAddress, marketConfigAddress, nftAddress, nftMintAddress, seed32 } from "../src/chain/addresses";
-import { nftInitializeMintIx, nftMintToIx, setCollectionIx, type DropTerms } from "../src/chain/instructions";
+import {
+  allowlistAddress,
+  collectionProfileAddress,
+  dropAddress,
+  marketConfigAddress,
+  mintReceiptAddress,
+  nftAddress,
+  nftMintAddress,
+  seed32,
+} from "../src/chain/addresses";
+import { closeDropIx, mintDropIx, nftInitializeMintIx, nftMintToIx, setCollectionIx, type DropTerms, type MintDropParams } from "../src/chain/instructions";
 import { plateTemplate } from "../src/chain/metadata";
 import { PROGRAM } from "../src/chain/network";
 import type { WalletCall } from "../src/wallet/submit";
@@ -50,6 +59,16 @@ async function reverts(label: string, code: number, run: () => Promise<unknown>)
   throw new Error(`${label} should have reverted`);
 }
 
+async function revertsAny(label: string, run: () => Promise<unknown>) {
+  try {
+    await run();
+  } catch (err) {
+    console.log(`  reverted as expected (${label}: ${String(err).match(/userError=0x[0-9a-f]+|vmError=-?\d+/)?.[0] ?? "rejected"})`);
+    return;
+  }
+  throw new Error(`${label} should have reverted`);
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const height = async () => BigInt((await withRetry(() => thru.blocks.getBlockHeight())).finalized);
 const authorityOf = async (mint: string) => decodeNftMint((await accountData(mint))!)!.authority;
@@ -58,7 +77,7 @@ async function waitFor(slot: bigint) {
   while ((await height()) <= slot) await sleep(1_500);
 }
 
-const SECTIONS = ["guards", "allowlist", "public", "edition"];
+const SECTIONS = ["guards", "allowlist", "public", "edition", "attacks"];
 const from = SECTIONS.indexOf(process.argv[process.argv.indexOf("--from") + 1] ?? "");
 const runs = (section: string) => process.argv.indexOf("--from") === -1 || SECTIONS.indexOf(section) >= from;
 
@@ -252,6 +271,72 @@ async function main() {
     await exec(bob, closeDropCall(coll));
     check((await authorityOf(mint)) === alice.address, "authority back after the end");
     console.log("  two free copies, closed after the end");
+  }
+
+  if (runs("attacks")) {
+    step("attacks: borrowed allowlists and receipts, redirected money, wrong accounts");
+    const now = await height();
+    await exec(alice, await dropCall(thru, coll, terms({ startSlot: now, publicSlot: now + 3_000n, walletLimit: 1 }), usdPayout));
+    for (const call of await allowlistCalls(thru, mint, [alice.address, bob.address])) await exec(alice, call);
+    const d = (await readDrop(thru, mint))!;
+    const named = { ...d, name: COLLECTION };
+
+    // Swaps one account of an honest mint call for another, keeping the call otherwise as the site builds it.
+    const tampered = async (who: Keys, swap: (p: MintDropParams, nextId: bigint) => MintDropParams, extra: string[] = []) => {
+      const honest = await mintCall(thru, who.address, named, "allowlist", config, usdOf(who), who === bob ? 1 : 0);
+      const state = decodeNftMint((await accountData(mint))!)!;
+      const nft = nftAddress(mint, state.nextId);
+      const base: MintDropParams = {
+        currency: "THRUSD",
+        config: marketConfigAddress(),
+        drop,
+        mint,
+        nft,
+        buyer: who.address,
+        payFrom: usdOf(who),
+        payProgram: PROGRAM.token,
+        payout: usdPayout,
+        treasury: config.treasuryUsd,
+        allowlist: allowlistAddress(mint),
+        receipt: mintReceiptAddress(mint, who.address),
+        allowPos: who === bob ? 1 : 0,
+        price: d.allowPrice,
+        nftProof: new Uint8Array(),
+      };
+      const p = swap(base, state.nextId);
+      return send(who, {
+        program: PROGRAM.market,
+        readWrite: [...honest.readWrite, p.nft, p.payFrom, p.payout, p.receipt, ...extra],
+        readOnly: [...(honest.readOnly ?? []), p.allowlist, p.mint],
+        stateUnits: 2,
+        data: async (at) =>
+          mintDropIx(at, {
+            ...p,
+            nftProof: await creationProof(p.nft),
+            receiptProof: (await accountData(p.receipt)) ? undefined : await creationProof(p.receipt),
+          }),
+      });
+    };
+
+    // Night Ferry's allowlist has the admin on it; Low Tide's does not.
+    const ferry = nftMintAddress(seed32("patina.drops.night-ferry"));
+    const ferryList = await readAllowlist(thru, ferry);
+    await reverts("another drop's allowlist", 0x7028, () =>
+      tampered(admin, (p) => ({ ...p, allowlist: allowlistAddress(ferry), allowPos: ferryList.indexOf(admin.address) })),
+    );
+    await reverts("paying a wallet of the buyer's choosing", 0x7009, () => tampered(bob, (p) => ({ ...p, payout: usdOf(bob) })));
+    await reverts("paying from someone else's dollars", 0x7007, () => tampered(bob, (p) => ({ ...p, payFrom: usdOf(alice) })));
+    await reverts("minting another collection through this drop", 0x7024, () => tampered(bob, (p) => ({ ...p, mint: ferry })));
+    await revertsAny("a piece address out of order", () => tampered(bob, (p, next) => ({ ...p, nft: nftAddress(mint, next + 1n) })));
+
+    await mintAs(bob, "allowlist", 1);
+    await reverts("a second mint on someone else's receipt", 0x7024, () => tampered(bob, (p) => ({ ...p, receipt: mintReceiptAddress(mint, alice.address) })));
+    await reverts("closing with another collection named", 0x7024, () =>
+      exec(alice, { ...closeDropCall(coll), readWrite: [drop, ferry], build: (at) => closeDropIx(at, { drop, mint: ferry }) }),
+    );
+    await exec(alice, closeDropCall(coll));
+    check((await authorityOf(mint)) === alice.address, "authority back with alice");
+    console.log("  every tampered call reverted; the honest one went through");
   }
 
   console.log("\nAll drop checks passed.");

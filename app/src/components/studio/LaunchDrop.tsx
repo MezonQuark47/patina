@@ -24,6 +24,9 @@ const ALLOW_WINDOWS = [
   { label: "1 day", ms: DAY },
   { label: "3 days", ms: 3 * DAY },
 ];
+/** In the edit form: leave this part of the schedule as the drop has it. */
+const KEEP = -1;
+
 const RUNS = [
   { label: "Until sold out", ms: 0 },
   { label: "1 day", ms: DAY },
@@ -63,7 +66,8 @@ export function LaunchDrop({
   const [open, setOpen] = useState(false);
   const [supply, setSupply] = useState("100");
   const [limit, setLimit] = useState("5");
-  const [startNow, setStartNow] = useState(true);
+  const [start, setStart] = useState<"now" | "later" | "keep">("now");
+  const [keepArt, setKeepArt] = useState(false);
   const [startAt, setStartAt] = useState(() => localInput(Date.now() + DAY));
   const [runMs, setRunMs] = useState(0);
   const [withList, setWithList] = useState(false);
@@ -88,6 +92,11 @@ export function LaunchDrop({
       setSupply(d.supply ? d.supply.toString() : "100");
       setLimit(String(d.walletLimit));
       setWithList(d.publicSlot > d.startSlot);
+      // Editing the price should not move the schedule or swap the artwork by accident.
+      setStart("keep");
+      setRunMs(KEEP);
+      setAllowMs(KEEP);
+      setKeepArt(true);
       setAllowAmount(fromRaw(d.allowPrice, d.currency, 9).replace(/,/g, ""));
       setList(allow.join("\n"));
     });
@@ -144,18 +153,23 @@ export function LaunchDrop({
       const cap = open ? 0n : BigInt(supply.trim() || "0");
       if (!open && (cap < 1n || cap > 100_000n)) throw new Error("Supply has to be between 1 and 100,000.");
       if (open && !runMs) throw new Error("An open edition needs an end date.");
+      if (open && runMs === KEEP && current && !current.endSlot) throw new Error("An open edition needs an end date.");
       const perWallet = Number(limit.trim() || "0");
       if (!Number.isInteger(perWallet) || perWallet < 0 || perWallet > 65_535) throw new Error("The per-wallet limit has to be a whole number.");
       if (withList && !parsed.good.length) throw new Error("Add at least one wallet to the allowlist, or turn the allowlist off.");
       if (parsed.bad.length && withList) throw new Error(`Not wallet addresses: ${parsed.bad.slice(0, 2).join(", ")}`);
-      if (!startNow && new Date(startAt).getTime() < Date.now()) throw new Error("Pick a start time in the future, or start now.");
+      if (start === "later" && new Date(startAt).getTime() < Date.now()) throw new Error("Pick a start time in the future, or start now.");
 
       const height = BigInt((await thru.blocks.getBlockHeight()).finalized);
       const slots = (ms: number) => BigInt(Math.ceil(ms / Math.max(1, clock.msPerSlot)));
-      const startSlot = startNow ? height : height + slots(new Date(startAt).getTime() - Date.now());
-      const publicSlot = withList ? startSlot + slots(allowMs) : startSlot;
-      const endSlot = runMs ? publicSlot + slots(runMs) : 0n;
-      terms = { currency, price, allowPrice, startSlot, publicSlot, endSlot, supply: cap, walletLimit: perWallet, uri: template() };
+      // Kept parts keep their length, so moving the start moves the whole schedule with it.
+      const startSlot = start === "keep" && current ? current.startSlot : start === "later" ? height + slots(new Date(startAt).getTime() - Date.now()) : height;
+      const window = allowMs === KEEP && current ? current.publicSlot - current.startSlot : slots(allowMs === KEEP ? DAY : allowMs);
+      const publicSlot = withList ? startSlot + window : startSlot;
+      const run = runMs === KEEP && current ? (current.endSlot ? current.endSlot - current.publicSlot : 0n) : runMs > 0 ? slots(runMs) : 0n;
+      const endSlot = run ? publicSlot + run : 0n;
+      const uri = keepArt && current ? current.uri : template();
+      terms = { currency, price, allowPrice, startSlot, publicSlot, endSlot, supply: cap, walletLimit: perWallet, uri };
     } catch (err) {
       setError((err as Error).message);
       return;
@@ -189,16 +203,24 @@ export function LaunchDrop({
 
   return (
     <div className={s.drop}>
-      <div className={s.choice} role="radiogroup" aria-label="What collectors mint">
-        <button role="radio" aria-checked={kind === "series"} onClick={() => setKind("series")}>
-          <b>Series</b>
-          <span>{artwork.mode === "plate" ? "Every mint is a new plate, numbered" : "Every mint gets its own metadata, by number"}</span>
-        </button>
-        <button role="radio" aria-checked={kind === "edition"} onClick={() => setKind("edition")}>
-          <b>Edition</b>
-          <span>Every mint is this same work</span>
-        </button>
-      </div>
+      {!(current && keepArt) && (
+        <div className={s.choice} role="radiogroup" aria-label="What collectors mint">
+          <button role="radio" aria-checked={kind === "series"} onClick={() => setKind("series")}>
+            <b>Series</b>
+            <span>{artwork.mode === "plate" ? "Every mint is a new plate, numbered" : "Every mint gets its own metadata, by number"}</span>
+          </button>
+          <button role="radio" aria-checked={kind === "edition"} onClick={() => setKind("edition")}>
+            <b>Edition</b>
+            <span>Every mint is this same work</span>
+          </button>
+        </div>
+      )}
+      {current && (
+        <label className={s.check}>
+          <input type="checkbox" checked={keepArt} onChange={(e) => setKeepArt(e.target.checked)} />
+          Keep the drop&apos;s current artwork (untick to use the one on the left)
+        </label>
+      )}
       {artwork.mode === "url" && kind === "series" && (
         <p className={s.muted}>
           Put {"{n}"} in the URL where the piece&apos;s number goes, e.g. https://…/meta/{"{n}"}.json.
@@ -243,7 +265,8 @@ export function LaunchDrop({
       <div className={s.pair}>
         <label className={s.field}>
           <span className={s.k}>Starts</span>
-          <select value={startNow ? "now" : "later"} onChange={(e) => setStartNow(e.target.value === "now")}>
+          <select value={start} onChange={(e) => setStart(e.target.value as typeof start)}>
+            {current && <option value="keep">As it is now</option>}
             <option value="now">Right away</option>
             <option value="later">At a set time</option>
           </select>
@@ -251,6 +274,7 @@ export function LaunchDrop({
         <label className={s.field}>
           <span className={s.k}>Runs</span>
           <select value={runMs} onChange={(e) => setRunMs(Number(e.target.value))}>
+            {current && <option value={KEEP}>As long as it is now</option>}
             {RUNS.map((r) => (
               <option key={r.ms} value={r.ms} disabled={open && !r.ms}>
                 {r.label}
@@ -259,7 +283,7 @@ export function LaunchDrop({
           </select>
         </label>
       </div>
-      {!startNow && (
+      {start === "later" && (
         <label className={s.field}>
           <span className={s.k}>Start time (your time zone)</span>
           <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
@@ -280,6 +304,7 @@ export function LaunchDrop({
             <label className={s.field}>
               <span className={s.k}>Allowlist only for</span>
               <select value={allowMs} onChange={(e) => setAllowMs(Number(e.target.value))}>
+                {current && current.publicSlot > current.startSlot && <option value={KEEP}>As long as it is now</option>}
                 {ALLOW_WINDOWS.map((w) => (
                   <option key={w.ms} value={w.ms}>
                     {w.label}

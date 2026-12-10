@@ -137,7 +137,7 @@ npm run batch                   # the cart and bulk-tool builders, end to end
 npm run auctions                # auctions in both currencies, refunds, reverts, settlement
 npm run v3                      # 3.0: listing expiry, auction rules, details, verification, profiles, collection offers
 npm run verify -- <mint>        # grant the verified badge (admin key only); add --off to remove it
-npm run drops                   # 3.1: drops with an allowlist, limits, selling out, open editions, and their reverts
+npm run drops                   # 3.1: drops with an allowlist, limits, selling out, open editions, tampered calls, and their reverts
 npm run seed:drops -- [wallet]  # demo drops in every state; extra wallets join the Night Ferry allowlist
 npm run settle                  # one keeper pass: close finished drops, settle every auction past its close
 npm run seed                    # adds two demo collections to the shelf
@@ -159,6 +159,7 @@ Escrowed offers can only be refunded in the mint the config currently names, so 
 - Signing sessions (cart checkout, bulk listing) have not been run from a passkey wallet yet. The builders they send are covered by `npm run batch`.
 - Auctions have been run end to end with script keys (`npm run auctions`, including the attacks above). A THRUSD bid from a passkey wallet has gone through; a THRU refund to an outbid passkey wallet goes through the same vault transfer as an offer refund and has not been seen yet.
 - The claim path (THRU held for a party whose account is gone) is in the program but has not run on chain: the scripts have no way to delete an EOA account to set it up.
+- Betanet keeps roughly the last 39 hours of transactions and events. Activity, provenance, price history, sales counts, volume and the analytics are rebuilt from those, so anything older drops out of them. What lives in accounts (listings with their last sale, offers, auctions, drops) is unaffected. Keeping history for good needs an indexer with its own storage.
 - Invalid piece and profile addresses render the not-found page with status 200, because the route's loading state has already streamed.
 - Minting from a drop has run end to end with script keys (`npm run drops`); from a passkey wallet it has not been tried yet. A run of several mints goes through one signing session, like the cart.
 - "Closes in" is a time estimate from slots; it is anchored on the market config's last write, so it drifts a little when the chain's pace changes.

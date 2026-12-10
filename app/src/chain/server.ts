@@ -103,13 +103,25 @@ function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<
   return remember(key, load()).value as Promise<T>;
 }
 
+/**
+ * A rate-limited read is tried again a few times, briefly. The node can ask
+ * for long waits, and honouring them inside a page render would hold the page
+ * for minutes; a failed read instead falls back to the cached value or an
+ * empty view, and the next request tries again.
+ */
+const RETRY_WAIT_MS = 1_500;
+const RETRY_BUDGET_MS = 5_000;
+
 async function retry<T>(fn: () => Promise<T>): Promise<T> {
+  const started = Date.now();
   for (let i = 0; ; i++) {
     try {
       return await fn();
     } catch (err) {
-      if (!isThruRateLimitError(err) || i >= 5) throw err;
-      await new Promise((r) => setTimeout(r, (err.retryAfterSeconds ?? 1) * 1000 + i * 200));
+      if (!isThruRateLimitError(err) || i >= 3) throw err;
+      const wait = Math.min(RETRY_WAIT_MS, (err.retryAfterSeconds ?? 0.5) * 1000) + i * 200;
+      if (Date.now() - started + wait > RETRY_BUDGET_MS) throw err;
+      await new Promise((r) => setTimeout(r, wait));
     }
   }
 }
@@ -354,7 +366,9 @@ const timeOf = (c: Clock | null, slot: string | bigint | undefined) =>
 async function historyOf(address: string, pageSize = 30): Promise<Transaction[]> {
   try {
     const res = (await retry(() =>
-      thru.ctx.query.listTransactionsForAccount({ account: { value: decodeAddress(address) }, page: { pageSize } }),
+      // The raw query does not pick up the client's API key by itself; without it these reads
+      // fall under the anonymous per-IP limit and stall every page that needs a history.
+      thru.ctx.query.listTransactionsForAccount({ account: { value: decodeAddress(address) }, page: { pageSize } }, thru.ctx.callOptions),
     )) as { transactions: Parameters<typeof Transaction.fromProto>[0][] };
     return res.transactions.map((proto) => Transaction.fromProto(proto));
   } catch {
@@ -825,25 +839,51 @@ export type CollectionSummary = {
   cover: Piece;
 };
 
+/** Every collection that has given itself a name on chain. */
+async function namedMints(): Promise<string[]> {
+  const addresses = await addressesOwnedBy(PROGRAM.market, COLLECTION_SIZE);
+  const rows = await pool(addresses, READS, async (address) => {
+    const acc = await account(address);
+    return acc?.owner === PROGRAM.market ? (decodeCollection(acc.data)?.mint ?? null) : null;
+  });
+  return rows.filter((m): m is string => m !== null);
+}
+
+/**
+ * Collections that have traded, plus every named one that has minted at least
+ * a piece, so a collection selling only through a drop is still listed,
+ * searchable and checked against look-alike names.
+ */
 export function getCollections(): Promise<CollectionSummary[]> {
   return cached("collections", 10_000, async () => {
-    const listings = await allListings();
+    const [listings, named] = await Promise.all([allListings(), namedMints().catch(() => [] as string[])]);
     const byMint = new Map<string, ListingView[]>();
     for (const l of listings) byMint.set(l.mint, [...(byMint.get(l.mint) ?? []), l]);
 
-    return [...byMint.entries()]
-      .map(([address, rows]) => {
-        const open = rows.filter((r) => r.open);
-        const floorIn = (c: Currency) => minOf(open.filter((r) => r.currency === c).map((r) => BigInt(r.price)));
-        return {
-          address,
-          name: rows.find((r) => r.piece.meta.collection)?.piece.meta.collection ?? null,
-          listed: open.length,
-          floor: { THRU: floorIn("THRU"), THRUSD: floorIn("THRUSD") },
-          cover: (open[0] ?? rows[0]).piece,
-        };
-      })
-      .sort((a, b) => b.listed - a.listed);
+    const traded = [...byMint.entries()].map(([address, rows]) => {
+      const open = rows.filter((r) => r.open);
+      const floorIn = (c: Currency) => minOf(open.filter((r) => r.currency === c).map((r) => BigInt(r.price)));
+      return {
+        address,
+        name: rows.find((r) => r.piece.meta.collection)?.piece.meta.collection ?? null,
+        listed: open.length,
+        floor: { THRU: floorIn("THRU"), THRUSD: floorIn("THRUSD") },
+        cover: (open[0] ?? rows[0]).piece,
+      };
+    });
+
+    const quiet = await pool(
+      named.filter((mint) => !byMint.has(mint)),
+      READS,
+      async (address): Promise<CollectionSummary | null> => {
+        const [first, profile] = await Promise.all([piece(nftAddress(address, 0n)), getCollectionProfile(address).catch(() => null)]);
+        if (!first) return null;
+        const none = { THRU: null, THRUSD: null };
+        return { address, name: profile?.name ?? first.meta.collection ?? null, listed: 0, floor: none, cover: first };
+      },
+    );
+
+    return [...traded, ...quiet.filter((c): c is CollectionSummary => c !== null)].sort((a, b) => b.listed - a.listed);
   });
 }
 
@@ -1100,14 +1140,18 @@ function phaseOf(d: Drop, height: bigint | null): DropPhase {
   return height < d.publicSlot ? "allowlist" : "public";
 }
 
-async function dropView(address: string, d: Drop, c: Clock | null, height: string | null): Promise<DropView> {
+/**
+ * preview picks which piece stands for the drop: lists show its first, which
+ * keeps their metadata fetches cached; the drop page shows the next one up.
+ */
+async function dropView(address: string, d: Drop, c: Clock | null, height: string | null, preview: "first" | "next" = "first"): Promise<DropView> {
   const [profile, info, mintAcc] = await Promise.all([
     getCollectionProfile(d.mint).catch(() => null),
     getCollectionInfo(d.mint).catch(() => null),
     account(d.mint),
   ]);
   const nextId = (mintAcc && decodeNftMint(mintAcc.data)?.nextId) ?? d.firstId + d.minted;
-  const preview = await resolveMeta(dropUri(d.uri, nextId + 1n));
+  const shown = await resolveMeta(dropUri(d.uri, preview === "next" ? nextId + 1n : d.firstId + 1n));
   return {
     address,
     mint: d.mint,
@@ -1135,7 +1179,7 @@ async function dropView(address: string, d: Drop, c: Clock | null, height: strin
     uri: d.uri,
     firstId: d.firstId.toString(),
     openedSlot: d.openedSlot.toString(),
-    preview: profile?.name ? { ...preview, collection: profile.name } : preview,
+    preview: profile?.name ? { ...shown, collection: profile.name } : shown,
     nextNumber: (nextId + 1n).toString(),
   };
 }
@@ -1181,7 +1225,7 @@ export function getDrop(mint: string): Promise<DropDetail | null> {
     const d = acc && acc.owner === PROGRAM.market ? decodeDrop(acc.data) : null;
     if (!d) return null;
     const [view, pieces, events] = await Promise.all([
-      dropView(address, d, c, height),
+      dropView(address, d, c, height, "next"),
       getCollectionPieces(mint),
       marketEvents().catch(() => [] as MarketRow[]),
     ]);

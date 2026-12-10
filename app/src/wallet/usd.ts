@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
 
 import { PROGRAM } from "@/chain/network";
+import { readAccount } from "./read";
 import { useSession } from "./useSession";
 
 export { openUsdAccountCall } from "./trade";
@@ -20,10 +21,10 @@ export function useUsdAccount(owner: string | null, mint: string | null | undefi
     if (!thru || !owner || !mint) return;
     const address = deriveTokenAccountAddress(thru, owner, mint, PROGRAM.token).address;
     let live = true;
-    thru.accounts
-      .get(address)
-      .then((acc) => live && setInfo({ key, address, balance: parseTokenAccountData(acc).amount }))
-      .catch(() => live && setInfo({ key, address, balance: null }));
+    // Only a missing account means there is none; a read that keeps failing leaves it unknown.
+    readAccount(thru, address)
+      .then((acc) => live && setInfo({ key, address, balance: acc ? parseTokenAccountData(acc).amount : null }))
+      .catch(() => undefined);
     return () => {
       live = false;
     };

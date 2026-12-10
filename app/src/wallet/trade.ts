@@ -1,4 +1,5 @@
 import { createInitializeAccountInstruction, deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
+import { isThruRateLimitError } from "@thru/sdk";
 import type { Thru } from "@thru/sdk/client";
 import { decodeAddress, encodeAddress } from "@thru/sdk/helpers";
 
@@ -110,6 +111,24 @@ async function data(thru: Thru, address: string) {
   }
 }
 
+/**
+ * Whether an account exists, for deciding if a call must create it. Only a
+ * "not found" answer means no; a read that keeps failing throws, since
+ * guessing wrong either way makes the transaction fail on chain.
+ */
+async function accountExists(thru: Thru, address: string): Promise<boolean> {
+  for (let i = 0; ; i++) {
+    try {
+      await thru.accounts.get(address);
+      return true;
+    } catch (err) {
+      if (/not.found/i.test(String(err))) return false;
+      if (!isThruRateLimitError(err) || i >= 2) throw new Error("Could not reach Thru to check an account. Try again in a moment.");
+      await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+    }
+  }
+}
+
 export async function readConfig(thru: Thru): Promise<TradeConfig | null> {
   const bytes = await data(thru, marketConfigAddress());
   const c = bytes && decodeConfig(bytes);
@@ -179,7 +198,7 @@ export async function listCall(
 ): Promise<WalletCall> {
   const listing = listingAddress(piece.address);
   const config = marketConfigAddress();
-  const exists = (await data(thru, listing)) !== null;
+  const exists = await accountExists(thru, listing);
   return {
     program: PROGRAM.market,
     readWrite: [listing, piece.address, piece.mint],
@@ -227,7 +246,7 @@ export type AuctionTerms = { currency: Currency; reserve: bigint; stepBps: numbe
 export async function auctionCall(thru: Thru, piece: PieceRef, terms: AuctionTerms): Promise<WalletCall> {
   const auction = auctionAddress(piece.address);
   const config = marketConfigAddress();
-  const exists = (await data(thru, auction)) !== null;
+  const exists = await accountExists(thru, auction);
   return {
     program: PROGRAM.market,
     readWrite: [auction, piece.address, piece.mint],
@@ -280,7 +299,7 @@ export async function usdAccountOf(thru: Thru, owner: string, mint: string, hint
     } catch {}
   }
   const address = deriveTokenAccountAddress(thru, owner, mint, PROGRAM.token).address;
-  return { address, exists: (await live(thru, address)) !== null };
+  return { address, exists: await accountExists(thru, address) };
 }
 
 /** Accounts someone has to open (anyone may, for any owner) before `call` can run. */
@@ -309,7 +328,7 @@ export function openUsdAccountCall(thru: Thru, owner: string, mint: string, acco
 async function claimFor(thru: Thru, owner: string, currency: Currency) {
   const claim = claimAddress(owner);
   if (currency !== "THRU" || (await receivesNative(thru, owner))) return { claim, create: false };
-  return { claim, create: (await live(thru, claim)) === null };
+  return { claim, create: !(await accountExists(thru, claim)) };
 }
 
 /** The leader's refund rides along so the program can hand it back in the same transaction. */
@@ -508,7 +527,7 @@ export async function readCollectionOffer(thru: Thru, mint: string, buyer: strin
 /** The collection's description and links, signed by its mint authority. */
 export async function infoCall(thru: Thru, mint: string, name: string, fields: InfoFields): Promise<WalletCall> {
   const info = infoAddress(mint);
-  const exists = (await data(thru, info)) !== null;
+  const exists = await accountExists(thru, info);
   return {
     program: PROGRAM.market,
     readWrite: [info],
@@ -523,7 +542,7 @@ export async function infoCall(thru: Thru, mint: string, name: string, fields: I
 export async function verifyCall(thru: Thru, mint: string, verified: boolean): Promise<WalletCall> {
   const info = infoAddress(mint);
   const config = marketConfigAddress();
-  const exists = (await data(thru, info)) !== null;
+  const exists = await accountExists(thru, info);
   return {
     program: PROGRAM.market,
     readWrite: [info],
@@ -544,7 +563,7 @@ export async function verifyCall(thru: Thru, mint: string, verified: boolean): P
 
 export async function profileCall(thru: Thru, owner: string, fields: ProfileFields): Promise<WalletCall> {
   const profile = profileAddress(owner);
-  const exists = (await data(thru, profile)) !== null;
+  const exists = await accountExists(thru, profile);
   return {
     program: PROGRAM.market,
     readWrite: [profile],
@@ -568,7 +587,7 @@ export async function collectionOfferCall(
 ): Promise<WalletCall> {
   const offer = collectionOfferAddress(collection.mint, buyer);
   const config = marketConfigAddress();
-  const exists = (await data(thru, offer)) !== null;
+  const exists = await accountExists(thru, offer);
   const usdPay = terms.currency === "THRUSD";
   const payFrom = usdPay ? (usdAccount ?? "") : buyer;
   const payProgram = usdPay ? PROGRAM.token : await nativePayProgram(thru, buyer);
@@ -677,7 +696,7 @@ export async function dropCall(thru: Thru, collection: { mint: string; name: str
   const config = marketConfigAddress();
   const profile = collectionProfileAddress(collection.mint);
   const current = await readDrop(thru, collection.mint);
-  const exists = (await data(thru, drop)) !== null;
+  const exists = await accountExists(thru, drop);
   return {
     program: PROGRAM.market,
     readWrite: [drop, collection.mint],
@@ -713,7 +732,7 @@ export function closeDropCall(collection: { mint: string; name: string }): Walle
 export async function allowlistCalls(thru: Thru, mint: string, addresses: string[]): Promise<WalletCall[]> {
   const drop = dropAddress(mint);
   const allowlist = allowlistAddress(mint);
-  const exists = (await data(thru, allowlist)) !== null;
+  const exists = await accountExists(thru, allowlist);
   const chunks: string[][] = [];
   for (let i = 0; i < addresses.length; i += ALLOWLIST_CHUNK) chunks.push(addresses.slice(i, i + ALLOWLIST_CHUNK));
   if (!chunks.length) chunks.push([]);
@@ -760,16 +779,18 @@ export async function mintCall(
   const nft = nftAddress(drop.mint, state.nextId);
 
   const price = phase === "allowlist" ? drop.allowPrice : drop.price;
-  const usdPay = drop.currency === "THRUSD";
+  // A free mint moves no money, so it needs no THRUSD account even in a dollar drop.
+  const usdPay = drop.currency === "THRUSD" && price > 0n;
+  if (usdPay && !usdAccount) throw new Error("Open a THRUSD account first.");
   const payProgram = usdPay ? PROGRAM.token : await nativePayProgram(thru, buyer);
-  const payFrom = usdPay ? (usdAccount ?? "") : buyer;
-  const treasury = usdPay ? market.treasuryUsd : market.treasury;
+  const payFrom = usdPay ? usdAccount! : buyer;
+  const treasury = drop.currency === "THRUSD" ? market.treasuryUsd : market.treasury;
   const config = marketConfigAddress();
   const dropAcc = dropAddress(drop.mint);
   const allowlist = allowlistAddress(drop.mint);
   const receipt = mintReceiptAddress(drop.mint, buyer);
   const counted = drop.walletLimit > 0;
-  const newReceipt = counted && (await data(thru, receipt)) === null;
+  const newReceipt = counted && !(await accountExists(thru, receipt));
 
   return {
     program: PROGRAM.market,

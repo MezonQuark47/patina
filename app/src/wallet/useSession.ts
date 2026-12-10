@@ -5,6 +5,7 @@ import { useThru, useWallet } from "@thru/wallet/react";
 import { deriveTokenAccountAddress, parseTokenAccountData } from "@thru/programs/token";
 
 import { PROGRAM } from "@/chain/network";
+import { readAccount } from "./read";
 import { declined, sendThroughWallet, TxError, type WalletCall } from "./submit";
 
 export type TxState =
@@ -90,12 +91,13 @@ export function useBalances(usdMint: string | null, refreshKey = 0) {
     if (!thru || !address) return;
     let cancelled = false;
     (async () => {
-      const acc = await thru.accounts.get(address).catch(() => null);
+      const acc = await readAccount(thru, address);
       let usd: bigint | null = null;
       let usdAccount: string | null = null;
       if (usdMint) {
         usdAccount = deriveTokenAccountAddress(thru, address, usdMint, PROGRAM.token).address;
-        const tokenAcc = await thru.accounts.get(usdAccount).catch(() => null);
+        // A read that keeps failing throws, leaving the balances unknown rather than showing them empty.
+        const tokenAcc = await readAccount(thru, usdAccount);
         usd = tokenAcc ? parseTokenAccountData(tokenAcc).amount : null;
       }
       if (!cancelled) {
@@ -104,7 +106,7 @@ export function useBalances(usdMint: string | null, refreshKey = 0) {
           value: { thru: acc?.meta?.balance ?? 0n, usd, usdAccount, owner: acc?.meta?.owner?.toThruFmt() ?? null },
         });
       }
-    })();
+    })().catch(() => undefined);
     return () => {
       cancelled = true;
     };

@@ -1,0 +1,38 @@
+.caution {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid rgba(179, 38, 30, 0.22);
+  border-radius: 14px;
+  background: rgba(179, 38, 30, 0.06);
+  color: var(--down);
+}
+
+.caution[data-strong] {
+  border-color: rgba(179, 38, 30, 0.45);
+  background: rgba(179, 38, 30, 0.1);
+}
+
+.caution svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.caution p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.caution b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.caution a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

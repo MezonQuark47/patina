@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { similarCollections } from "@/chain/explore";
 import { explorer } from "@/chain/network";
 import { getConfig, getDrop, type DropDetail } from "@/chain/server";
+import { Lookalikes } from "@/components/collection/Lookalikes";
 import { Progress, PhaseChip, priceLabel } from "@/components/drop/DropCard";
+import { RefreshAt } from "@/components/drop/RefreshAt";
 import { ManageDrop } from "@/components/drop/ManageDrop";
 import { MintPanel } from "@/components/drop/MintPanel";
 import { Artwork } from "@/components/piece/Artwork";
@@ -63,6 +66,7 @@ export default async function DropPage(props: PageProps<"/drop/[mint]">) {
   if (!isAddress(mint)) notFound();
   const [drop, config] = await Promise.all([getDrop(mint), getConfig().catch(() => null)]);
   if (!drop) notFound();
+  const lookalikes = await similarCollections(mint, drop.name).catch(() => []);
 
   const name = drop.name ?? "Untitled collection";
   const trade = config ? { feeBps: config.feeBps, treasury: config.treasury, treasuryUsd: config.treasuryUsd, usdMint: config.usdMint } : null;
@@ -71,6 +75,7 @@ export default async function DropPage(props: PageProps<"/drop/[mint]">) {
   return (
     <>
       <LiveRefresh mint={mint} />
+      <RefreshAt times={[drop.startsAt, drop.publicAt, drop.endsAt]} />
       <main className={s.page}>
         <div className={s.stage}>
           <figure className={s.art}>
@@ -109,6 +114,8 @@ export default async function DropPage(props: PageProps<"/drop/[mint]">) {
               </p>
               {drop.about && <p className={s.about}>{drop.about}</p>}
             </div>
+
+            <Lookalikes verified={drop.verified} lookalikes={lookalikes} verb="mint" />
 
             <Progress drop={drop} thick />
 

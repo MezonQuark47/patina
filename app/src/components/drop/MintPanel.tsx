@@ -69,6 +69,8 @@ export function MintPanel({ drop, config }: { drop: DropView; config: TradeConfi
     if (needsUsd && config.usdMint && usd) {
       steps.push({ key: "usd", prepare: async () => openUsdAccountCall(thru, address, config.usdMint, usd.address) });
     }
+    const shown = early ? "allowlist" : "public";
+    let moved = false;
     for (let i = 0; i < count; i++) {
       const stepKey = `mint-${i}`;
       steps.push({
@@ -80,6 +82,11 @@ export function MintPanel({ drop, config }: { drop: DropView; config: TradeConfi
           if (fresh.supply && fresh.minted >= fresh.supply) return "Sold out.";
           const height = BigInt((await thru.blocks.getBlockHeight()).finalized);
           const phase = height < fresh.publicSlot ? "allowlist" : "public";
+          // Never charge a price the button did not show: if the public sale began meanwhile, stop and refresh.
+          if (phase !== shown) {
+            moved = true;
+            return "The public sale has started, at a different price. The page has been refreshed; check the price and mint again.";
+          }
           const call = await mintCall(thru, address, { ...fresh, name: drop.name ?? "this drop" }, phase, config, usd?.address ?? null, me?.pos ?? 0);
           pieceOf.current[stepKey] = call.readWrite[2];
           return call;
@@ -87,6 +94,7 @@ export function MintPanel({ drop, config }: { drop: DropView; config: TradeConfi
       });
     }
     const done = await batch.run(steps, `Mint ${count} from ${drop.name ?? "a drop"} on Patina`);
+    if (moved) router.refresh();
     if (!done.length) return;
     const pieces = done.map((k) => pieceOf.current[k]).filter(Boolean);
     setMade(pieces);
@@ -148,7 +156,11 @@ export function MintPanel({ drop, config }: { drop: DropView; config: TradeConfi
         </>
       ) : (
         <>
-          <button className={`${a.primary} ${s.go}`} onClick={run} disabled={busy || !me || !config || short}>
+          <button
+            className={`${a.primary} ${s.go}`}
+            onClick={run}
+            disabled={busy || !me || !config || short || (drop.currency === "THRUSD" && price > 0n && !usd)}
+          >
             {busy ? "Minting…" : `Mint ${count > 1 ? `${count} ` : ""}${price ? `for ${fromRaw(total, drop.currency)} ${drop.currency}` : "for free"}`}
           </button>
           {short && <p className={a.error}>Not enough THRUSD in this wallet for {count > 1 ? "that many" : "this mint"}.</p>}
