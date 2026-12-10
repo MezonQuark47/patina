@@ -1,25 +1,39 @@
 .button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 36px;
-  padding: 0 14px;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  border: 1px solid var(--copper);
-  color: var(--copper-hot);
-  animation: arrive 0.6s var(--ease-out);
-  transition: background-color 0.3s ease;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--text-2);
+  transition:
+    border-color 0.2s,
+    color 0.2s;
 }
 
 .button:hover {
-  background: rgba(194, 123, 78, 0.12);
+  border-color: var(--line-2);
+  color: var(--text);
 }
 
 .button sup {
-  font-size: 9px;
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--text);
+  color: #fff;
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  line-height: 1;
+  animation: arrive 0.5s var(--ease-out);
 }
 
 @keyframes arrive {
@@ -33,7 +47,7 @@
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(10, 8, 6, 0.6);
+  background: rgba(16, 17, 19, 0.28);
   opacity: 0;
   visibility: hidden;
   transition:
@@ -79,7 +93,7 @@
 
 .head h2 {
   margin: 0;
-  font-family: var(--font-display), serif;
+  font-family: var(--font-display), sans-serif;
   font-weight: 400;
   font-size: 40px;
   letter-spacing: -0.02em;
@@ -156,8 +170,7 @@
 }
 
 .name b {
-  font-family: var(--font-caslon), serif;
-  font-style: italic;
+  font-family: var(--font-display), sans-serif;
   font-weight: 400;
   font-size: 18px;
   overflow: hidden;
@@ -211,7 +224,7 @@
 }
 
 .flag[data-tone="bad"] {
-  color: #f0b195;
+  color: var(--down);
 }
 
 .empty {
@@ -223,8 +236,7 @@
 }
 
 .empty p:first-child {
-  font-family: var(--font-caslon), serif;
-  font-style: italic;
+  font-family: var(--font-display), sans-serif;
   font-size: 22px;
 }
 
@@ -270,7 +282,7 @@
 .totals dd {
   margin: 0;
   justify-self: end;
-  font-family: var(--font-display), serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 32px;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -285,7 +297,7 @@
 }
 
 .bal[data-lacking] {
-  color: #f0b195;
+  color: var(--down);
 }
 
 .note {
@@ -309,7 +321,7 @@
 }
 
 .cta:hover:not(:disabled) {
-  background: #f6d9c1;
+  background: #2c2d31;
   letter-spacing: 0.2em;
 }
 

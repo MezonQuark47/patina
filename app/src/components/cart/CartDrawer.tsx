@@ -110,8 +110,8 @@ export function CartDrawer() {
       key: item.nft,
       prepare: async () => {
         const l = await readListing(thru, item.nft);
-        if (!l?.open) return "Sold before its turn";
-        if (l.price.toString() !== item.price || l.currency !== item.currency) return "Price changed, review it";
+        if (!l?.open) return "Already sold";
+        if (l.price.toString() !== item.price || l.currency !== item.currency) return "Price changed";
         return buyCall(
           thru,
           address,
@@ -123,7 +123,7 @@ export function CartDrawer() {
         );
       },
     }));
-    const done = await batch.run(steps, lot.length > 1 ? `Buy ${lot.length} pieces on Patina` : `Buy ${lot[0].name}`);
+    const done = await batch.run(steps, lot.length > 1 ? `Buy ${lot.length} items on Patina` : `Buy ${lot[0].name}`);
     if (done.length) {
       cart.remove(done);
       await forgetAfter(done, address);
@@ -142,7 +142,7 @@ export function CartDrawer() {
     cta =
       batch.phase === "done" ? (
         <button className={s.cta} onClick={finish}>
-          {doneCount === ran.length ? "Done" : "Back to the cart"}
+          {doneCount === ran.length ? "Done" : "Back to cart"}
         </button>
       ) : (
         <button className={s.cta} disabled>
@@ -173,7 +173,7 @@ export function CartDrawer() {
         {lacking
           ? `Not enough ${lacking}`
           : buyable.length
-            ? `Buy ${buyable.length} piece${buyable.length === 1 ? "" : "s"}`
+            ? `Buy ${buyable.length} item${buyable.length === 1 ? "" : "s"}`
             : "Nothing to buy"}
       </button>
     );
@@ -204,7 +204,7 @@ export function CartDrawer() {
                   </Link>
                   <span className={s.name}>
                     <b>{item.name}</b>
-                    <small>{item.collection ?? "Unnamed collection"}</small>
+                    <small>{item.collection ?? "Untitled collection"}</small>
                   </span>
                   <span className={s.price}>
                     <span>
@@ -223,7 +223,7 @@ export function CartDrawer() {
                           Sold
                         </span>
                       )}
-                      {check?.status === "yours" && <span className={s.flag}>Yours</span>}
+                      {check?.status === "yours" && <span className={s.flag}>Your listing</span>}
                       <button className={s.remove} onClick={() => cart.remove([item.nft])} aria-label={`Remove ${item.name}`}>
                         Remove
                       </button>
@@ -235,11 +235,11 @@ export function CartDrawer() {
           </ol>
         ) : (
           <div className={s.empty}>
-            <p>Nothing in the cart.</p>
+            <p>Your cart is empty.</p>
             <p className={s.muted}>
-              Add pieces from the{" "}
+              Add items from{" "}
               <Link href="/market" onClick={() => cart.show(false)}>
-                market
+                Explore
               </Link>
               , or sweep a collection&rsquo;s floor from its page.
             </p>
@@ -265,13 +265,13 @@ export function CartDrawer() {
           {batch.note && <p className={s.note}>{batch.note}</p>}
           {showingRun && batch.phase === "done" && (
             <p className={s.note}>
-              {doneCount} of {ran.length} bought.{doneCount < ran.length ? " The rest stay in your cart." : " They are in your vault."}
+              {doneCount} of {ran.length} bought.{doneCount < ran.length ? " The rest stay in your cart." : " They're in your account."}
             </p>
           )}
           {!showingRun && buyable.length > 1 && (
             <p className={s.muted}>
-              Your wallet asks once for a fifteen-minute signing session, then buys each piece in turn. The session closes when the run
-              ends.
+              Your wallet asks once for a 15-minute signing session, then buys each item in turn. The session closes when checkout
+              finishes.
             </p>
           )}
           {cta}
@@ -288,10 +288,14 @@ export function CartDrawer() {
 
 export function CartButton() {
   const { items } = useCart();
-  if (!items.length) return null;
   return (
-    <button className={s.button} onClick={() => cart.show(true)}>
-      Cart <sup>{items.length}</sup>
+    <button className={s.button} onClick={() => cart.show(true)} aria-label={items.length ? `Cart, ${items.length} items` : "Cart"}>
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
+        <path d="M3 4h2l1.6 8.2a1.4 1.4 0 0 0 1.4 1.1h6.4a1.4 1.4 0 0 0 1.4-1.1L17 7H6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+        <circle cx="8.5" cy="16.5" r="1.1" fill="currentColor" />
+        <circle cx="14" cy="16.5" r="1.1" fill="currentColor" />
+      </svg>
+      {items.length > 0 && <sup>{items.length}</sup>}
     </button>
   );
 }

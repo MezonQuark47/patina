@@ -2,15 +2,14 @@ import type { ReactNode } from "react";
 
 import s from "./PageHead.module.css";
 
-export function PageHead({ index, kicker, title, children }: { index: string; kicker: string; title: ReactNode; children?: ReactNode }) {
+export function PageHead({ title, children, aside }: { title: ReactNode; children?: ReactNode; aside?: ReactNode }) {
   return (
     <header className={s.head}>
-      <p className={s.kicker}>
-        <span>{index}</span>
-        {kicker}
-      </p>
-      <h1 className={s.title}>{title}</h1>
-      {children && <div className={s.aside}>{children}</div>}
+      <div>
+        <h1 className={s.title}>{title}</h1>
+        {children && <div className={s.text}>{children}</div>}
+      </div>
+      {aside && <div className={s.aside}>{aside}</div>}
     </header>
   );
 }

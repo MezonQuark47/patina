@@ -1,27 +1,22 @@
-import { getHeight, getOpenListings } from "@/chain/server";
-import { Hero } from "@/components/landing/Hero";
-import { Marks } from "@/components/landing/Marks";
-import { Metals } from "@/components/landing/Metals";
-import { Settlement } from "@/components/landing/Settlement";
-import { Shelf } from "@/components/landing/Shelf";
-import { SmoothScroll } from "@/components/landing/SmoothScroll";
+import { getChainClock, getHeight } from "@/chain/server";
+import { Vitrine, type ChainPulse } from "@/components/landing/vitrine/Vitrine";
 import { Colophon } from "@/components/shell/Colophon";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
-  const [height, listings] = await Promise.all([getHeight(), getOpenListings().catch(() => [])]);
+async function pulse(): Promise<ChainPulse> {
+  const [height, clock] = await Promise.all([getHeight().catch(() => null), getChainClock().catch(() => null)]);
+  return { height: height ?? clock?.height ?? null, msPerSlot: clock?.msPerSlot ?? 150, loadedAt: Date.now() };
+}
 
+export default async function Home() {
+  const chain = await pulse();
   return (
-    <SmoothScroll>
+    <>
       <main>
-        <Hero height={height} />
-        <Marks />
-        <Settlement />
-        <Metals />
-        <Shelf listings={listings} />
+        <Vitrine chain={chain} />
       </main>
       <Colophon large />
-    </SmoothScroll>
+    </>
   );
 }

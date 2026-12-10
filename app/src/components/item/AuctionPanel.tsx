@@ -119,7 +119,7 @@ export function AuctionPanel({
   if (!config || !vault) {
     return (
       <div className={t.panel}>
-        <p className={t.note}>Auctions open once the market vault is set up on this network.</p>
+        <p className={t.note}>Auctions aren&apos;t available on this network yet.</p>
       </div>
     );
   }
@@ -160,20 +160,20 @@ export function AuctionPanel({
   if (!auction.held && !closed) {
     action = (
       <p className={t.warn}>
-        The collection&rsquo;s authority has taken this piece back out of the auction, which its mint authority can do to
-        any piece it issued. Bidding is pointless now: once the clock runs out, settling returns the leading bid in full.
+        The collection&rsquo;s authority has removed this item from the auction (a collection authority can move any item it
+        minted). Bidding is closed in effect: when the timer ends, settling refunds the top bid in full.
       </p>
     );
   } else if (closed && !auction.held) {
     action = (
       <>
         <p className={t.note}>
-          The piece left the auction before it closed, so nothing can be sold.{" "}
-          {bid ? "Settling returns the leading bid in full; the market settles it on its own shortly." : "Settling just closes it."}
+          The item left the auction before it ended, so it can&apos;t be sold.{" "}
+          {bid ? "Settling refunds the top bid in full; Patina settles it automatically shortly." : "Settling simply closes it."}
         </p>
         {address && (
           <button className={t.cta} onClick={settle} disabled={busy}>
-            {bid ? "Refund the leading bid" : "Close the auction"}
+            {bid ? "Refund top bid" : "Close auction"}
           </button>
         )}
       </>
@@ -181,19 +181,19 @@ export function AuctionPanel({
   } else if (closed) {
     const verb = !bid
       ? isSeller
-        ? "Take the piece back"
-        : "Return it to the seller"
+        ? "Reclaim item"
+        : "Return item to seller"
       : leading
-        ? "Claim the piece"
+        ? "Claim item"
         : isSeller
           ? `Collect ${fromRaw(net, currency)} ${currency}`
-          : "Settle the auction";
+          : "Settle auction";
     action = (
       <>
         <p className={t.note}>
           {bid
-            ? `Bidding has closed. ${leading ? "You won." : `${short(auction.bidder!)} won.`} Anyone can settle it: the piece goes to the winner and the seller is paid from the vault, less the ${config.feeBps / 100}% fee${royalty?.bps ? ` and ${royalty.bps / 100}% royalty` : ""}.`
-            : "Bidding closed without a bid. Settling sends the piece back to its seller."}
+            ? `The auction has ended. ${leading ? "You won." : `${short(auction.bidder!)} won.`} Anyone can settle it: the item goes to the winner and the seller is paid from escrow, less the ${config.feeBps / 100}% marketplace fee${royalty?.bps ? ` and ${royalty.bps / 100}% creator earnings` : ""}.`
+            : "The auction ended with no bids. Settling returns the item to its seller."}
         </p>
         {address ? (
           <button className={t.cta} onClick={settle} disabled={busy}>
@@ -201,7 +201,7 @@ export function AuctionPanel({
           </button>
         ) : (
           <button className={t.cta} onClick={() => signIn().catch(() => undefined)}>
-            Connect to settle
+            Connect wallet to settle
           </button>
         )}
       </>
@@ -209,20 +209,20 @@ export function AuctionPanel({
   } else if (!address) {
     action = (
       <button className={t.cta} onClick={() => signIn().catch(() => undefined)}>
-        Connect a wallet to bid
+        Connect wallet to bid
       </button>
     );
   } else if (isSeller) {
     action = bid ? (
       <p className={t.note}>
-        Your auction. With a bid in, it runs to the close; you would receive {fromRaw(net, currency)} {currency} at the
-        current price.
+        Your auction has bids, so it runs until the timer ends. At the current top bid you&apos;d receive{" "}
+        {fromRaw(net, currency)} {currency}.
       </p>
     ) : (
       <>
-        <p className={t.note}>Your auction. Until someone bids you can call it off and the piece comes straight back.</p>
+        <p className={t.note}>Your auction. You can cancel it until the first bid comes in.</p>
         <button className={t.ghost} onClick={callOff} disabled={busy}>
-          Call off the auction
+          Cancel auction
         </button>
       </>
     );
@@ -243,17 +243,17 @@ export function AuctionPanel({
           <span className={s.cur}>{currency}</span>
         </div>
         <p className={t.note}>
-          {bid ? `At least ${fromRaw(next, currency, 9)} ${currency}, ${auction.stepBps / 100}% over the leading bid.` : `The reserve is ${fromRaw(next, currency, 9)} ${currency}.`}{" "}
-          Your bid waits in the market vault and comes straight back if someone outbids you.
+          {bid ? `Minimum bid ${fromRaw(next, currency, 9)} ${currency} (${auction.stepBps / 100}% above the top bid).` : `Minimum bid ${fromRaw(next, currency, 9)} ${currency} (the reserve).`}{" "}
+          Your bid is held in escrow and refunded automatically if you&apos;re outbid.
         </p>
-        {tooLow && <p className={t.warn}>That does not clear {fromRaw(next, currency, 9)} {currency}.</p>}
+        {tooLow && <p className={t.warn}>Bid at least {fromRaw(next, currency, 9)} {currency}.</p>}
         {needsUsd ? (
           <button className={t.cta} onClick={openUsd} disabled={busy}>
-            Open a THRUSD account to bid
+            Set up a THRUSD account to bid
           </button>
         ) : (
           <button className={t.cta} onClick={placeBid} disabled={busy || !parsed || tooLow || lacking}>
-            {lacking ? "Not enough THRUSD" : leading ? "Raise your bid" : `Bid ${parsed ? fromRaw(parsed, currency) : ""} ${currency}`}
+            {lacking ? "Not enough THRUSD" : leading ? "Raise bid" : "Place bid"}
           </button>
         )}
       </div>
@@ -263,14 +263,14 @@ export function AuctionPanel({
   return (
     <div className={t.panel}>
       <div className={t.price}>
-        <span className={t.k}>{bid ? (closed ? "Winning bid" : "Leading bid") : "Reserve"}</span>
+        <span className={t.k}>{bid ? (closed ? "Winning bid" : "Top bid") : "Reserve price"}</span>
         <span className={t.figure}>{fromRaw(bid || BigInt(auction.reserve), currency)}</span>
         <span className={t.unit}>{currency}</span>
       </div>
 
       <dl className={s.lot}>
         <div>
-          <dt>{closed ? "Closed" : "Closes in"}</dt>
+          <dt>{closed ? "Ended" : "Ends in"}</dt>
           <dd className={s.clock} data-late={!closed && now !== null && auction.endsAt !== null && auction.endsAt - now < 120_000}>
             {closed ? (auction.endsAt ? <Ago at={auction.endsAt} /> : "—") : now === null || auction.endsAt === null ? "…" : remaining(auction.endsAt - now)}
           </dd>
@@ -280,7 +280,7 @@ export function AuctionPanel({
           <dd>{auction.bids}</dd>
         </div>
         <div>
-          <dt>{closed ? "Winner" : "Leader"}</dt>
+          <dt>{closed ? "Winner" : "Top bidder"}</dt>
           <dd>
             {auction.bidder ? (
               <Link href={`/u/${auction.bidder}`} className={s.who}>
@@ -295,8 +295,8 @@ export function AuctionPanel({
       </dl>
 
       {action}
-      {!closed && <p className={s.fine}>A bid in the final minute pushes the close back by about a minute.</p>}
-      <Status state={state} pending="Writing to betanet" />
+      {!closed && <p className={s.fine}>A bid in the final minute extends the auction by about a minute.</p>}
+      <Status state={state} pending="Confirming on Thru" />
 
       {history.length > 0 && (
         <ol className={s.ladder} aria-label="Bids">
@@ -401,20 +401,21 @@ export function StartAuction({
         ))}
       </div>
       <p className={t.note}>
-        The piece moves into its auction account. The first bid has to meet the reserve and each one after it clears the last by{" "}
-        {STEP_BPS / 100}%. When it closes, the winner gets the piece and you get the price less the {config.feeBps / 100}% fee
-        {royalty?.bps ? ` and ${royalty.bps / 100}% royalty` : ""}. Until the first bid you can call it off.
+        The item is held in escrow for the auction. The first bid must meet your reserve, and each new bid must beat the last
+        by {STEP_BPS / 100}%. When the timer ends the winner receives the item and you receive the final price, less the{" "}
+        {config.feeBps / 100}% marketplace fee{royalty?.bps ? ` and ${royalty.bps / 100}% creator earnings` : ""}. You can
+        cancel until the first bid.
       </p>
       {needsUsd ? (
         <button className={t.cta} onClick={openUsd} disabled={busy}>
-          Open a THRUSD account first
+          Set up a THRUSD account first
         </button>
       ) : (
         <button className={t.cta} onClick={start} disabled={busy || !parsed}>
-          Start the auction
+          Start auction
         </button>
       )}
-      <Status state={state} pending="Writing to betanet" />
+      <Status state={state} pending="Confirming on Thru" />
     </div>
   );
 }

@@ -57,12 +57,11 @@ function enqueue(job: () => void) {
 }
 
 export function PlateImage({ seed, alt, size = 640, className }: { seed: string; alt: string; size?: number; className?: string }) {
-  const [src, setSrc] = useState<string | null>(() => cache.get(`${seed}:${size}`) ?? null);
+  // Always start empty: the server has no canvas, so reading the cache here would
+  // hydrate a different tree than the server sent. The queue serves cached plates at once.
+  const [src, setSrc] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (src) return;
-    return enqueue(() => setSrc(render(seed, size)));
-  }, [seed, size, src]);
+  useEffect(() => enqueue(() => setSrc(render(seed, size))), [seed, size]);
 
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element

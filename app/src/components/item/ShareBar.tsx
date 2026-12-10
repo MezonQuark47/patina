@@ -34,7 +34,7 @@ export function ShareBar({ address, name }: { address: string; name: string }) {
         {copied ? "Link copied" : "Copy link"}
       </button>
       <button className={s.btn} onClick={tweet}>
-        Post on X
+        Share on X
       </button>
     </div>
   );

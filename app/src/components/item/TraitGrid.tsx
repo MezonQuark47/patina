@@ -13,7 +13,7 @@ export function TraitGrid({ traits, collection }: { traits: TraitStat[]; collect
             <span className={s.type}>{t.type}</span>
             <span className={s.value}>{t.value}</span>
             <span className={s.share}>
-              {t.count} of {Math.round(t.count / t.share)} · {Math.round(t.share * 100)}%
+              {Math.round(t.share * 100)}% have this
             </span>
           </Link>
         </li>

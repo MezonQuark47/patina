@@ -7,6 +7,7 @@ import { fromRaw } from "@/chain/amount";
 import { explorer } from "@/chain/network";
 import { short } from "@/lib/format";
 import { useBalances, useSession } from "@/wallet/useSession";
+import { Avatar } from "./Avatar";
 import s from "./WalletControl.module.css";
 
 export function WalletControl() {
@@ -45,33 +46,49 @@ export function WalletControl() {
             }
           }}
         >
-          <span className={s.dot} data-pulse={waiting} />
-          {waiting ? "Waiting for wallet" : (error ?? "Connect wallet")}
+          {waiting ? "Waiting for wallet…" : (error ?? "Connect wallet")}
         </button>
       </div>
     );
   }
 
+  const close = () => setOpen(false);
+
   return (
     <div className={s.root} ref={ref}>
       <button className={s.chip} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span className={s.dot} data-on />
-        <span className={s.addr}>{short(address)}</span>
+        <Avatar address={address} size={26} />
         <span className={s.bal}>{balances ? `${fromRaw(balances.thru, "THRU")} THRU` : "…"}</span>
       </button>
       {open && (
         <div className={s.menu} role="menu">
-          <Link href="/vault" className={s.item} onClick={() => setOpen(false)}>
-            Your vault
+          <div className={s.who}>
+            <Avatar address={address} size={36} />
+            <div>
+              <b>{short(address, 6, 4)}</b>
+              <span>Thru betanet</span>
+            </div>
+          </div>
+          <Link href={`/u/${address}`} className={s.item} onClick={close}>
+            Profile
+          </Link>
+          <Link href="/vault" className={s.item} onClick={close}>
+            My account
+          </Link>
+          <Link href="/vault#watching" className={s.item} onClick={close}>
+            Watchlist
+          </Link>
+          <Link href="/studio" className={s.item} onClick={close}>
+            Create
           </Link>
           <a className={s.item} href={explorer.address(address)} target="_blank" rel="noreferrer">
-            View on Thru Scan →
+            View on Thru Scan
           </a>
           <button
             className={s.item}
             onClick={() => {
               navigator.clipboard?.writeText(address);
-              setOpen(false);
+              close();
             }}
           >
             Copy address
@@ -79,7 +96,7 @@ export function WalletControl() {
           <button
             className={`${s.item} ${s.quiet}`}
             onClick={() => {
-              setOpen(false);
+              close();
               disconnect();
             }}
           >

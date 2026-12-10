@@ -1,21 +1,24 @@
 .toggle {
   justify-self: start;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--bone-dim);
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .toggle:hover {
-  color: var(--copper-hot);
+  border-color: var(--line-2);
 }
 
 .panel {
   display: grid;
-  gap: 10px;
-  padding: 18px;
-  border: 1px dashed var(--rule-strong);
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-2);
 }
 
 .field {
@@ -24,88 +27,92 @@
 }
 
 .field span {
-  font-family: var(--font-mono), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--bone-faint);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .field input {
-  height: 42px;
-  padding: 0 12px;
-  background: var(--ink-2);
-  border: 1px solid var(--rule-strong);
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
   outline: none;
   font-family: var(--font-mono), monospace;
   font-size: 13px;
 }
 
 .field input:focus {
-  border-color: var(--copper);
+  border-color: var(--text);
 }
 
 .warn {
   margin: 0;
   font-size: 13px;
-  color: #f0b195;
+  color: var(--down);
 }
 
 .confirm {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
 }
 
 .confirm p {
   grid-column: 1 / -1;
   margin: 0;
   font-size: 14px;
-  color: var(--bone-2);
+  color: var(--text-2);
 }
 
 .go,
 .cancel {
-  height: 42px;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .go {
-  background: var(--bone);
-  color: var(--ink);
+  background: var(--text);
+  color: #fff;
 }
 
 .go:disabled {
-  background: var(--ink-3);
-  color: var(--bone-faint);
+  background: var(--paper-4);
+  color: var(--text-3);
   cursor: not-allowed;
 }
 
 .cancel {
-  border: 1px solid var(--rule-strong);
-  color: var(--bone-dim);
+  border: 1px solid var(--line-2);
+  background: #fff;
 }
 
 .status {
   display: flex;
-  justify-content: space-between;
+  gap: 10px;
   margin: 0;
-  font-family: var(--font-mono), monospace;
-  font-size: 12px;
-  color: var(--bone-2);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper-3);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .status[data-stage="error"] {
-  color: #f0b195;
+  background: #f8e4e1;
+  color: var(--down);
 }
 
 .status[data-stage="done"] {
-  color: var(--verdigris);
+  background: var(--verdigris-ink);
 }
 
 .status a {
-  color: var(--copper-hot);
+  margin-left: auto;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

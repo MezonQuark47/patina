@@ -6,10 +6,12 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--rule-strong);
-  color: var(--bone-dim);
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--text-2);
   transition:
     border-color 0.3s,
     color 0.3s;
@@ -17,25 +19,26 @@
 
 .bell:hover,
 .bell[aria-expanded="true"] {
-  border-color: var(--copper);
-  color: var(--bone);
+  border-color: var(--line-2);
+  color: var(--text);
 }
 
 .bell[data-unread="true"] {
-  color: var(--copper-hot);
+  color: var(--text);
 }
 
 .count {
   position: absolute;
   top: -7px;
   right: -7px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   display: grid;
   place-items: center;
-  background: var(--copper);
-  color: var(--ink);
+  border-radius: 99px;
+  background: var(--live);
+  color: #fff;
   font-family: var(--font-mono), monospace;
   font-size: 9.5px;
   line-height: 1;
@@ -49,9 +52,11 @@
   max-height: min(560px, calc(100vh - 100px));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background: var(--ink-2);
-  border: 1px solid var(--rule-strong);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -24px rgba(16, 17, 19, 0.35);
   animation: drop 0.35s var(--ease-out);
 }
 
@@ -71,9 +76,10 @@
 }
 
 .title {
-  font-family: var(--font-caslon), serif;
-  font-style: italic;
-  font-size: 20px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
 .status {
@@ -97,7 +103,7 @@
 
 .status[data-status="live"]::before {
   background: var(--verdigris);
-  box-shadow: 0 0 0 3px rgba(116, 179, 160, 0.18);
+  box-shadow: 0 0 0 3px rgba(29, 122, 76, 0.18);
 }
 
 .status[data-status="down"]::before {
@@ -123,11 +129,11 @@
 }
 
 .list a:hover {
-  background: rgba(236, 228, 212, 0.04);
+  background: var(--paper-2);
 }
 
 .list li[data-unread="true"] a {
-  box-shadow: inset 2px 0 0 var(--copper);
+  box-shadow: inset 3px 0 0 var(--live);
 }
 
 .list b {
@@ -136,7 +142,7 @@
 }
 
 .list li[data-urgent="true"] b {
-  color: var(--copper-hot);
+  color: var(--live);
 }
 
 .list span {
@@ -193,7 +199,7 @@
   background: var(--ink-2);
   border: 1px solid var(--rule-strong);
   border-left: 2px solid var(--verdigris);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 18px 40px rgba(16, 17, 19, 0.18);
   animation: rise 0.45s var(--ease-out);
 }
 

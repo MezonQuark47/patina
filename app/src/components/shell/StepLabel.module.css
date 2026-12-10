@@ -21,7 +21,7 @@
 }
 
 .step[data-tone="bad"] {
-  color: #f0b195;
+  color: var(--down);
 }
 
 @keyframes breathe {

@@ -48,7 +48,7 @@ export default async function Image({ params }: { params: Promise<{ nft: string 
 
   const piece = detail?.piece;
   const art = await inline(piece?.meta.image ?? null);
-  const name = piece?.meta.name ?? (piece ? `Untitled no. ${piece.id}` : "Patina");
+  const name = piece?.meta.name ?? (piece ? `#${piece.id}` : "Patina");
   const listing = detail?.listing?.open ? detail.listing : null;
   const price = listing ? `${fromRaw(BigInt(listing.price), listing.currency)} ${listing.currency}` : "Not listed";
 
@@ -80,7 +80,7 @@ export default async function Image({ params }: { params: Promise<{ nft: string 
             </span>
             <span style={{ fontFamily: "Caslon Italic", fontSize: 84, lineHeight: 1, marginTop: 26, letterSpacing: -2 }}>{name}</span>
             <span style={{ fontFamily: "Fragment Mono", fontSize: 22, color: "#a99e8a", marginTop: 22 }}>
-              {piece?.meta.collection ?? "Unnamed collection"}
+              {piece?.meta.collection ?? "Untitled collection"}
             </span>
           </div>
 

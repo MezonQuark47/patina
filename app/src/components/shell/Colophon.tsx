@@ -1,61 +1,79 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useRef } from "react";
 
 import { explorer, PROGRAM } from "@/chain/network";
-import { motion, reducedMotion } from "@/components/landing/motion";
 import { short } from "@/lib/format";
+import { Mark } from "./Masthead";
 import s from "./Colophon.module.css";
 
+const COLUMNS = [
+  {
+    title: "Marketplace",
+    links: [
+      { href: "/market", label: "Explore" },
+      { href: "/collections", label: "Collections" },
+      { href: "/market#auctions", label: "Live auctions" },
+      { href: "/activity", label: "Activity" },
+    ],
+  },
+  {
+    title: "Create",
+    links: [
+      { href: "/studio", label: "Create a collection" },
+      { href: "/studio#mint", label: "Mint an item" },
+    ],
+  },
+  {
+    title: "Account",
+    links: [
+      { href: "/vault", label: "My account" },
+      { href: "/vault#watching", label: "Watchlist" },
+      { href: "/vault#offers", label: "Offers" },
+    ],
+  },
+];
+
 export function Colophon({ large = false }: { large?: boolean }) {
-  const word = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    if (!large || reducedMotion()) return;
-    const { gsap } = motion();
-    const tween = gsap.fromTo(
-      word.current,
-      { "--age": "0%" },
-      { "--age": "100%", ease: "none", scrollTrigger: { trigger: word.current, start: "top bottom", end: "bottom bottom", scrub: true } },
-    );
-    return () => {
-      tween.scrollTrigger?.kill();
-      tween.kill();
-    };
-  }, [large]);
-
   return (
     <footer className={s.foot} data-large={large}>
-      <div className={s.cols}>
-        <div>
-          <p className={s.k}>Colophon</p>
+      <div className={s.top}>
+        <div className={s.about}>
+          <Link href="/" className={s.brand}>
+            <Mark size={30} />
+            <span>Patina</span>
+          </Link>
           <p>
-            Patina runs on Thru betanet. The market program is written in C, compiled for Thru&rsquo;s RISC-V VM, and
-            holds nothing but the pieces listed on it.
+            A transparent NFT marketplace on Thru. Every listing, offer, bid and sale is an on-chain event, and every trade
+            settles in a single transaction.
           </p>
         </div>
-        <div>
-          <p className={s.k}>Program</p>
-          <a href={explorer.address(PROGRAM.market)} target="_blank" rel="noreferrer" className={s.mono}>
-            {short(PROGRAM.market, 8, 6)} →
+        {COLUMNS.map((col) => (
+          <nav key={col.title} className={s.col}>
+            <p className={s.k}>{col.title}</p>
+            {col.links.map((l) => (
+              <Link key={l.href} href={l.href}>
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+        ))}
+        <div className={s.col}>
+          <p className={s.k}>Network</p>
+          <a href={explorer.address(PROGRAM.market)} target="_blank" rel="noreferrer">
+            Market program <span className={s.mono}>{short(PROGRAM.market, 5, 4)}</span>
           </a>
-          <p className={s.mono}>fee 2.5% · THRU / THRUSD</p>
+          <a href="https://thru.org" target="_blank" rel="noreferrer">
+            About Thru
+          </a>
+          <span className={s.mono}>Fee 2.5% · THRU / THRUSD</span>
         </div>
-        <nav className={s.links}>
-          <p className={s.k}>Rooms</p>
-          <Link href="/market">Market</Link>
-          <Link href="/studio">Studio</Link>
-          <Link href="/vault">Vault</Link>
-        </nav>
       </div>
       {large && (
-        <p ref={word} className={s.word} aria-hidden>
+        <p className={s.word} aria-hidden>
           Patina
         </p>
       )}
       <div className={s.base}>
-        <span>Test network. Nothing here has real-world value.</span>
+        <span>Running on Thru betanet. Test tokens have no real-world value.</span>
         <span>© {new Date().getFullYear()} Patina</span>
       </div>
     </footer>

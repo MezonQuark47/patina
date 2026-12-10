@@ -1,5 +1,5 @@
 import { RouteLoading } from "@/components/shell/RouteLoading";
 
 export default function Loading() {
-  return <RouteLoading label="Opening the profile" />;
+  return <RouteLoading label="Loading profile" />;
 }

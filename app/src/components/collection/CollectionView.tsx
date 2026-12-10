@@ -12,15 +12,19 @@ import { Sweep } from "./Sweep";
 import s from "./CollectionView.module.css";
 
 type Tab = "items" | "activity" | "holders";
-type Sort = "number" | "rarity" | "low" | "high";
+type Sort = "low" | "high" | "rarity" | "number";
+type Status = "buy" | "auction";
 
-const priceKey = (i: CollectionItem) => (i.listing ? BigInt(i.listing.price) : null);
+const priceOf = (i: CollectionItem) => (i.listing ? BigInt(i.listing.price) : i.auction ? BigInt(i.auction.bid !== "0" ? i.auction.bid : i.auction.reserve) : null);
+const currencyOf = (i: CollectionItem) => i.listing?.currency ?? i.auction?.currency ?? null;
 
 export function CollectionView({ detail, activity }: { detail: CollectionDetail; activity: ActivityRow[] }) {
   const [tab, setTab] = useState<Tab>("items");
-  const [onlyListed, setOnlyListed] = useState(false);
-  const [sort, setSort] = useState<Sort>("number");
+  const [status, setStatus] = useState<Set<Status>>(new Set());
+  const [sort, setSort] = useState<Sort>("low");
+  const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Record<string, Set<string>>>({});
+  const [openTraits, setOpenTraits] = useState<Set<string>>(new Set());
 
   const toggle = (type: string, value: string) =>
     setPicked((prev) => {
@@ -31,23 +35,24 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
     });
 
   const items = useMemo(() => {
+    const q = query.trim().toLowerCase();
     const active = Object.entries(picked).filter(([, values]) => values.size);
-    const filtered = detail.items.filter(
-      (i) =>
-        (!onlyListed || i.listing || i.auction) &&
-        active.every(([type, values]) => i.traits.some((t) => t.type === type && values.has(t.value))),
-    );
+    const filtered = detail.items.filter((i) => {
+      if (status.size && !((status.has("buy") && i.listing) || (status.has("auction") && i.auction))) return false;
+      if (q && !(i.meta.name?.toLowerCase().includes(q) || i.id === q.replace(/^#/, ""))) return false;
+      return active.every(([type, values]) => i.traits.some((t) => t.type === type && values.has(t.value)));
+    });
     return [...filtered].sort((a, b) => {
       if (sort === "rarity") return a.rank - b.rank;
       if (sort === "number") return Number(a.id) - Number(b.id);
-      const pa = priceKey(a);
-      const pb = priceKey(b);
-      if (pa === null || pb === null) return pa === pb ? 0 : pa === null ? 1 : -1;
-      if (a.listing!.currency !== b.listing!.currency) return a.listing!.currency === "THRU" ? -1 : 1;
+      const pa = priceOf(a);
+      const pb = priceOf(b);
+      if (pa === null || pb === null) return pa === pb ? Number(a.id) - Number(b.id) : pa === null ? 1 : -1;
+      if (currencyOf(a) !== currencyOf(b)) return currencyOf(a) === "THRUSD" ? -1 : 1;
       const d = pa - pb;
       return (sort === "low" ? 1 : -1) * (d > 0n ? 1 : d < 0n ? -1 : 0);
     });
-  }, [detail.items, onlyListed, picked, sort]);
+  }, [detail.items, status, picked, sort, query]);
 
   const holders = useMemo(() => {
     const counts = new Map<string, number>();
@@ -57,19 +62,25 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
 
   const traitTypes = Object.entries(detail.traits);
   const anyPicked = Object.values(picked).some((v) => v.size);
+  const flip = <T,>(set: Set<T>, v: T) => {
+    const next = new Set(set);
+    if (next.has(v)) next.delete(v);
+    else next.add(v);
+    return next;
+  };
 
   return (
     <section className={s.view}>
       <div className={s.tabs} role="tablist">
         {(
           [
-            ["items", "Pieces", detail.items.length],
+            ["items", "Items", detail.items.length],
             ["activity", "Activity", activity.length],
             ["holders", "Holders", holders.length],
           ] as const
         ).map(([key, label, n]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-            {label} <sup>{n}</sup>
+            {label} <span>{n}</span>
           </button>
         ))}
       </div>
@@ -79,50 +90,76 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
           <aside className={s.filters}>
             <div className={s.group}>
               <p className={s.k}>Status</p>
-              <label className={s.check}>
-                <input type="checkbox" checked={onlyListed} onChange={(e) => setOnlyListed(e.target.checked)} />
-                <span>Only for sale</span>
-              </label>
-            </div>
-            {traitTypes.map(([type, values]) => (
-              <div key={type} className={s.group}>
-                <p className={s.k}>{type}</p>
-                {Object.entries(values)
-                  .sort((a, b) => b[1] - a[1])
-                  .map(([value, count]) => (
-                    <label key={value} className={s.check}>
-                      <input type="checkbox" checked={picked[type]?.has(value) ?? false} onChange={() => toggle(type, value)} />
-                      <span>{value}</span>
-                      <small>
-                        {count} · {Math.round((count / detail.items.length) * 100)}%
-                      </small>
-                    </label>
-                  ))}
+              <div className={s.pills}>
+                {(
+                  [
+                    ["buy", "Buy now"],
+                    ["auction", "On auction"],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button key={v} aria-pressed={status.has(v)} onClick={() => setStatus(flip(status, v))}>
+                    {label}
+                  </button>
+                ))}
               </div>
-            ))}
-            {anyPicked && (
-              <button className={s.clear} onClick={() => setPicked({})}>
-                Clear traits
-              </button>
-            )}
+            </div>
+            <div className={s.group}>
+              <div className={s.traitsHead}>
+                <p className={s.k}>Traits</p>
+                {anyPicked && (
+                  <button className={s.clear} onClick={() => setPicked({})}>
+                    Clear
+                  </button>
+                )}
+              </div>
+              {traitTypes.map(([type, values]) => {
+                const open = openTraits.has(type);
+                const chosen = picked[type]?.size ?? 0;
+                return (
+                  <div key={type} className={s.trait}>
+                    <button className={s.traitBtn} aria-expanded={open} onClick={() => setOpenTraits(flip(openTraits, type))}>
+                      <span>{type}</span>
+                      <small>{chosen ? `${chosen} selected` : Object.keys(values).length}</small>
+                      <i aria-hidden>{open ? "−" : "+"}</i>
+                    </button>
+                    {open &&
+                      Object.entries(values)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([value, count]) => (
+                          <label key={value} className={s.check}>
+                            <input type="checkbox" checked={picked[type]?.has(value) ?? false} onChange={() => toggle(type, value)} />
+                            <span>{value}</span>
+                            <small>
+                              {count} · {Math.round((count / detail.items.length) * 100)}%
+                            </small>
+                          </label>
+                        ))}
+                  </div>
+                );
+              })}
+            </div>
           </aside>
 
-          <div>
-            <Sweep items={detail.items} />
+          <div className={s.main}>
             <div className={s.bar}>
               <span className={s.count}>
-                {items.length} of {detail.items.length}
+                {items.length} {items.length === 1 ? "item" : "items"}
               </span>
+              <label className={s.search}>
+                <span className="sr-only">Search this collection</span>
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or token ID" />
+              </label>
               <label className={s.sort}>
-                <span>Order</span>
+                <span className="sr-only">Sort by</span>
                 <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                  <option value="number">Number</option>
-                  <option value="rarity">Rarest first</option>
-                  <option value="low">Price, low to high</option>
-                  <option value="high">Price, high to low</option>
+                  <option value="low">Price: low to high</option>
+                  <option value="high">Price: high to low</option>
+                  <option value="rarity">Rarity: rarest first</option>
+                  <option value="number">Token ID</option>
                 </select>
               </label>
             </div>
+            <Sweep items={detail.items} />
             {items.length ? (
               <div className={s.grid}>
                 {items.map((i) => (
@@ -134,37 +171,43 @@ export function CollectionView({ detail, activity }: { detail: CollectionDetail;
                     currency={i.listing?.currency}
                     seller={i.listing?.seller}
                     auction={i.auction}
-                    note={i.listing ? undefined : "Not listed"}
                   />
                 ))}
               </div>
             ) : (
-              <p className={s.empty}>No piece matches those traits.</p>
+              <p className={s.empty}>No items match these filters.</p>
             )}
           </div>
         </div>
       )}
 
-      {tab === "activity" && <ActivityList rows={activity} empty="No trades in this collection yet." />}
+      {tab === "activity" && <ActivityList rows={activity} empty="No activity in this collection yet." />}
 
       {tab === "holders" && (
-        <ol className={s.holders}>
+        <div className={s.holders} role="table" aria-label="Holders">
+          <div className={s.holdHead} role="row">
+            <span>#</span>
+            <span>Owner</span>
+            <span>Owned</span>
+            <span>Share</span>
+          </div>
           {holders.map(([address, count], i) => (
-            <li key={address}>
-              <span className={s.pos}>{String(i + 1).padStart(2, "0")}</span>
-              <Link href={`/u/${address}`} className={s.who}>
+            <Link key={address} href={`/u/${address}`} className={s.holdRow} role="row">
+              <span className={s.pos}>{i + 1}</span>
+              <span className={s.who}>
                 <Avatar address={address} size={30} />
                 {short(address, 8, 6)}
-              </Link>
-              <span className={s.bar2}>
-                <i style={{ width: `${(count / detail.items.length) * 100}%` }} />
               </span>
-              <span className={s.n}>
-                {count} <small>{Math.round((count / detail.items.length) * 100)}%</small>
+              <span className={s.n}>{count}</span>
+              <span className={s.share}>
+                <i>
+                  <i style={{ width: `${(count / detail.items.length) * 100}%` }} />
+                </i>
+                {Math.round((count / detail.items.length) * 100)}%
               </span>
-            </li>
+            </Link>
           ))}
-        </ol>
+        </div>
       )}
     </section>
   );

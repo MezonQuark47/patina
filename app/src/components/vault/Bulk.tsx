@@ -69,7 +69,7 @@ function Tile({
       </span>
       <span className={s.label}>
         <b>{name}</b>
-        <small>{reason ?? piece.meta.collection ?? "Unnamed collection"}</small>
+        <small>{reason ?? piece.meta.collection ?? "Untitled collection"}</small>
         {extra}
       </span>
     </button>
@@ -172,7 +172,7 @@ export function HeldShelf({ pieces, usdMint, onChanged }: { pieces: Piece[]; usd
       key: p.address,
       prepare: () => listCall(thru, { address: p.address, mint: p.mint, name: pieceName(p) }, priceOf(p)!, currency, payout),
     }));
-    const done = await batch.run(steps, `List ${steps.length} pieces on Patina`);
+    const done = await batch.run(steps, `List ${steps.length} items on Patina`);
     if (done.length) {
       await forgetAfter(done, address);
       sel.drop(done);
@@ -195,7 +195,7 @@ export function HeldShelf({ pieces, usdMint, onChanged }: { pieces: Piece[]; usd
       <>
         <Toolbar
           verb="Select to list"
-          hint="List several pieces at once; your wallet approves the whole run."
+          hint="List several items at once. Your wallet approves them in one go."
           count={0}
           total={pieces.filter((p) => p.transferable).length}
           selecting={false}
@@ -206,7 +206,7 @@ export function HeldShelf({ pieces, usdMint, onChanged }: { pieces: Piece[]; usd
         />
         <div className={s.grid}>
           {pieces.map((p) => (
-            <PieceCard key={p.address} piece={p} note="Yours · list it" />
+            <PieceCard key={p.address} piece={p} note="Not listed" />
           ))}
         </div>
       </>
@@ -235,7 +235,7 @@ export function HeldShelf({ pieces, usdMint, onChanged }: { pieces: Piece[]; usd
             piece={p}
             on={sel.picked.has(p.address)}
             onToggle={() => !batch.busy && sel.toggle(p.address)}
-            reason={p.transferable ? undefined : "Minted without transfers"}
+            reason={p.transferable ? undefined : "Non-transferable"}
           />
         ))}
       </div>
@@ -275,7 +275,7 @@ export function HeldShelf({ pieces, usdMint, onChanged }: { pieces: Piece[]; usd
             </span>
             {needsUsd ? (
               <button className={s.go} onClick={openUsd} disabled={usdTx.busy}>
-                Open a THRUSD account first
+                Set up a THRUSD account first
               </button>
             ) : running ? (
               <button className={s.go} onClick={finish} disabled={batch.busy}>
@@ -326,7 +326,7 @@ export function HeldShelf({ pieces, usdMint, onChanged }: { pieces: Piece[]; usd
   );
 }
 
-/** "On the shelf": take several listings back in one run. */
+/** Listings: cancel several in one run. */
 export function ListedShelf({ listings, onChanged }: { listings: ListingView[]; onChanged: () => void }) {
   const { address } = useSession();
   const keys = useMemo(() => listings.map((l) => l.nft), [listings]);
@@ -344,7 +344,7 @@ export function ListedShelf({ listings, onChanged }: { listings: ListingView[]; 
       key: l.nft,
       prepare: async () => withdrawCall(address, { address: l.nft, mint: l.mint, name: pieceName(l.piece) }),
     }));
-    const done = await batch.run(steps, `Withdraw ${steps.length} listings on Patina`);
+    const done = await batch.run(steps, `Cancel ${steps.length} listings on Patina`);
     if (done.length) {
       await forgetAfter(done, address);
       sel.drop(done);
@@ -355,8 +355,8 @@ export function ListedShelf({ listings, onChanged }: { listings: ListingView[]; 
   return (
     <>
       <Toolbar
-        verb="Select to withdraw"
-        hint="Take several pieces off the shelf at once."
+        verb="Select to cancel"
+        hint="Cancel several listings at once."
         count={chosen.length}
         total={listings.length}
         selecting={sel.on}
@@ -389,16 +389,16 @@ export function ListedShelf({ listings, onChanged }: { listings: ListingView[]; 
         <div className={s.panel}>
           <div className={s.controls}>
             <span className={s.net}>
-              <span className={s.k}>Back to your wallet</span>
+              <span className={s.k}>Returns to your wallet</span>
               {running ? ran.length : chosen.length} piece{(running ? ran.length : chosen.length) === 1 ? "" : "s"}
             </span>
             {running ? (
               <button className={s.go} onClick={batch.reset} disabled={batch.busy}>
-                {batch.busy ? "Withdrawing" : "Done"}
+                {batch.busy ? "Cancelling" : "Done"}
               </button>
             ) : (
               <button className={s.go} data-tone="rust" onClick={withdrawAll}>
-                Withdraw {chosen.length}
+                Cancel {chosen.length} listings
               </button>
             )}
           </div>
@@ -411,7 +411,7 @@ export function ListedShelf({ listings, onChanged }: { listings: ListingView[]; 
                   </span>
                   <span className={s.rowName}>{pieceName(l.piece)}</span>
                   <span />
-                  <StepLabel state={batch.steps[l.nft]} done="Withdrawn" />
+                  <StepLabel state={batch.steps[l.nft]} done="Cancelled" />
                 </li>
               ))}
             </ol>

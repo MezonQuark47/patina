@@ -18,7 +18,7 @@ import s from "./TradePanel.module.css";
 export type TradeListing = { open: boolean; seller: string; payout: string; price: string; currency: Currency };
 export type TradePiece = { address: string; mint: string; owner: string; transferable: boolean; name: string; meta: PieceMeta };
 
-export function Status({ state, pending = "Settling on betanet" }: { state: TxState; pending?: string }) {
+export function Status({ state, pending = "Confirming on Thru" }: { state: TxState; pending?: string }) {
   if (state.stage === "idle") return null;
   const text =
     state.stage === "sign"
@@ -26,7 +26,7 @@ export function Status({ state, pending = "Settling on betanet" }: { state: TxSt
       : state.stage === "submit"
         ? pending
         : state.stage === "done"
-          ? "Done."
+          ? "Confirmed"
           : state.message;
   const sig = state.stage === "done" || state.stage === "error" ? state.signature : undefined;
   return (
@@ -35,7 +35,7 @@ export function Status({ state, pending = "Settling on betanet" }: { state: TxSt
       {text}
       {sig && (
         <a href={explorer.tx(sig)} target="_blank" rel="noreferrer">
-          transaction →
+          View transaction ↗
         </a>
       )}
     </p>
@@ -130,14 +130,14 @@ export function TradePanel({
   if (!config) {
     return (
       <div className={s.panel}>
-        <p className={s.note}>The market is not configured on this network yet.</p>
+        <p className={s.note}>Trading isn&apos;t available on this network yet.</p>
       </div>
     );
   }
 
   const priceBlock = open && listing && (
     <div className={s.price}>
-      <span className={s.k}>Asking</span>
+      <span className={s.k}>Current price</span>
       <span className={s.figure}>{fromRaw(BigInt(listing.price), listing.currency)}</span>
       <span className={s.unit}>{listing.currency}</span>
     </div>
@@ -170,15 +170,15 @@ export function TradePanel({
         </div>
         {parsed && (
           <p className={s.note}>
-            You receive {fromRaw(parsed - feeFor(parsed, config.feeBps) - feeFor(parsed, royalty?.bps ?? 0), currency, 9)} {currency} after
-            the {config.feeBps / 100}% market fee
-            {royalty?.bps ? ` and the ${royalty.bps / 100}% creator royalty` : ""}.
+            You&apos;ll receive {fromRaw(parsed - feeFor(parsed, config.feeBps) - feeFor(parsed, royalty?.bps ?? 0), currency, 9)} {currency}{" "}
+            after the {config.feeBps / 100}% marketplace fee
+            {royalty?.bps ? ` and ${royalty.bps / 100}% creator earnings` : ""}.
           </p>
         )}
         {inputError && <p className={s.warn}>{inputError}</p>}
         {needsUsd ? (
           <button className={s.cta} onClick={openUsdAccount} disabled={busy}>
-            Open a THRUSD account first
+            Set up a THRUSD account first
           </button>
         ) : (
           <button className={s.cta} onClick={action} disabled={busy || !parsed}>
@@ -211,7 +211,7 @@ export function TradePanel({
       <>
         {priceBlock}
         <button className={s.cta} onClick={() => signIn().catch(() => undefined)}>
-          Connect a wallet to {open ? "buy" : "continue"}
+          {open ? "Connect wallet to buy" : "Connect wallet"}
         </button>
         {cartButton}
       </>
@@ -220,10 +220,10 @@ export function TradePanel({
     body = (
       <>
         {priceBlock}
-        <p className={s.note}>This is your listing. Change the price, or take the piece back.</p>
-        {priceForm("Update price", reprice)}
+        <p className={s.note}>You listed this item. Edit the price or cancel the listing.</p>
+        {priceForm("Edit price", reprice)}
         <button className={s.ghost} onClick={withdraw} disabled={busy}>
-          Withdraw from the market
+          Cancel listing
         </button>
       </>
     );
@@ -234,15 +234,15 @@ export function TradePanel({
       <>
         {priceBlock}
         <p className={s.note}>
-          Sold by {short(listing.seller)}. Settles in one transaction; the piece arrives in your wallet when it lands.
+          Listed by {short(listing.seller)}. The NFT and your payment settle together in one transaction.
         </p>
         {usdPay && usd?.balance === null ? (
           <button className={s.cta} onClick={openUsdAccount} disabled={busy}>
-            Open a THRUSD account to pay
+            Set up a THRUSD account to pay
           </button>
         ) : (
           <button className={s.cta} onClick={buy} disabled={busy || Boolean(lacking)}>
-            {lacking ? "Not enough THRUSD" : `Buy for ${fromRaw(BigInt(listing.price), listing.currency)} ${listing.currency}`}
+            {lacking ? "Not enough THRUSD" : "Buy now"}
           </button>
         )}
         {cartButton}
@@ -265,16 +265,16 @@ export function TradePanel({
           auctionForm
         ) : (
           <>
-            <p className={s.note}>You own this piece. Set a price and it moves onto the shelf.</p>
+            <p className={s.note}>You own this item. Set a price to list it for sale.</p>
             {priceForm("List for sale", list)}
           </>
         )}
       </>
     ) : (
-      <p className={s.note}>This piece was minted without owner transfers, so it cannot be listed.</p>
+      <p className={s.note}>This item was minted as non-transferable, so it can&apos;t be listed.</p>
     );
   } else {
-    body = <p className={s.note}>Not for sale. Held by {short(piece.owner)}.</p>;
+    body = <p className={s.note}>Not listed for sale. Owned by {short(piece.owner)}.</p>;
   }
 
   return (

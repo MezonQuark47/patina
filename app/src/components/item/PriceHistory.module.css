@@ -28,18 +28,20 @@
 
 .ask {
   border-radius: 50%;
-  background: #c27b4e;
+  background: var(--text);
 }
 
 .sold {
   margin-left: 10px;
-  background: #41a98c;
+  background: var(--up);
   transform: rotate(45deg);
 }
 
 .switch {
   display: flex;
-  border: 1px solid var(--rule);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 
 .switch button {
@@ -81,7 +83,7 @@
 
 .line {
   fill: none;
-  stroke: #c27b4e;
+  stroke: var(--text);
   stroke-width: 2;
   stroke-linejoin: round;
 }
@@ -93,13 +95,13 @@
 }
 
 .askMark {
-  fill: #c27b4e;
+  fill: var(--text);
   stroke: var(--ink);
   stroke-width: 2;
 }
 
 .saleMark {
-  fill: #41a98c;
+  fill: var(--up);
   stroke: var(--ink);
   stroke-width: 2;
 }

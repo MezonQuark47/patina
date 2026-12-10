@@ -9,18 +9,18 @@ import { PieceCard } from "@/components/piece/PieceCard";
 import { useSession } from "@/wallet/useSession";
 import s from "./ProfileView.module.css";
 
-type Tab = "held" | "listed" | "collections" | "activity";
+type Tab = "collected" | "listed" | "created" | "activity";
 
 export function ProfileView({ address, profile }: { address: string; profile: Profile }) {
   const { address: me } = useSession();
   const selling = profile.auctions.filter((a) => a.seller === address);
-  const onShelf = profile.listed.length + selling.length;
-  const [tab, setTab] = useState<Tab>(profile.held.length || !onShelf ? "held" : "listed");
+  const listedCount = profile.listed.length + selling.length;
+  const [tab, setTab] = useState<Tab>(profile.held.length || !listedCount ? "collected" : "listed");
 
   const tabs: [Tab, string, number][] = [
-    ["held", "Holding", profile.held.length],
-    ["listed", "On the shelf", onShelf],
-    ["collections", "Collections", profile.collections.length],
+    ["collected", "Collected", profile.held.length],
+    ["listed", "Listed", listedCount],
+    ["created", "Created", profile.collections.length],
     ["activity", "Activity", profile.activity.length],
   ];
 
@@ -28,31 +28,31 @@ export function ProfileView({ address, profile }: { address: string; profile: Pr
     <section className={s.view}>
       {me === address && (
         <p className={s.you}>
-          This is your public page. Balances and selling tools live in <Link href="/vault">your vault →</Link>
+          This is your public profile. Manage listings, offers and balances in <Link href="/vault">My account</Link>.
         </p>
       )}
 
       <div className={s.tabs} role="tablist">
         {tabs.map(([key, label, n]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-            {label} <sup>{n}</sup>
+            {label} <span>{n}</span>
           </button>
         ))}
       </div>
 
-      {tab === "held" &&
+      {tab === "collected" &&
         (profile.held.length ? (
           <div className={s.grid}>
             {profile.held.map((p) => (
-              <PieceCard key={p.address} piece={p} note="Not listed" />
+              <PieceCard key={p.address} piece={p} />
             ))}
           </div>
         ) : (
-          <p className={s.empty}>Not holding anything right now.</p>
+          <p className={s.empty}>No items collected yet.</p>
         ))}
 
       {tab === "listed" &&
-        (onShelf ? (
+        (listedCount ? (
           <div className={s.grid}>
             {selling.map((a) => (
               <PieceCard key={a.address} piece={a.piece} auction={{ bid: a.bid, reserve: a.reserve, currency: a.currency, endsAt: a.endsAt }} />
@@ -62,26 +62,28 @@ export function ProfileView({ address, profile }: { address: string; profile: Pr
             ))}
           </div>
         ) : (
-          <p className={s.empty}>Nothing on the shelf.</p>
+          <p className={s.empty}>No active listings.</p>
         ))}
 
-      {tab === "collections" &&
+      {tab === "created" &&
         (profile.collections.length ? (
           <ul className={s.colls}>
             {profile.collections.map((c) => (
               <li key={c.address}>
                 <Link href={`/collection/${c.address}`}>
-                  <span>{c.name ?? "Unnamed collection"}</span>
-                  <small>{c.supply} cast →</small>
+                  <b>{c.name ?? "Untitled collection"}</b>
+                  <span>
+                    {c.supply} items · creator earnings {c.royaltyBps / 100}%
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className={s.empty}>Has not opened a collection.</p>
+          <p className={s.empty}>No collections created yet.</p>
         ))}
 
-      {tab === "activity" && <ActivityList rows={profile.activity} empty="No trades yet." />}
+      {tab === "activity" && <ActivityList rows={profile.activity} empty="No activity yet." />}
     </section>
   );
 }

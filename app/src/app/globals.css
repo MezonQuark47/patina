@@ -1,30 +1,50 @@
 :root {
-  --ink: #120f0c;
-  --ink-2: #1a1511;
-  --ink-3: #251e18;
-  --ink-4: #33291f;
-  --bone: #ece4d4;
-  --bone-2: #d9cfbc;
-  --bone-dim: #a99e8a;
-  --bone-faint: #6f6556;
-  --copper: #c27b4e;
-  --copper-hot: #e8a476;
-  --copper-deep: #7a4428;
-  --verdigris: #74b3a0;
-  --verdigris-deep: #2c6a5e;
-  --verdigris-ink: #163a33;
-  --rust: #a4492e;
+  /* Vitrine: pearl paper, ink, hairlines. The work supplies the colour. */
+  --paper: #ecebe7;
+  --paper-2: #f6f5f2;
+  --paper-3: #e2e0db;
+  --paper-4: #d5d3cd;
+  --glass: rgba(246, 245, 242, 0.74);
+  --text: #101113;
+  --text-2: #4a4b50;
+  --text-3: #86857f;
+  --line: rgba(16, 17, 19, 0.1);
+  --line-2: rgba(16, 17, 19, 0.2);
+  --up: #1d7a4c;
+  --down: #b3261e;
+  --live: #d4461f;
+  --offer: #2f56c9;
+  --radius: 16px;
+  --radius-s: 10px;
+  --shadow: 0 1px 2px rgba(16, 17, 19, 0.04), 0 12px 32px -18px rgba(16, 17, 19, 0.28);
 
-  --rule: rgba(236, 228, 212, 0.13);
-  --rule-strong: rgba(236, 228, 212, 0.28);
-  --rule-ink: rgba(18, 15, 12, 0.16);
+  /* Earlier modules were written against these names; they now follow the light theme. */
+  --ink: var(--paper);
+  --ink-2: var(--paper-2);
+  --ink-3: var(--paper-3);
+  --ink-4: var(--paper-4);
+  --bone: var(--text);
+  --bone-2: #2a2b2f;
+  --bone-dim: var(--text-2);
+  --bone-faint: var(--text-3);
+  --copper: var(--text);
+  --copper-hot: #2f3035;
+  --copper-deep: #000000;
+  --verdigris: var(--up);
+  --verdigris-deep: #145c38;
+  --verdigris-ink: #e2efe7;
+  --rust: var(--down);
+  --rule: var(--line);
+  --rule-strong: var(--line-2);
+  --rule-ink: var(--line);
+  --font-caslon: var(--font-text);
 
-  --gutter: clamp(20px, 3.2vw, 56px);
-  --max: 1480px;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --gutter: clamp(16px, 2.4vw, 40px);
+  --max: 1640px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 *,
@@ -49,26 +69,14 @@ html.lenis body {
 
 body {
   margin: 0;
-  background: var(--ink);
-  color: var(--bone);
-  font-family: var(--font-text), ui-sans-serif, sans-serif;
-  font-size: 16px;
-  line-height: 1.55;
-  font-feature-settings: "ss01", "kern";
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--font-text), "Helvetica Neue", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-}
-
-/* Film grain over everything; cheap and static. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: -50%;
-  z-index: 100;
-  pointer-events: none;
-  opacity: 0.06;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 a {
@@ -100,40 +108,40 @@ svg {
 }
 
 ::selection {
-  background: var(--copper);
-  color: var(--ink);
+  background: var(--text);
+  color: var(--paper);
 }
 
 :focus-visible {
-  outline: 1px solid var(--copper-hot);
-  outline-offset: 3px;
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
 .display {
-  font-family: var(--font-display), "Times New Roman", serif;
+  font-family: var(--font-display), "Helvetica Neue", sans-serif;
   font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 0.92;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
 }
 
 .serif-italic {
-  font-family: var(--font-caslon), "Times New Roman", serif;
-  font-style: italic;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display), "Helvetica Neue", sans-serif;
+  font-style: normal;
+  color: var(--text-2);
 }
 
 .mono {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.8125rem;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
 }
 
 .eyebrow {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.6875rem;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--bone-dim);
+  color: var(--text-3);
 }
 
 .wrap {

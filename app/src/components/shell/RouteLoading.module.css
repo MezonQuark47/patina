@@ -1,7 +1,9 @@
 .wrap {
   position: relative;
   min-height: 100vh;
-  padding: 120px var(--gutter) 0;
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 36px var(--gutter) 0;
 }
 
 .bar {
@@ -10,7 +12,7 @@
   left: 0;
   right: 0;
   z-index: 49;
-  height: 1px;
+  height: 2px;
   overflow: hidden;
 }
 
@@ -19,7 +21,7 @@
   position: absolute;
   inset: 0;
   width: 38%;
-  background: linear-gradient(90deg, rgba(194, 123, 78, 0), var(--copper-hot), rgba(194, 123, 78, 0));
+  background: linear-gradient(90deg, rgba(16, 17, 19, 0), var(--text), rgba(16, 17, 19, 0));
   animation: sweep 1.15s var(--ease-in-out) infinite;
 }
 
@@ -37,11 +39,9 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--bone-faint);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-3);
   opacity: 0;
   animation: show 0.4s ease 0.25s forwards;
 }
@@ -50,22 +50,23 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--copper);
+  background: var(--text);
   animation: breathe 1s ease-in-out infinite;
 }
 
 .ghost {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 26px;
-  margin-top: 40px;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+  margin-top: 28px;
   opacity: 0;
   animation: show 0.6s ease 0.4s forwards;
 }
 
 .ghost span {
-  aspect-ratio: 4 / 5;
-  background: linear-gradient(110deg, var(--ink-2) 30%, var(--ink-3) 50%, var(--ink-2) 70%) 0 0 / 300% 100%;
+  aspect-ratio: 0.78;
+  border-radius: var(--radius);
+  background: linear-gradient(110deg, var(--paper-2) 30%, var(--paper-3) 50%, var(--paper-2) 70%) 0 0 / 300% 100%;
   animation: shimmer 1.6s linear infinite;
 }
 

@@ -103,7 +103,7 @@ export function Bell() {
         className={s.bell}
         onClick={toggle}
         aria-expanded={open}
-        aria-label={unread ? `Notices, ${unread} new` : "Notices"}
+        aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
         data-unread={unread > 0}
       >
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
@@ -114,9 +114,9 @@ export function Bell() {
       </button>
 
       {open && (
-        <div className={s.panel} role="dialog" aria-label="Notices">
+        <div className={s.panel} role="dialog" aria-label="Notifications">
           <header className={s.head}>
-            <span className={s.title}>Notices</span>
+            <span className={s.title}>Notifications</span>
             <span className={s.status} data-status={status}>
               {status === "live" ? "Live" : status === "connecting" ? "Connecting" : "Reconnecting"}
             </span>
@@ -138,8 +138,8 @@ export function Bell() {
             </ol>
           ) : (
             <p className={s.empty}>
-              Nothing yet. Sales, bids and offers on your pieces, and news on pieces you watch, land here while Patina is
-              open in a tab.
+              No notifications yet. Sales, bids and offers on your items, and updates on items in your watchlist, show up
+              here while Patina is open.
             </p>
           )}
 
@@ -151,7 +151,7 @@ export function Bell() {
             ) : alerts === "unsupported" ? (
               <span>This browser has no desktop alerts.</span>
             ) : (
-              <button onClick={enableAlerts}>Turn on desktop alerts</button>
+              <button onClick={enableAlerts}>Turn on desktop notifications</button>
             )}
           </footer>
         </div>

@@ -61,7 +61,7 @@ export function Sweep({ items }: { items: CollectionItem[] }) {
 
   return (
     <div className={s.sweep}>
-      <span className={s.k}>Sweep the floor</span>
+      <span className={s.k}>Sweep</span>
       {options.length > 1 && (
         <div className={s.segment} role="radiogroup" aria-label="Currency">
           {options.map((c) => (
@@ -80,7 +80,7 @@ export function Sweep({ items }: { items: CollectionItem[] }) {
           value={Math.max(1, count)}
           onChange={(e) => setWanted(Number(e.target.value))}
           disabled={max < 2}
-          aria-label="How many pieces"
+          aria-label="How many items"
           style={{ "--fill": `${max > 1 ? ((count - 1) / (max - 1)) * 100 : 100}%` } as React.CSSProperties}
         />
         <span className={s.of}>of {shelf.length} listed</span>

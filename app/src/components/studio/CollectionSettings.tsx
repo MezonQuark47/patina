@@ -46,7 +46,7 @@ export function CollectionSettings({
       readWrite: [profile],
       readOnly: [config, collection.address, usd.address],
       stateUnits: exists ? 0 : 1,
-      label: `Set ${bps / 100}% royalty on ${name.trim() || "collection"}`,
+      label: `Set ${bps / 100}% creator earnings on ${name.trim() || "collection"}`,
       build: async (at) =>
         setCollectionIx(at, {
           config,
@@ -69,19 +69,19 @@ export function CollectionSettings({
 
   return (
     <div className={s.settings}>
-      <p className={s.k}>Royalty and name</p>
+      <p className={s.k}>Collection details</p>
       <label className={s.field}>
-        <span className={s.k}>Name on-chain</span>
+        <span className={s.k}>Collection name</span>
         <input value={name} maxLength={48} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className={s.field}>
         <span className={s.k}>
-          Creator royalty <b className={s.bps}>{(bps / 100).toFixed(1)}%</b>
+          Creator earnings <b className={s.bps}>{(bps / 100).toFixed(1)}%</b>
         </span>
         <input type="range" min={0} max={1000} step={50} value={bps} onChange={(e) => setBps(Number(e.target.value))} className={s.range} />
       </label>
       <p className={s.muted}>
-        Paid to you on every resale, in the currency of the sale. Patina enforces it; a buyer cannot route around it.
+        Paid to you on every secondary sale, in the sale&apos;s currency. Creator earnings are enforced on chain.
       </p>
       {tooLong && (
         <p className={s.status} data-stage="error">
@@ -90,7 +90,7 @@ export function CollectionSettings({
       )}
       {needsUsd ? (
         <button className={s.save} onClick={openUsd} disabled={busy}>
-          Open a THRUSD account for royalties
+          Set up a THRUSD account for earnings
         </button>
       ) : (
         <button className={s.save} onClick={save} disabled={busy || tooLong || !usd}>
@@ -102,9 +102,9 @@ export function CollectionSettings({
           {state.stage === "sign"
             ? "Confirm in your wallet"
             : state.stage === "submit"
-              ? "Writing to betanet"
+              ? "Confirming on Thru"
               : state.stage === "done"
-                ? "Saved."
+                ? "Saved"
                 : state.message}
         </p>
       )}

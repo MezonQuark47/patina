@@ -47,7 +47,7 @@ export function GiftPanel({ piece }: { piece: { address: string; mint: string; o
   if (!open) {
     return (
       <button className={s.toggle} onClick={() => setOpen(true)}>
-        Send as a gift →
+        Transfer this item
       </button>
     );
   }
@@ -55,7 +55,7 @@ export function GiftPanel({ piece }: { piece: { address: string; mint: string; o
   return (
     <div className={s.panel}>
       <label className={s.field}>
-        <span>Recipient</span>
+        <span>Recipient address</span>
         <input
           value={to}
           onChange={(e) => {
@@ -72,13 +72,13 @@ export function GiftPanel({ piece }: { piece: { address: string; mint: string; o
       {armed && !problem ? (
         <div className={s.confirm}>
           <p>
-            {piece.name} leaves your wallet for {short(target, 6, 6)}. Transfers cannot be reversed.
+            {piece.name} will be sent to {short(target, 6, 6)}. Transfers can&apos;t be reversed.
           </p>
           <button className={s.go} onClick={send} disabled={busy}>
-            Yes, send it
+            Confirm transfer
           </button>
           <button className={s.cancel} onClick={() => setArmed(false)} disabled={busy}>
-            Keep it
+            Cancel
           </button>
         </div>
       ) : (
@@ -91,13 +91,13 @@ export function GiftPanel({ piece }: { piece: { address: string; mint: string; o
           {state.stage === "sign"
             ? "Confirm in your wallet"
             : state.stage === "submit"
-              ? "Sending on betanet"
+              ? "Confirming on Thru"
               : state.stage === "done"
-                ? "Sent."
+                ? "Transferred"
                 : state.message}
           {state.stage === "done" && state.signature && (
             <a href={explorer.tx(state.signature)} target="_blank" rel="noreferrer">
-              transaction →
+              View transaction ↗
             </a>
           )}
         </p>

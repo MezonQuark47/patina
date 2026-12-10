@@ -49,7 +49,7 @@ export function PriceHistory({ marks }: { marks: Mark[] }) {
   }, []);
 
   if (!currency || !points.length) {
-    return <p className={s.none}>No price has been set for this piece yet.</p>;
+    return <p className={s.none}>No price history for this item yet.</p>;
   }
 
   if (points.length === 1) {

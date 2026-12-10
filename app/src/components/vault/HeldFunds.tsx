@@ -45,7 +45,7 @@ export function HeldFunds({ refresh }: { refresh: number }) {
       <button className={s.small} onClick={withdraw} disabled={busy}>
         Withdraw it →
       </button>
-      <Status state={state} pending="Writing to betanet" />
+      <Status state={state} pending="Confirming on Thru" />
     </div>
   );
 }

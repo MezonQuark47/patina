@@ -7,39 +7,38 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--rule);
-  font-family: var(--font-mono), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--bone-dim);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
   transition:
-    border-color 0.25s,
-    color 0.25s;
+    border-color 0.2s,
+    color 0.2s;
 }
 
 .btn:hover {
-  border-color: var(--rule-strong);
-  color: var(--bone);
+  border-color: var(--line-2);
+  color: var(--text);
 }
 
 .btn svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.2;
+  stroke-width: 1.3;
   stroke-linejoin: round;
 }
 
 .btn[data-on="true"] {
-  border-color: rgba(194, 123, 78, 0.6);
-  color: var(--copper-hot);
+  border-color: var(--text);
+  color: var(--text);
 }
 
 .btn[data-on="true"] svg {
-  fill: var(--copper);
-  stroke: var(--copper);
+  fill: var(--text);
 }

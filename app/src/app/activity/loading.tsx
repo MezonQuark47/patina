@@ -1,5 +1,5 @@
 import { RouteLoading } from "@/components/shell/RouteLoading";
 
 export default function Loading() {
-  return <RouteLoading label="Reading the ledger" />;
+  return <RouteLoading label="Loading activity" />;
 }

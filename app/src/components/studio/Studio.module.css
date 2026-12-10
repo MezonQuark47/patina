@@ -15,7 +15,7 @@
 .gate p {
   margin: 0;
   max-width: 34ch;
-  font-family: var(--font-caslon), serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 30px;
   line-height: 1.2;
 }
@@ -40,7 +40,7 @@
 
 .h2 {
   margin: 0;
-  font-family: var(--font-display), serif;
+  font-family: var(--font-display), sans-serif;
   font-weight: 400;
   font-size: 34px;
   letter-spacing: -0.02em;
@@ -67,8 +67,7 @@
 }
 
 .list button span {
-  font-family: var(--font-caslon), serif;
-  font-style: italic;
+  font-family: var(--font-display), sans-serif;
   font-size: 19px;
 }
 
@@ -143,7 +142,7 @@
   aspect-ratio: 4 / 5;
   object-fit: cover;
   cursor: crosshair;
-  box-shadow: 0 0 0 1px rgba(236, 228, 212, 0.12);
+  box-shadow: 0 0 0 1px rgba(16, 17, 19, 0.12);
 }
 
 .blank {
@@ -152,7 +151,7 @@
   color: var(--bone-faint);
   font-family: var(--font-mono), monospace;
   font-size: 12px;
-  background: repeating-linear-gradient(135deg, transparent 0 12px, rgba(236, 228, 212, 0.03) 12px 13px);
+  background: repeating-linear-gradient(135deg, transparent 0 12px, rgba(16, 17, 19, 0.03) 12px 13px);
 }
 
 .hint {
@@ -260,7 +259,7 @@
 }
 
 .cast:hover:not(:disabled) {
-  background: #f6d9c1;
+  background: #2c2d31;
 }
 
 .status {
@@ -273,7 +272,7 @@
 }
 
 .status[data-stage="error"] {
-  color: #f0b195;
+  color: var(--down);
 }
 
 .status[data-stage="done"] {
@@ -301,7 +300,7 @@
 }
 
 .bps {
-  font-family: var(--font-display), serif;
+  font-family: var(--font-display), sans-serif;
   font-weight: 400;
   font-size: 18px;
   letter-spacing: 0;

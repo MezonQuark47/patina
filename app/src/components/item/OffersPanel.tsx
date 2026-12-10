@@ -27,7 +27,7 @@ const EXPIRY = [
   { label: "3 days", days: 3 },
   { label: "7 days", days: 7 },
   { label: "30 days", days: 30 },
-  { label: "Until withdrawn", days: 0 },
+  { label: "No expiry", days: 0 },
 ];
 
 export function OffersPanel({
@@ -82,7 +82,7 @@ export function OffersPanel({
   };
 
   if (!config || !vault) {
-    return <p className={s.note}>Offers open once the market vault is set up on this network.</p>;
+    return <p className={s.note}>Offers aren&apos;t available on this network yet.</p>;
   }
 
   const escrowFor = (c: Currency) => (c === "THRU" ? vault.address : vault.usdAccount);
@@ -136,7 +136,7 @@ export function OffersPanel({
         program: PROGRAM.market,
         readWrite: [o.address, vault.address, escrow, refund],
         readOnly: [configAddr, PROGRAM.token],
-        label: `Withdraw your offer on ${quoted(piece.name)}`,
+        label: `Cancel your offer on ${quoted(piece.name)}`,
         build: (at) => cancelOfferIx(at, { config: configAddr, offer: o.address, vault: vault.address, escrow, refund }),
       }),
     );
@@ -210,16 +210,16 @@ export function OffersPanel({
                 </span>
                 {own ? (
                   <button className={s.small} onClick={() => withdraw(o)} disabled={busy || (o.currency === "THRUSD" && !usd)}>
-                    Withdraw
+                    Cancel
                   </button>
                 ) : isHolder ? (
                   o.currency === "THRUSD" && needsUsdAccount ? (
                     <button className={s.small} onClick={openUsd} disabled={busy}>
-                      Open THRUSD account
+                      Set up THRUSD
                     </button>
                   ) : confirming ? (
                     <button className={`${s.small} ${s.go}`} onClick={() => accept(o)} disabled={busy}>
-                      Sell for {fromRaw(netFor(o), o.currency)}
+                      Confirm · {fromRaw(netFor(o), o.currency)}
                     </button>
                   ) : (
                     <button className={s.small} onClick={() => setArmed(o.address)} disabled={busy}>
@@ -238,14 +238,14 @@ export function OffersPanel({
       )}
       {armed && isHolder && (
         <p className={s.note}>
-          Selling sends the piece to the buyer and pays you from the vault, after the {config.feeBps / 100}% market fee
-          {royalty?.bps ? ` and ${royalty.bps / 100}% creator royalty` : ""}. Press again to confirm.
+          Accepting transfers the item to the buyer and pays you from escrow, after the {config.feeBps / 100}% marketplace fee
+          {royalty?.bps ? ` and ${royalty.bps / 100}% creator earnings` : ""}. Select confirm to complete the sale.
         </p>
       )}
 
       {!address ? (
         <button className={s.ghost} onClick={() => signIn().catch(() => undefined)}>
-          Connect to make an offer
+          Connect wallet to make an offer
         </button>
       ) : !isHolder && !mine ? (
         <div className={s.form}>
@@ -261,7 +261,7 @@ export function OffersPanel({
               className={s.input}
               inputMode="decimal"
               value={amount}
-              placeholder="Your offer"
+              placeholder="Offer amount"
               onChange={(e) => {
                 setAmount(e.target.value);
                 if (state.stage === "error") reset();
@@ -277,11 +277,11 @@ export function OffersPanel({
             </select>
           </div>
           <p className={s.note}>
-            Your {currency} waits in the market vault until the owner accepts or you take it back. Nothing is charged twice.
+            Your {currency} is held in escrow until the owner accepts or you cancel. You&apos;re only charged once.
           </p>
           {currency === "THRUSD" && needsUsdAccount ? (
             <button className={s.cta} onClick={openUsd} disabled={busy}>
-              Open a THRUSD account first
+              Set up a THRUSD account first
             </button>
           ) : (
             <button
@@ -295,7 +295,7 @@ export function OffersPanel({
         </div>
       ) : null}
 
-      <Status state={state} pending="Writing to betanet" />
+      <Status state={state} pending="Confirming on Thru" />
     </div>
   );
 }

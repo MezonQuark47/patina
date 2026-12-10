@@ -15,8 +15,9 @@ import { TraitGrid } from "@/components/item/TraitGrid";
 import { Artwork } from "@/components/piece/Artwork";
 import { PieceCard, pieceName } from "@/components/piece/PieceCard";
 import { Ago } from "@/components/shell/Ago";
+import { Avatar } from "@/components/shell/Avatar";
 import { Colophon } from "@/components/shell/Colophon";
-import { accession, short, slot } from "@/lib/format";
+import { short, slot } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
 import { LiveRefresh } from "@/live/LiveRefresh";
 import s from "./item.module.css";
@@ -26,21 +27,21 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(props: PageProps<"/item/[nft]">): Promise<Metadata> {
   const { nft } = await props.params;
   const detail = isAddress(nft) ? await getPiece(nft).catch(() => null) : null;
-  return { title: detail ? pieceName(detail.piece) : "Piece" };
+  return { title: detail ? pieceName(detail.piece) : "Item" };
 }
 
-const VERB: Record<Mark["kind"], string> = {
-  minted: "Cast",
-  listed: "Offered",
-  repriced: "Repriced",
-  withdrawn: "Withdrawn",
-  sold: "Sold",
-  offered: "Offer made",
-  unoffered: "Offer pulled",
-  auctioned: "Auction opened",
+const EVENT: Record<Mark["kind"], string> = {
+  minted: "Mint",
+  listed: "List",
+  repriced: "Price change",
+  withdrawn: "Delist",
+  sold: "Sale",
+  offered: "Offer",
+  unoffered: "Offer cancelled",
+  auctioned: "Auction",
   bid: "Bid",
-  unsold: "Auction closed unsold",
-  moved: "Moved",
+  unsold: "Auction ended",
+  moved: "Transfer",
 };
 
 export default async function ItemPage(props: PageProps<"/item/[nft]">) {
@@ -59,6 +60,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
   const name = pieceName(piece);
   const open = listing?.open ?? false;
   const seller = auction?.seller ?? (open ? listing!.seller : null);
+  const owner = seller ?? piece.owner;
   const pieceRef = { address: piece.address, mint: piece.mint, name };
   const bids = auction
     ? marks
@@ -73,198 +75,227 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
     ? { feeBps: config.feeBps, treasury: config.treasury, treasuryUsd: config.treasuryUsd, usdMint: config.usdMint }
     : null;
   const royalty = profile ? { bps: profile.royaltyBps, creator: profile.creator, creatorUsd: profile.creatorUsd } : null;
+  const lastSale = listing && BigInt(listing.sales) > 0n ? `${fromRaw(BigInt(listing.lastPrice), listing.lastCurrency)} ${listing.lastCurrency}` : null;
+  const bestOffer = offers[0] ? `${fromRaw(BigInt(offers[0].price), offers[0].currency)} ${offers[0].currency}` : null;
+  const collectionName = collection?.name ?? piece.meta.collection ?? "Untitled collection";
 
   return (
     <>
       <LiveRefresh nft={piece.address} />
-      <main className={s.item}>
-        <div className={s.gallery}>
-          <figure className={s.frame}>
-            <Artwork meta={piece.meta} address={piece.address} alt={name} size={1100} />
-          </figure>
-          <figcaption className={s.caption}>
-            <span>{accession(piece.mint, piece.id)}</span>
-            <span>{piece.meta.image ? "Image" : "Generative plate, rendered from its seed"}</span>
-          </figcaption>
-        </div>
+      <main className={s.page}>
+        <div className={s.item}>
+          <div className={s.left}>
+            <figure className={s.media}>
+              <div className={s.mediaBar}>
+                <span className={s.chain}>
+                  <i aria-hidden /> Thru
+                </span>
+                <ShareBar address={piece.address} name={name} />
+              </div>
+              <div className={s.art}>
+                <Artwork meta={piece.meta} address={piece.address} alt={name} size={1100} />
+              </div>
+            </figure>
 
-        <article className={s.text}>
-          <p className={s.kicker}>
-            <Link href="/market">Market</Link>
-            <span>/</span>
-            <Link href={`/collection/${piece.mint}`}>{piece.meta.collection ?? "Unnamed collection"}</Link>
-            <span>/</span>
-            No. {piece.id}
-          </p>
-          <h1 className={s.name}>{name}</h1>
-          <div className={s.under}>
-            {rank && (
-              <span className={s.rank}>
-                Rank {rank.position} <small>of {rank.of}</small>
-              </span>
-            )}
-            <ShareBar address={piece.address} name={name} />
-          </div>
-          {piece.meta.description && <p className={s.desc}>{piece.meta.description}</p>}
-
-          <dl className={s.people}>
-            <div>
-              <dt>{seller ? "Seller" : "Owner"}</dt>
-              <dd>
-                <Link href={`/u/${seller ?? piece.owner}`}>{short(seller ?? piece.owner, 6, 6)}</Link>
-              </dd>
-            </div>
-            <div>
-              <dt>Last sale</dt>
-              <dd>
-                {listing && BigInt(listing.sales) > 0n
-                  ? `${fromRaw(BigInt(listing.lastPrice), listing.lastCurrency)} ${listing.lastCurrency}`
-                  : "Never sold"}
-              </dd>
-            </div>
-            <div>
-              <dt>Best offer</dt>
-              <dd>{offers[0] ? `${fromRaw(BigInt(offers[0].price), offers[0].currency)} ${offers[0].currency}` : "None yet"}</dd>
-            </div>
-          </dl>
-
-          {auction ? (
-            <AuctionPanel piece={pieceRef} auction={auction} config={tradeConfig} royalty={royalty} vault={vault} history={bids} />
-          ) : (
-            <TradePanel
-              piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name, meta: piece.meta }}
-              listing={tradeListing}
-              config={tradeConfig}
-              royalty={royalty}
-              auctionForm={
-                tradeConfig && vault ? <StartAuction piece={pieceRef} config={tradeConfig} royalty={royalty} clock={clock} /> : undefined
-              }
-            />
-          )}
-
-          <section className={s.block}>
-            <h2 className={s.h2}>
-              Offers {offers.length > 0 && <sup className={s.count}>{offers.length}</sup>}
-            </h2>
-            {auction ? (
-              <p className={s.muted}>Offers open again once the auction closes. Any already made stay in the vault until withdrawn.</p>
-            ) : (
-              <OffersPanel
-                piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, name }}
-                listing={tradeListing}
-                offers={offers}
-                config={tradeConfig}
-                royalty={royalty}
-                vault={vault}
-                clock={clock}
-              />
-            )}
-          </section>
-
-          <GiftPanel piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name }} />
-
-          {traits.length > 0 && (
-            <section className={s.block}>
-              <h2 className={s.h2}>Traits</h2>
-              <TraitGrid traits={traits} collection={piece.mint} />
+            <section className={s.card}>
+              <h2 className={s.h2}>Description</h2>
+              {collection && (
+                <p className={s.byline}>
+                  By{" "}
+                  <Link href={`/u/${collection.authority}`}>
+                    <Avatar address={collection.authority} size={18} /> {short(collection.authority)}
+                  </Link>
+                </p>
+              )}
+              <p className={s.desc}>{piece.meta.description ?? "The creator hasn't added a description."}</p>
             </section>
-          )}
 
-          <section className={s.block}>
-            <h2 className={s.h2}>Price history</h2>
-            <PriceHistory marks={marks} />
-          </section>
-
-          <section className={s.block}>
-            <h2 className={s.h2}>Provenance</h2>
-            {marks.length ? (
-              <ol className={s.marks}>
-                {[...marks].reverse().map((m) => (
-                  <li key={`${m.signature}-${m.kind}`}>
-                    <span className={s.verb} data-kind={m.kind}>
-                      {VERB[m.kind]}
-                    </span>
-                    {m.actor ? (
-                      <Link href={`/u/${m.actor}`} className={s.who}>
-                        {short(m.actor)}
-                      </Link>
-                    ) : (
-                      <span className={s.who}>—</span>
-                    )}
-                    <span className={s.amt}>{m.price && m.currency ? `${fromRaw(BigInt(m.price), m.currency)} ${m.currency}` : ""}</span>
-                    <a className={s.slot} href={explorer.tx(m.signature)} target="_blank" rel="noreferrer">
-                      <Ago at={m.at} fallback={`slot ${slot(m.slot)}`} />
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className={s.muted}>No history found yet.</p>
+            {traits.length > 0 && (
+              <section className={s.card}>
+                <h2 className={s.h2}>
+                  Traits <span className={s.count}>{traits.length}</span>
+                </h2>
+                <TraitGrid traits={traits} collection={piece.mint} />
+              </section>
             )}
-          </section>
 
-          <section className={s.block}>
-            <h2 className={s.h2}>Record</h2>
-            <dl className={s.record}>
+            <section className={s.card}>
+              <h2 className={s.h2}>Details</h2>
+              <dl className={s.details}>
+                <div>
+                  <dt>Contract address</dt>
+                  <dd>
+                    <a href={explorer.address(piece.mint)} target="_blank" rel="noreferrer">
+                      {short(piece.mint, 6, 4)} ↗
+                    </a>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Token ID</dt>
+                  <dd>{piece.id}</dd>
+                </div>
+                <div>
+                  <dt>Token account</dt>
+                  <dd>
+                    <a href={explorer.address(piece.address)} target="_blank" rel="noreferrer">
+                      {short(piece.address, 6, 4)} ↗
+                    </a>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Token standard</dt>
+                  <dd>Thru NFT</dd>
+                </div>
+                <div>
+                  <dt>Chain</dt>
+                  <dd>Thru (betanet)</dd>
+                </div>
+                <div>
+                  <dt>Creator earnings</dt>
+                  <dd>{profile?.royaltyBps ? `${profile.royaltyBps / 100}%` : "0%"}</dd>
+                </div>
+                <div>
+                  <dt>Transfers</dt>
+                  <dd>{piece.transferable ? "Allowed" : "Locked by the collection"}</dd>
+                </div>
+                <div>
+                  <dt>Metadata</dt>
+                  <dd className={s.uri}>{piece.uri || "On chain"}</dd>
+                </div>
+              </dl>
+              {collection && (
+                <p className={s.fine}>
+                  The collection authority ({short(collection.authority)}) can move, burn or update any item it minted, including
+                  listed ones.
+                </p>
+              )}
+            </section>
+          </div>
+
+          <div className={s.right}>
+            <Link href={`/collection/${piece.mint}`} className={s.coll}>
+              {collectionName}
+            </Link>
+            <h1 className={s.name}>{name}</h1>
+            <div className={s.owner}>
+              <span>
+                {seller ? "Listed by" : "Owned by"}{" "}
+                <Link href={`/u/${owner}`}>
+                  <Avatar address={owner} size={20} /> {short(owner)}
+                </Link>
+              </span>
+              {rank && (
+                <span className={s.rank}>
+                  Rarity #{rank.position} <small>of {rank.of}</small>
+                </span>
+              )}
+            </div>
+
+            <dl className={s.facts}>
               <div>
-                <dt>Piece account</dt>
-                <dd>
-                  <a href={explorer.address(piece.address)} target="_blank" rel="noreferrer">
-                    {short(piece.address, 10, 8)}
-                  </a>
-                </dd>
+                <dt>Last sale</dt>
+                <dd>{lastSale ?? "—"}</dd>
               </div>
               <div>
-                <dt>Collection</dt>
-                <dd>
-                  <a href={explorer.address(piece.mint)} target="_blank" rel="noreferrer">
-                    {short(piece.mint, 10, 8)}
-                  </a>
-                  {collection && <span className={s.muted}> · {collection.supply} minted</span>}
-                </dd>
+                <dt>Best offer</dt>
+                <dd>{bestOffer ?? "—"}</dd>
               </div>
               <div>
-                <dt>Creator royalty</dt>
-                <dd>{profile?.royaltyBps ? `${profile.royaltyBps / 100}% on every resale` : "None set"}</dd>
-              </div>
-              <div>
-                <dt>Collection authority</dt>
-                <dd>
-                  {collection ? (
-                    <>
-                      <Link href={`/u/${collection.authority}`}>{short(collection.authority, 6, 6)}</Link>
-                      <span className={s.muted}> · can move, burn or rewrite any piece it issued, even one on sale</span>
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Owner transfers</dt>
-                <dd>{piece.transferable ? "Allowed" : "Locked by the collection"}</dd>
-              </div>
-              <div>
-                <dt>Metadata</dt>
-                <dd className={s.uri}>{piece.uri || "—"}</dd>
+                <dt>Offers</dt>
+                <dd>{offers.length}</dd>
               </div>
             </dl>
-          </section>
-        </article>
-      </main>
-      {related.length > 0 && (
-        <section className={s.related}>
-          <header className={s.relatedHead}>
-            <h2 className={s.h2}>More from {collection?.name ?? "this collection"}</h2>
-            <Link href={`/collection/${piece.mint}`}>The whole collection →</Link>
-          </header>
-          <div className={s.relatedGrid}>
-            {related.map((r) => (
-              <PieceCard key={r.address} piece={r} price={r.listing?.price} currency={r.listing?.currency} seller={r.listing?.seller} rank={r.rank} note={r.listing ? undefined : "Not listed"} />
-            ))}
+
+            {auction ? (
+              <AuctionPanel piece={pieceRef} auction={auction} config={tradeConfig} royalty={royalty} vault={vault} history={bids} />
+            ) : (
+              <TradePanel
+                piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name, meta: piece.meta }}
+                listing={tradeListing}
+                config={tradeConfig}
+                royalty={royalty}
+                auctionForm={
+                  tradeConfig && vault ? <StartAuction piece={pieceRef} config={tradeConfig} royalty={royalty} clock={clock} /> : undefined
+                }
+              />
+            )}
+
+            <section className={s.card}>
+              <h2 className={s.h2}>Price history</h2>
+              <PriceHistory marks={marks} />
+            </section>
+
+            <section className={s.card}>
+              <h2 className={s.h2}>
+                Offers {offers.length > 0 && <span className={s.count}>{offers.length}</span>}
+              </h2>
+              {auction ? (
+                <p className={s.muted}>Offers reopen when the auction ends. Existing offers stay in escrow until cancelled.</p>
+              ) : (
+                <OffersPanel
+                  piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, name }}
+                  listing={tradeListing}
+                  offers={offers}
+                  config={tradeConfig}
+                  royalty={royalty}
+                  vault={vault}
+                  clock={clock}
+                />
+              )}
+            </section>
+
+            <GiftPanel piece={{ address: piece.address, mint: piece.mint, owner: piece.owner, transferable: piece.transferable, name }} />
           </div>
+        </div>
+
+        <section className={`${s.card} ${s.activity}`}>
+          <h2 className={s.h2}>Item activity</h2>
+          {marks.length ? (
+            <div className={s.table} role="table">
+              <div className={s.tr} role="row" data-head>
+                <span>Event</span>
+                <span>Price</span>
+                <span>By</span>
+                <span>Time</span>
+              </div>
+              {[...marks].reverse().map((m) => (
+                <div key={`${m.signature}-${m.kind}`} className={s.tr} role="row" data-kind={m.kind}>
+                  <span className={s.event}>{EVENT[m.kind]}</span>
+                  <span className={s.amt}>{m.price && m.currency && m.kind !== "minted" ? `${fromRaw(BigInt(m.price), m.currency)} ${m.currency}` : "—"}</span>
+                  {m.actor ? (
+                    <Link href={`/u/${m.actor}`} className={s.who}>
+                      <Avatar address={m.actor} size={20} /> {short(m.actor)}
+                    </Link>
+                  ) : (
+                    <span className={s.who}>—</span>
+                  )}
+                  <a className={s.when} href={explorer.tx(m.signature)} target="_blank" rel="noreferrer">
+                    <Ago at={m.at} fallback={`slot ${slot(m.slot)}`} /> ↗
+                  </a>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className={s.muted}>No activity yet.</p>
+          )}
         </section>
-      )}
+
+        {related.length > 0 && (
+          <section className={s.related}>
+            <header className={s.relatedHead}>
+              <h2 className={s.h2}>More from this collection</h2>
+              <Link href={`/collection/${piece.mint}`} className={s.more}>
+                View collection
+              </Link>
+            </header>
+            <div className={s.relatedGrid}>
+              {related.map((r) => (
+                <PieceCard key={r.address} piece={r} price={r.listing?.price} currency={r.listing?.currency} seller={r.listing?.seller} rank={r.rank} />
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
       <Colophon />
     </>
   );

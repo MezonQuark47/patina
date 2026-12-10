@@ -1,130 +1,150 @@
+.page {
+  display: grid;
+  gap: 28px;
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 24px var(--gutter) 0;
+}
+
 .head {
   position: relative;
-  padding-top: 68px;
 }
 
 .banner {
   position: relative;
-  height: clamp(260px, 34vh, 380px);
+  height: clamp(220px, 28vh, 300px);
   overflow: hidden;
-  border-bottom: 1px solid var(--rule);
+  border-radius: 24px;
+  background: var(--paper-3);
+}
+
+.banner img,
+.banner > span {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(36px) saturate(1.25);
+  transform: scale(1.25);
 }
 
 .banner::after {
   content: "";
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background: linear-gradient(0deg, rgba(18, 15, 12, 0.92) 0%, rgba(18, 15, 12, 0.2) 55%, rgba(18, 15, 12, 0) 100%);
+  background: linear-gradient(180deg, rgba(236, 235, 231, 0) 30%, rgba(236, 235, 231, 0.65) 100%);
 }
 
-.plate {
-  display: block;
+.identity {
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+  margin: -76px 0 0 32px;
+  position: relative;
+}
+
+.logo {
+  flex: none;
+  width: 136px;
+  height: 136px;
+  overflow: hidden;
+  border: 5px solid var(--paper);
+  border-radius: 24px;
+  background: var(--paper-3);
+  box-shadow: var(--shadow);
+}
+
+.logo img,
+.logo > span {
   width: 100%;
   height: 100%;
-  cursor: crosshair;
+  object-fit: cover;
 }
 
-.title {
-  position: relative;
-  margin-top: -150px;
-  padding: 0 var(--gutter) 28px;
-  pointer-events: none;
-}
-
-.title a {
-  pointer-events: auto;
-}
-
-.kicker {
-  display: flex;
-  gap: 10px;
-  margin: 0;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(236, 228, 212, 0.7);
-}
-
-.kicker span {
-  color: rgba(236, 228, 212, 0.4);
+.titles {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 6px;
 }
 
 .name {
-  margin: 10px 0 14px;
-  font-family: var(--font-display), serif;
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(32px, 3.4vw, 52px);
   font-weight: 400;
-  font-size: clamp(60px, 7.4vw, 132px);
-  line-height: 0.86;
-  letter-spacing: -0.045em;
-  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.35);
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
 .by {
-  display: flex;
-  align-items: center;
-  gap: 24px;
   margin: 0;
-  font-family: var(--font-mono), monospace;
-  font-size: 12px;
-  color: var(--bone-2);
+  font-size: 15px;
+  color: var(--text-2);
 }
 
 .by a {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
-.by a:hover {
-  color: var(--copper-hot);
+.by b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 40px;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.badges li {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.5);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
 }
 
 .stats {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
   margin: 0;
-  padding: 0 var(--gutter);
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
 }
 
 .stats div {
-  padding: 18px 0 16px 18px;
-  border-left: 1px solid var(--rule);
-}
-
-.stats div:first-child {
-  padding-left: 0;
-  border-left: 0;
+  display: grid;
+  gap: 2px;
 }
 
 .stats dt {
-  font-family: var(--font-mono), monospace;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--bone-faint);
+  font-size: 12px;
+  color: var(--text-3);
 }
 
 .stats dd {
-  margin: 8px 0 0;
-  font-family: var(--font-display), serif;
-  font-size: 30px;
-  line-height: 1;
-  letter-spacing: -0.02em;
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .stats small {
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  color: var(--verdigris);
-  letter-spacing: 0;
-}
-
-.royalty {
-  padding: 3px 8px;
-  border: 1px solid rgba(116, 179, 160, 0.4);
-  color: var(--verdigris);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
 }

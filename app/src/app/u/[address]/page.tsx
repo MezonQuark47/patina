@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(props: PageProps<"/u/[address]">): Promise<Metadata> {
   const { address } = await props.params;
-  return { title: isAddress(address) ? short(address) : "Collector" };
+  return { title: isAddress(address) ? short(address) : "Profile" };
 }
 
 export default async function ProfilePage(props: PageProps<"/u/[address]">) {
@@ -25,33 +25,39 @@ export default async function ProfilePage(props: PageProps<"/u/[address]">) {
 
   return (
     <>
-      <main>
+      <main className={s.page}>
         <header className={s.head}>
-          <Avatar address={address} size={112} />
-          <div>
-            <p className={s.kicker}>Collector</p>
-            <h1 className={s.name}>{short(address, 6, 5)}</h1>
-            <p className={s.meta}>
-              <CopyText value={address} label="Copy address" />
-              <a href={explorer.address(address)} target="_blank" rel="noreferrer">
-                Thru Scan →
-              </a>
-            </p>
+          <div className={s.banner} aria-hidden>
+            <Avatar address={address} size={2000} />
           </div>
-          <dl className={s.counts}>
-            <div>
-              <dt>Holding</dt>
-              <dd>{profile.held.length}</dd>
+          <div className={s.identity}>
+            <span className={s.ring}>
+              <Avatar address={address} size={132} />
+            </span>
+            <div className={s.titles}>
+              <h1 className={s.name}>{short(address, 6, 5)}</h1>
+              <p className={s.meta}>
+                <CopyText value={address} label={short(address, 10, 8)} />
+                <a href={explorer.address(address)} target="_blank" rel="noreferrer">
+                  View on Thru Scan ↗
+                </a>
+              </p>
             </div>
-            <div>
-              <dt>On the shelf</dt>
-              <dd>{profile.listed.length}</dd>
-            </div>
-            <div>
-              <dt>Collections</dt>
-              <dd>{profile.collections.length}</dd>
-            </div>
-          </dl>
+            <dl className={s.counts}>
+              <div>
+                <dt>Collected</dt>
+                <dd>{profile.held.length}</dd>
+              </div>
+              <div>
+                <dt>Listed</dt>
+                <dd>{profile.listed.length + profile.auctions.filter((a) => a.seller === address).length}</dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd>{profile.collections.length}</dd>
+              </div>
+            </dl>
+          </div>
         </header>
         <ProfileView address={address} profile={profile} />
       </main>

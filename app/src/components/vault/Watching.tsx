@@ -28,12 +28,12 @@ export function Watching() {
   if (!key) {
     return (
       <div className={s.empty}>
-        <p>You are not watching anything. Tap Watch on a piece to keep it here.</p>
-        <Link href="/market">Browse the market →</Link>
+        <p>Your watchlist is empty. Select Watch on any item to follow it here.</p>
+        <Link href="/market">Explore NFTs</Link>
       </div>
     );
   }
-  if (loaded?.key !== key) return <p className={s.muted}>Fetching the pieces you watch…</p>;
+  if (loaded?.key !== key) return <p className={s.muted}>Loading your watchlist…</p>;
 
   return (
     <div className={s.grid}>

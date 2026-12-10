@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+
+import { getCollectionRows } from "@/chain/explore";
+import { CollectionTable } from "@/components/explore/CollectionTable";
+import { Colophon } from "@/components/shell/Colophon";
+import { PageHead } from "@/components/shell/PageHead";
+import s from "../market/market.module.css";
+
+export const metadata: Metadata = { title: "Collections" };
+export const dynamic = "force-dynamic";
+
+export default async function CollectionsPage() {
+  const rows = await getCollectionRows().catch(() => []);
+  return (
+    <>
+      <PageHead title="Collections">
+        <p>Every collection trading on Patina, ranked by total volume. Select a column to sort.</p>
+      </PageHead>
+      <main className={s.page} style={{ paddingTop: 0 }}>
+        <CollectionTable rows={rows} />
+      </main>
+      <Colophon />
+    </>
+  );
+}

@@ -15,24 +15,14 @@ export default async function ActivityPage() {
 
   return (
     <>
-      <main>
-        <PageHead
-          index="02"
-          kicker="The ledger"
-          title={
-            <>
-              What <em>moved</em>
-            </>
-          }
-        >
-          <p>
-            Every listing, bid, price change, withdrawal and sale on Patina, read straight from the market program&rsquo;s
-            history on betanet. {sales ? `${sales} sales in the latest ${rows.length} events.` : ""}
-          </p>
-        </PageHead>
-        <section className={s.body}>
-          <LiveActivity rows={rows} empty="The ledger is empty so far." />
-        </section>
+      <PageHead title="Activity" aside={<span className={s.live}>Live</span>}>
+        <p>
+          Every mint, listing, offer, bid and sale on Patina, read from the marketplace program on Thru as it happens.
+          {sales ? ` ${sales} sales in the latest ${rows.length} events.` : ""}
+        </p>
+      </PageHead>
+      <main className={s.body}>
+        <LiveActivity rows={rows} empty="No activity yet." />
       </main>
       <Colophon />
     </>

@@ -42,9 +42,9 @@ function StatusLine({ state, idle }: { state: TxState; idle?: string }) {
       : state.stage === "sign"
         ? "Confirm in your wallet"
         : state.stage === "submit"
-          ? "Writing to betanet"
+          ? "Confirming on Thru"
           : state.stage === "done"
-            ? "Done."
+            ? "Confirmed"
             : state.message;
   if (!text) return null;
   return (
@@ -90,7 +90,7 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
       program: PROGRAM.nft,
       readWrite: [mint],
       stateUnits: 1,
-      label: `Open collection “${newName.trim()}”`,
+      label: `Create collection “${newName.trim()}”`,
       build: async (at) => nftInitializeMintIx(at, { mint, authority: address, seed: seedBytes, proof: await creationProof(thru, mint) }),
     });
     if (!sig) return;
@@ -107,7 +107,7 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
     let uri: string;
     try {
       uri = mode === "plate" ? plateUri(seed, title.trim() || "Untitled", collectionName) : url.trim();
-      if (new TextEncoder().encode(uri).length > 256) throw new Error("That URL is longer than the 256 bytes a piece can hold.");
+      if (new TextEncoder().encode(uri).length > 256) throw new Error("That URL is longer than the 256 bytes an item can store.");
     } catch (err) {
       setFormError((err as Error).message);
       return;
@@ -123,7 +123,7 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
       program: PROGRAM.nft,
       readWrite: [current.address, nft, address],
       stateUnits: 1,
-      label: `Cast “${title.trim() || "Untitled"}” into ${collectionName}`,
+      label: `Mint “${title.trim() || "Untitled"}” in ${collectionName}`,
       build: async (at) =>
         nftMintToIx(at, { mint: current.address, nft, owner: address, uri, flags: 3n, proof: await creationProof(thru, nft) }),
     });
@@ -137,7 +137,7 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
   if (!address) {
     return (
       <section className={s.gate}>
-        <p>The studio needs a wallet: collections and pieces are created from it, and belong to it.</p>
+        <p>Connect your wallet to create collections and mint NFTs. Everything you create belongs to your wallet.</p>
         <button onClick={() => signIn().catch(() => undefined)}>Connect wallet</button>
       </section>
     );
@@ -146,29 +146,29 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
   return (
     <section className={s.studio}>
       <aside className={s.side}>
-        <h2 className={s.h2}>Collections</h2>
+        <h2 className={s.h2}>Your collections</h2>
         {collections.length ? (
           <ul className={s.list}>
             {collections.map((c) => (
               <li key={c.address}>
                 <button data-on={c.address === current?.address} onClick={() => setSelected(c.address)}>
                   <span>{c.label}</span>
-                  <small>{c.supply} cast</small>
+                  <small>{c.supply} minted</small>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className={s.muted}>None yet. Open one to start casting.</p>
+          <p className={s.muted}>No collections yet. Create one to start minting.</p>
         )}
 
         <div className={s.newColl}>
           <label htmlFor="coll" className={s.k}>
-            Open a new collection
+            New collection name
           </label>
           <input id="coll" value={newName} maxLength={48} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Harbour Bells" />
           <button onClick={openCollection} disabled={collectionTx.busy || !newName.trim()}>
-            Open collection
+            Create collection
           </button>
           <StatusLine state={collectionTx.state} />
         </div>
@@ -188,21 +188,21 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
           ) : (
             <div className={`${s.canvas} ${s.blank}`}>Paste an image URL</div>
           )}
-          <span className={s.hint}>{mode === "plate" ? "Rub the plate with your cursor" : "Preview"}</span>
+          <span className={s.hint}>{mode === "plate" ? "Live preview · move your cursor over it" : "Preview"}</span>
         </div>
 
         <div className={s.controls}>
           <div className={s.tabs} role="tablist">
             <button role="tab" aria-selected={mode === "plate"} onClick={() => setMode("plate")}>
-              Generative plate
+              Generative artwork
             </button>
             <button role="tab" aria-selected={mode === "url"} onClick={() => setMode("url")}>
-              Your own image
+              Upload by URL
             </button>
           </div>
 
           <label className={s.field}>
-            <span className={s.k}>Title</span>
+            <span className={s.k}>Name</span>
             <input value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} placeholder="Untitled" />
           </label>
 
@@ -211,7 +211,7 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
               <span className={s.k}>Seed</span>
               <div className={s.seedRow}>
                 <code>{seed}</code>
-                <button onClick={() => setSeed(randomHex(12))}>Reroll</button>
+                <button onClick={() => setSeed(randomHex(12))}>Randomize</button>
               </div>
             </div>
           ) : (
@@ -222,12 +222,12 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
           )}
 
           <p className={s.muted}>
-            Casting into <b>{current?.label ?? "—"}</b>. The piece is minted to your wallet with owner transfers on, so you can list it
-            right away.
+            Minting into <b>{current?.label ?? "—"}</b>. The NFT goes straight to your wallet and is transferable, so you can
+            list it right away.
           </p>
 
           <button className={s.cast} onClick={castPiece} disabled={castTx.busy || !current || (mode === "url" && !url.trim())}>
-            Cast it
+            Mint NFT
           </button>
           {formError && (
             <p className={s.status} data-stage="error">
@@ -237,7 +237,7 @@ export function Studio({ usdMint }: { usdMint: string | null }) {
           <StatusLine state={castTx.state} />
           {cast && castTx.state.stage === "done" && (
             <Link href={`/item/${cast}`} className={s.view}>
-              See the piece and list it →
+              View your NFT and list it
             </Link>
           )}
         </div>

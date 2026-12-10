@@ -28,6 +28,17 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
   const balances = useBalances(usdMint, refresh);
   const { data, loading, error, reload } = useHoldings(address);
   const [tab, setTab] = useState<Tab>("held");
+
+  // Links like /vault#offers open straight onto that tab.
+  useEffect(() => {
+    const pick = () => {
+      const hash = window.location.hash.slice(1);
+      if (["held", "listed", "auctions", "offers", "collections", "watching"].includes(hash)) setTab(hash as Tab);
+    };
+    pick();
+    window.addEventListener("hashchange", pick);
+    return () => window.removeEventListener("hashchange", pick);
+  }, []);
   const [funding, setFunding] = useState<string | null>(null);
   const { list: watched } = useWatchlist();
   const catchUp = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,19 +63,19 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
   if (!address) {
     return (
       <section className={s.gate}>
-        <p>Connect a wallet to open your vault.</p>
+        <p>Connect your wallet to see your NFTs, listings, offers and balances.</p>
         <button onClick={() => signIn().catch(() => undefined)}>Connect wallet</button>
       </section>
     );
   }
 
   const addFunds = async () => {
-    setFunding("Opening the wallet’s Add funds…");
+    setFunding("Opening Add funds in your wallet…");
     try {
       const destination = await deposits.prepare();
       await deposits.ensureAccount({ destination });
       const result = await deposits.open({ destination });
-      setFunding(result.status === "cancelled" ? null : "Funds on the way. Balances refresh in a moment.");
+      setFunding(result.status === "cancelled" ? null : "Funds are on the way. Balances will update in a moment.");
       setTimeout(() => setRefresh((n) => n + 1), 4000);
     } catch (err) {
       setFunding(String((err as Error)?.message ?? err));
@@ -92,14 +103,14 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
             target="_blank"
             rel="noreferrer"
           >
-            Test THRU from the faucet →
+            Get test THRU from the faucet ↗
           </a>
         </div>
         <div className={s.metal}>
           <span className={s.k}>THRUSD</span>
           <span className={s.big}>{balances?.usd != null ? fromRaw(balances.usd, "THRUSD") : balances ? "No account" : "…"}</span>
           <button className={s.small} onClick={addFunds}>
-            Add funds in the wallet →
+            Add funds
           </button>
         </div>
         <div className={s.metal}>
@@ -109,7 +120,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
           </a>
           <span className={s.links}>
             <Link className={s.small} href={`/u/${address}`}>
-              Public page →
+              View profile
             </Link>
             <button
               className={s.small}
@@ -129,12 +140,12 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
       <div className={s.tabs} role="tablist">
         {(
           [
-            ["held", "In your wallet"],
-            ["listed", "On the shelf"],
+            ["held", "Collected"],
+            ["listed", "Listings"],
             ["auctions", "Auctions"],
             ["offers", "Offers"],
-            ["collections", "Your collections"],
-            ["watching", "Watching"],
+            ["collections", "Created"],
+            ["watching", "Watchlist"],
           ] as const
         ).map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
@@ -148,14 +159,14 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
       {data && tab === "offers" && <OffersTab made={data.offersMade} received={data.offersReceived} />}
 
       {error && <p className={s.notice}>{error}</p>}
-      {loading && !data && <p className={s.muted}>Reading your history from betanet…</p>}
+      {loading && !data && <p className={s.muted}>Loading your items from Thru…</p>}
 
       {data &&
         tab === "held" &&
         (data.held.length ? (
           <HeldShelf pieces={data.held} usdMint={usdMint} onChanged={reload} />
         ) : (
-          <Empty text="Nothing in your wallet yet." href="/market" cta="Browse the market" />
+          <Empty text="You don't own any NFTs yet." href="/market" cta="Explore NFTs" />
         ))}
 
       {data &&
@@ -163,7 +174,7 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
         (data.listed.length ? (
           <ListedShelf listings={data.listed} onChanged={reload} />
         ) : (
-          <Empty text="You have nothing on the shelf." href="/studio" cta="Cast something to sell" />
+          <Empty text="You have no active listings." href="/studio" cta="Create and list an NFT" />
         ))}
 
       {data &&
@@ -175,12 +186,12 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
                 key={a.address}
                 piece={a.piece}
                 auction={{ bid: a.bid, reserve: a.reserve, currency: a.currency, endsAt: a.endsAt }}
-                note={a.seller === address ? "Your auction" : "You lead"}
+                note={a.seller === address ? "Your auction" : "You're the top bidder"}
               />
             ))}
           </div>
         ) : (
-          <Empty text="No auctions running or leading." href="/market" cta="See what is under the hammer" />
+          <Empty text="You aren't running or leading any auctions." href="/market#auctions" cta="View live auctions" />
         ))}
 
       {data &&
@@ -189,19 +200,19 @@ export function Vault({ usdMint }: { usdMint: string | null }) {
           <ul className={s.colls}>
             {data.collections.map((c) => (
               <li key={c.address}>
-                <span className={s.collName}>{c.name ?? "Unnamed collection"}</span>
+                <span className={s.collName}>{c.name ?? "Untitled collection"}</span>
                 <span className={s.muted}>{c.supply} cast</span>
                 <Link href={`/collection/${c.address}`} className={s.small}>
                   {short(c.address)} →
                 </Link>
                 <Link href="/studio" className={s.small}>
-                  Cast more
+                  Mint more
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <Empty text="You have not opened a collection." href="/studio" cta="Open one in the studio" />
+          <Empty text="You haven't created a collection yet." href="/studio" cta="Create a collection" />
         ))}
     </section>
   );

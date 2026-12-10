@@ -13,17 +13,17 @@ import { short, slot } from "@/lib/format";
 import s from "./ActivityList.module.css";
 
 const LABEL: Record<ActivityRow["kind"], string> = {
-  minted: "Cast",
-  listed: "Listed",
-  repriced: "Repriced",
-  withdrawn: "Withdrawn",
+  minted: "Mint",
+  listed: "List",
+  repriced: "Price change",
+  withdrawn: "Delist",
   sold: "Sale",
   offered: "Offer",
-  unoffered: "Offer pulled",
+  unoffered: "Offer cancelled",
   auctioned: "Auction",
   bid: "Bid",
-  unsold: "No sale",
-  moved: "Moved",
+  unsold: "Auction ended",
+  moved: "Transfer",
 };
 
 type Filter = "all" | "sold" | "listed" | "auctioned" | "offered" | "withdrawn";
@@ -61,12 +61,12 @@ export function ActivityList({
         <div className={s.filters} role="radiogroup" aria-label="Event type">
           {(
             [
-              ["all", "Everything"],
+              ["all", "All"],
               ["sold", "Sales"],
               ["listed", "Listings"],
-              ["auctioned", "Auctions"],
+              ["auctioned", "Auctions & bids"],
               ["offered", "Offers"],
-              ["withdrawn", "Withdrawals"],
+              ["withdrawn", "Delistings"],
             ] as const
           ).map(([key, label]) => (
             <button key={key} role="radio" aria-checked={kind === key} onClick={() => setKind(key)}>
@@ -78,8 +78,15 @@ export function ActivityList({
 
       {shown.length ? (
         <ol className={s.list}>
+          <li className={s.headRow} aria-hidden>
+            <span>Event</span>
+            <span>Item</span>
+            <span>Price</span>
+            <span>By</span>
+            <span>Time</span>
+          </li>
           {shown.map((r) => {
-            const name = r.piece?.meta.name ?? `Piece ${short(r.nft)}`;
+            const name = r.piece?.meta.name ?? `Item ${short(r.nft)}`;
             const key = `${r.signature}-${r.kind}-${r.nft}`;
             return (
               <li key={key} className={s.row} data-kind={r.kind} data-fresh={fresh?.has(key) || undefined}>
@@ -88,7 +95,7 @@ export function ActivityList({
                   <span className={s.thumb}>{r.piece && <Artwork meta={r.piece.meta} address={r.piece.address} size={120} alt="" />}</span>
                   <span className={s.names}>
                     <b>{name}</b>
-                    <small>{r.piece?.meta.collection ?? "Unnamed collection"}</small>
+                    <small>{r.piece?.meta.collection ?? "Untitled collection"}</small>
                   </span>
                 </Link>
                 <span className={s.price}>
@@ -102,9 +109,7 @@ export function ActivityList({
                 </span>
                 <Link href={`/u/${r.actor}`} className={s.actor}>
                   <Avatar address={r.actor} size={22} />
-                  <span>
-                    <small>{r.kind === "sold" ? "bought by" : r.kind === "offered" ? "offered by" : r.kind === "bid" ? "bid by" : "by"}</small> {short(r.actor)}
-                  </span>
+                  <span>{short(r.actor)}</span>
                 </Link>
                 <a href={explorer.tx(r.signature)} target="_blank" rel="noreferrer" className={s.when}>
                   <Ago at={r.at} fallback={`slot ${slot(r.slot)}`} />

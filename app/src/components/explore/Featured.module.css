@@ -1,0 +1,219 @@
+.featured {
+  position: relative;
+  height: clamp(380px, 46vh, 480px);
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--paper-3);
+  isolation: isolate;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 40px;
+  padding: 44px 48px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.8s var(--ease-out),
+    visibility 0.8s;
+}
+
+.slide[data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* The collection's own art, blown up and frosted: the glass the whole site is about. */
+.backdrop {
+  position: absolute;
+  inset: -60px;
+  z-index: -1;
+}
+
+.backdrop img,
+.backdrop > span {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(46px) saturate(1.2);
+  transform: scale(1.1);
+}
+
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, rgba(246, 245, 242, 0.9) 0%, rgba(246, 245, 242, 0.62) 46%, rgba(246, 245, 242, 0.25) 100%);
+}
+
+.copy {
+  display: grid;
+  gap: 14px;
+  max-width: 520px;
+}
+
+.tag {
+  justify-self: start;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(40px, 4.4vw, 72px);
+  font-weight: 400;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+}
+
+.by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 10px 0 6px;
+}
+
+.stats div {
+  display: grid;
+  gap: 2px;
+}
+
+.stats dt {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.stats dd {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cta {
+  justify-self: start;
+  padding: 14px 22px;
+  border-radius: 12px;
+  background: var(--text);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 0.2s;
+}
+
+.cta:hover {
+  background: #2c2d31;
+}
+
+.mosaic {
+  position: relative;
+  height: 100%;
+}
+
+.tile {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--paper-3);
+  box-shadow: 0 30px 60px -30px rgba(16, 17, 19, 0.5);
+  transition: transform 0.6s var(--ease-out);
+}
+
+.tile img,
+.tile > span {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tile[data-k="0"] {
+  top: 4%;
+  left: 18%;
+  width: 46%;
+  aspect-ratio: 1;
+  z-index: 2;
+}
+
+.tile[data-k="1"] {
+  top: 26%;
+  left: 54%;
+  width: 36%;
+  aspect-ratio: 1;
+  z-index: 1;
+  transform: rotate(4deg);
+}
+
+.tile[data-k="2"] {
+  top: 44%;
+  left: 2%;
+  width: 30%;
+  aspect-ratio: 1;
+  z-index: 3;
+  transform: rotate(-5deg);
+}
+
+.tile:hover {
+  transform: translateY(-6px) rotate(0deg);
+}
+
+.dots {
+  position: absolute;
+  left: 48px;
+  bottom: 26px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+
+.dots button {
+  width: 36px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(16, 17, 19, 0.15);
+}
+
+.dots i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--text);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.dots button[aria-selected="true"] i {
+  transform: scaleX(1);
+}
+
+.dots i[data-run="true"] {
+  animation: run linear forwards;
+}
+
+@keyframes run {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
