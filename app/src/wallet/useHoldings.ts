@@ -6,14 +6,19 @@ import type { Holdings } from "@/chain/server";
 
 type Loaded = { owner: string; data: Holdings | null; error: string | null };
 
-export function useHoldings(owner: string | null) {
+/**
+ * `remembered` names collections this browser created, so one that has gone
+ * quiet still shows; the server checks each belongs to the wallet.
+ */
+export function useHoldings(owner: string | null, remembered: string[] = []) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [tick, setTick] = useState(0);
+  const mints = remembered.slice(-20).join(",");
 
   useEffect(() => {
     if (!owner) return;
     let live = true;
-    fetch(`/api/holdings/${owner}`)
+    fetch(`/api/holdings/${owner}${mints ? `?mints=${mints}` : ""}`)
       .then(async (res) => {
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? "Could not load your pieces");
@@ -23,7 +28,7 @@ export function useHoldings(owner: string | null) {
     return () => {
       live = false;
     };
-  }, [owner, tick]);
+  }, [owner, mints, tick]);
 
   const reload = useCallback(async () => {
     if (owner) await fetch("/api/refresh", { method: "POST", body: JSON.stringify({ owner }) });

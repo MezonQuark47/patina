@@ -7,8 +7,8 @@ import { isIP } from "node:net";
 
 /**
  * Piece metadata points wherever its minter likes, and the server follows it.
- * So only public HTTPS hosts are fetched: no redirects, no private or loopback
- * addresses, a short timeout, and a hard cap on how much is read.
+ * So only public HTTPS hosts are fetched: no private or loopback addresses
+ * (redirects included), a short timeout, and a hard cap on how much is read.
  *
  * The host is resolved once, checked, and the connection is made to exactly
  * that address. Resolving again at connect time would let a domain answer with
@@ -92,16 +92,39 @@ async function publicAddress(url: URL): Promise<{ address: string; family: numbe
   return found[0];
 }
 
-export async function safeFetch(
-  target: string,
-  { timeoutMs, maxBytes, accept }: { timeoutMs: number; maxBytes: number; accept: string },
-): Promise<{ type: string; body: Uint8Array } | null> {
-  let url: URL;
-  try {
-    url = new URL(target);
-  } catch {
-    return null;
+type Options = {
+  timeoutMs: number;
+  maxBytes: number;
+  accept: string;
+  signal?: AbortSignal;
+  /** Answers of a type this accepts come back at once without their body, whatever their size. */
+  typeOnly?: (type: string) => boolean;
+};
+type Fetched = { type: string; body: Uint8Array };
+
+/** Arweave and some gateways answer with a redirect; each hop is checked like the first. */
+const MAX_REDIRECTS = 3;
+
+export async function safeFetch(target: string, { timeoutMs, ...rest }: Options): Promise<Fetched | null> {
+  const deadline = Date.now() + timeoutMs;
+  let next = target;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    let url: URL;
+    try {
+      url = new URL(next);
+    } catch {
+      return null;
+    }
+    const left = deadline - Date.now();
+    if (left <= 0 || rest.signal?.aborted) return null;
+    const answer = await fetchOnce(url, { ...rest, timeoutMs: left });
+    if (!answer || "body" in answer) return answer;
+    next = answer.location;
   }
+  return null;
+}
+
+async function fetchOnce(url: URL, { timeoutMs, maxBytes, accept, signal, typeOnly }: Options): Promise<Fetched | { location: string } | null> {
   const pinned = await publicAddress(url);
   if (!pinned) return null;
 
@@ -115,19 +138,41 @@ export async function safeFetch(
 
   return new Promise((resolve) => {
     let settled = false;
-    const done = (value: { type: string; body: Uint8Array } | null) => {
+    const done = (value: Fetched | { location: string } | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
       resolve(value);
+    };
+    const cancel = () => {
+      req.destroy();
+      done(null);
     };
 
     const req = request(
       url,
       { method: "GET", headers: { accept, "user-agent": "patina-metadata" }, lookup: pin, timeout: timeoutMs },
       (res) => {
-        // Redirects are not followed: the next hop would skip the address check.
-        if (res.statusCode !== 200 || Number(res.headers["content-length"] ?? 0) > maxBytes) {
+        const status = res.statusCode ?? 0;
+        // A redirect is handed back rather than followed here, so the next
+        // address goes through the same public-address check.
+        if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
+          res.resume();
+          req.destroy();
+          try {
+            return done({ location: new URL(res.headers.location, url).toString() });
+          } catch {
+            return done(null);
+          }
+        }
+        const type = String(res.headers["content-type"] ?? "");
+        if (status === 200 && typeOnly?.(type)) {
+          res.resume();
+          req.destroy();
+          return done({ type, body: new Uint8Array() });
+        }
+        if (status !== 200 || Number(res.headers["content-length"] ?? 0) > maxBytes) {
           res.resume();
           req.destroy();
           return done(null);
@@ -142,19 +187,14 @@ export async function safeFetch(
           }
           chunks.push(chunk);
         });
-        res.on("end", () => done({ type: String(res.headers["content-type"] ?? ""), body: new Uint8Array(Buffer.concat(chunks)) }));
+        res.on("end", () => done({ type, body: new Uint8Array(Buffer.concat(chunks)) }));
         res.on("error", () => done(null));
       },
     );
-    const timer = setTimeout(() => {
-      req.destroy();
-      done(null);
-    }, timeoutMs);
+    const timer = setTimeout(cancel, timeoutMs);
+    signal?.addEventListener("abort", cancel, { once: true });
     req.on("error", () => done(null));
-    req.on("timeout", () => {
-      req.destroy();
-      done(null);
-    });
+    req.on("timeout", cancel);
     req.end();
   });
 }

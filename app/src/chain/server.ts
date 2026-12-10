@@ -56,7 +56,7 @@ import {
 import type { PieceMeta } from "./metadata";
 import { resolveMeta } from "./resolve";
 import { rarityScore, tally, traitsOf, type Trait, type TraitTable } from "./traits";
-import { CURRENCY_BY_CODE, PROGRAM, RPC_URL, type Currency } from "./network";
+import { CURRENCY_BY_CODE, PIECES_PER_COLLECTION, PROGRAM, RPC_URL, type Currency } from "./network";
 
 const thru = createThruClient({ baseUrl: RPC_URL, apiKey: process.env.THRU_API_KEY });
 
@@ -519,7 +519,7 @@ export async function getPiecesByAddress(addresses: string[]): Promise<Piece[]> 
   return rows.filter((p): p is Piece => p !== null);
 }
 
-export async function getCollectionPieces(mint: string, max = 240): Promise<Piece[]> {
+export async function getCollectionPieces(mint: string, max = PIECES_PER_COLLECTION): Promise<Piece[]> {
   return cached(`collection:${mint}`, 8_000, async () => {
     const acc = await raw(mint);
     const m = acc && decodeNftMint(acc.data);
@@ -558,9 +558,36 @@ export type Holdings = {
 
 export type NamedCollectionOffer = CollectionOfferView & { name: string | null };
 
+/** The collections among `mints` that this wallet runs, itself or through its drop. */
+export async function collectionsRunBy(owner: string, mints: string[]): Promise<HeldCollection[]> {
+  const rows = await pool(mints, READS, async (address): Promise<HeldCollection | null> => {
+    const acc = await raw(address);
+    if (!acc || acc.owner !== PROGRAM.nft || acc.data.length !== NFT_MINT_SIZE) return null;
+    const m = decodeNftMint(acc.data);
+    if (!m) return null;
+    const dropped = m.authority === dropAddress(address) ? await account(m.authority).then((d) => d && decodeDrop(d.data)) : null;
+    if (m.authority !== owner && dropped?.creator !== owner) return null;
+    const [first, profile] = await Promise.all([m.nextId > 0n ? piece(nftAddress(address, 0n)) : null, getCollectionProfile(address)]);
+    return {
+      address,
+      supply: m.supply.toString(),
+      nextId: m.nextId.toString(),
+      name: profile?.name ?? first?.meta.collection ?? null,
+      royaltyBps: profile?.royaltyBps ?? 0,
+      hasProfile: Boolean(profile),
+      inDrop: Boolean(dropped?.open),
+    };
+  });
+  return rows.filter((c): c is HeldCollection => c !== null);
+}
+
 /**
- * There is no owner index for NFT accounts, so walk the wallet's own history:
- * every NFT it minted, bought or received shows up there as a writable account.
+ * There is no owner index for NFT accounts, and betanet keeps only a day or
+ * two of history. So a wallet's pieces and collections are found two ways: its
+ * own recent history, where every NFT it minted, bought or received shows up
+ * as a writable account, and every collection Patina knows of, read piece by
+ * piece. Only a collection the site has never seen, which the wallet has not
+ * touched lately, is missed; finding that one needs an indexer.
  */
 export function getHoldings(owner: string): Promise<Holdings> {
   return cached(`holdings:${owner}`, 5_000, async () => {
@@ -576,35 +603,35 @@ export function getHoldings(owner: string): Promise<Holdings> {
     touched.delete(owner);
     for (const known of [PROGRAM.market, marketConfigAddress(), vaultAddress()]) touched.delete(known);
 
-    const accounts = await pool([...touched], READS, async (address) => ({ address, acc: await raw(address) }));
-    const held: Piece[] = [];
-    const collections: Holdings["collections"] = [];
+    const [accounts, known] = await Promise.all([
+      pool([...touched], READS, async (address) => ({ address, acc: await raw(address) })),
+      getCollections().catch(() => [] as CollectionSummary[]),
+    ]);
+    const found = new Map<string, Piece>();
+    // Collections from the wallet's own history first, so the one it used last leads.
+    const mints = new Set<string>();
 
     for (const { address, acc } of accounts) {
       if (!acc || acc.owner !== PROGRAM.nft) continue;
       if (acc.data.length === NFT_SIZE) {
         const p = await loadPiece(address, acc);
-        if (p && p.owner === owner) held.push(p);
+        if (p && p.owner === owner) found.set(p.address, p);
       } else if (acc.data.length === NFT_MINT_SIZE) {
-        const m = decodeNftMint(acc.data);
-        const dropped = m && m.authority === dropAddress(address) ? await account(m.authority).then((d) => d && decodeDrop(d.data)) : null;
-        if (m && (m.authority === owner || dropped?.creator === owner)) {
-          const [first, profile] = await Promise.all([
-            m.nextId > 0n ? piece(nftAddress(address, 0n)) : null,
-            getCollectionProfile(address),
-          ]);
-          collections.push({
-            address,
-            supply: m.supply.toString(),
-            nextId: m.nextId.toString(),
-            name: profile?.name ?? first?.meta.collection ?? null,
-            royaltyBps: profile?.royaltyBps ?? 0,
-            hasProfile: Boolean(profile),
-            inDrop: Boolean(dropped?.open),
-          });
-        }
+        mints.add(address);
       }
     }
+    for (const c of known) mints.add(c.address);
+
+    const [pieces, collections] = await Promise.all([
+      pool(
+        known.map((c) => c.address),
+        4,
+        (mint) => getCollectionPieces(mint).catch(() => [] as Piece[]),
+      ),
+      collectionsRunBy(owner, [...mints]),
+    ]);
+    for (const p of pieces.flat()) if (p.owner === owner && !found.has(p.address)) found.set(p.address, p);
+    const held = [...found.values()];
 
     // Lapsed listings stay here: the piece is still in escrow until its seller relists or withdraws it.
     const [listed, offers, auctions, collectionOffers] = await Promise.all([
@@ -791,6 +818,8 @@ export type CollectionDetail = {
   /** Who the collection belongs to: the authority, or while a drop holds that, the drop's creator. */
   creator: string;
   minted: number;
+  /** Numbers given out so far; past PIECES_PER_COLLECTION the page shows only the first ones. */
+  nextId: number;
   items: CollectionItem[];
   traits: TraitTable;
   /** The cheapest fixed-price listing carrying each trait value. */
@@ -876,6 +905,7 @@ export function getCollection(mint: string): Promise<CollectionDetail | null> {
       authority: m.authority,
       creator: dropState && m.authority === dropAddress(mint) ? dropState.creator : m.authority,
       minted: Number(m.supply),
+      nextId: Number(m.nextId),
       items,
       traits: table,
       traitFloors,

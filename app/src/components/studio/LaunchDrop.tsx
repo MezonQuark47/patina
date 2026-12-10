@@ -7,7 +7,7 @@ import { fromRaw, toRaw } from "@/chain/amount";
 import type { Drop } from "@/chain/accounts";
 import type { DropTerms } from "@/chain/instructions";
 import { plateTemplate } from "@/chain/metadata";
-import type { Currency } from "@/chain/network";
+import { PIECES_PER_COLLECTION, type Currency } from "@/chain/network";
 import { StepLabel } from "@/components/shell/StepLabel";
 import { parseAddresses } from "@/lib/address";
 import { useBatch, type Step } from "@/wallet/batch";
@@ -35,7 +35,8 @@ const RUNS = [
   { label: "30 days", ms: 30 * DAY },
 ];
 
-export type DropArtwork = { mode: "plate" | "url"; seed: string; title: string; url: string };
+/** `upload` puts a picked file on IPFS and returns the address to mint with. */
+export type DropArtwork = { mode: "plate" | "url" | "file"; seed: string; title: string; url: string; upload: () => Promise<string> };
 type Clock = { msPerSlot: number } | null;
 
 /** "2025-06-01T18:30" in the browser's own time zone, for a datetime-local input. */
@@ -51,7 +52,7 @@ export function LaunchDrop({
   clock,
   onLaunched,
 }: {
-  collection: { address: string; label: string; hasProfile: boolean; inDrop: boolean };
+  collection: { address: string; label: string; hasProfile: boolean; inDrop: boolean; nextId: string };
   artwork: DropArtwork;
   usdMint: string | null;
   clock: Clock;
@@ -60,7 +61,9 @@ export function LaunchDrop({
   const { address, thru } = useSession();
   const batch = useBatch();
   const [existing, setExisting] = useState<(Drop & { key: string }) | null>(null);
-  const [kind, setKind] = useState<"series" | "edition">("series");
+  const [picked, setKind] = useState<"series" | "edition">("series");
+  // One uploaded image has one set of details, so every mint is the same work.
+  const kind = artwork.mode === "file" ? "edition" : picked;
   const [currency, setCurrency] = useState<Currency>("THRUSD");
   const [amount, setAmount] = useState("");
   const [open, setOpen] = useState(false);
@@ -128,6 +131,8 @@ export function LaunchDrop({
     );
   }
 
+  // A drop numbers its pieces on from the collection's next free number.
+  const room = BigInt(PIECES_PER_COLLECTION) - (current ? current.firstId : BigInt(collection.nextId));
   const parsed = parseAddresses(list);
   const busy = batch.phase === "session" || batch.phase === "running";
 
@@ -150,8 +155,12 @@ export function LaunchDrop({
     try {
       const price = amount.trim() ? toRaw(amount, currency) : 0n;
       const allowPrice = withList ? (allowAmount.trim() ? toRaw(allowAmount, currency) : 0n) : price;
-      const cap = open ? 0n : BigInt(supply.trim() || "0");
-      if (!open && (cap < 1n || cap > 100_000n)) throw new Error("Supply has to be between 1 and 100,000.");
+      if (room < 1n) throw new Error(`${collection.label} already has ${PIECES_PER_COLLECTION} pieces, the most Patina shows per collection on betanet.`);
+      // On betanet an open edition still stops where the collection's room ends.
+      const cap = open ? room : BigInt(supply.trim() || "0");
+      if (!open && (cap < 1n || cap > room)) {
+        throw new Error(`Supply has to be between 1 and ${room}: Patina shows up to ${PIECES_PER_COLLECTION} pieces per collection on betanet.`);
+      }
       if (open && !runMs) throw new Error("An open edition needs an end date.");
       if (open && runMs === KEEP && current && !current.endSlot) throw new Error("An open edition needs an end date.");
       const perWallet = Number(limit.trim() || "0");
@@ -168,7 +177,7 @@ export function LaunchDrop({
       const publicSlot = withList ? startSlot + window : startSlot;
       const run = runMs === KEEP && current ? (current.endSlot ? current.endSlot - current.publicSlot : 0n) : runMs > 0 ? slots(runMs) : 0n;
       const endSlot = run ? publicSlot + run : 0n;
-      const uri = keepArt && current ? current.uri : template();
+      const uri = keepArt && current ? current.uri : artwork.mode === "file" ? await artwork.upload() : template();
       terms = { currency, price, allowPrice, startSlot, publicSlot, endSlot, supply: cap, walletLimit: perWallet, uri };
     } catch (err) {
       setError((err as Error).message);
@@ -205,9 +214,15 @@ export function LaunchDrop({
     <div className={s.drop}>
       {!(current && keepArt) && (
         <div className={s.choice} role="radiogroup" aria-label="What collectors mint">
-          <button role="radio" aria-checked={kind === "series"} onClick={() => setKind("series")}>
+          <button role="radio" aria-checked={kind === "series"} onClick={() => setKind("series")} disabled={artwork.mode === "file"}>
             <b>Series</b>
-            <span>{artwork.mode === "plate" ? "Every mint is a new plate, numbered" : "Every mint gets its own metadata, by number"}</span>
+            <span>
+              {artwork.mode === "plate"
+                ? "Every mint is a new plate, numbered"
+                : artwork.mode === "file"
+                  ? "Needs its own metadata per piece; link it by URL with {n}"
+                  : "Every mint gets its own metadata, by number"}
+            </span>
           </button>
           <button role="radio" aria-checked={kind === "edition"} onClick={() => setKind("edition")}>
             <b>Edition</b>
@@ -259,7 +274,7 @@ export function LaunchDrop({
       </div>
       <label className={s.check}>
         <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
-        Open edition: no cap, anyone can mint until the end date
+        Open edition: anyone can mint until the end date, up to {room.toString()} on betanet
       </label>
 
       <div className={s.pair}>

@@ -48,6 +48,31 @@ app/scripts         betanet scripts: e2e runs, demo seeding, config changes
 
 On the site, Create has a "Sell it as a drop" form (series or edition, price, supply or open edition, start, length, allowlist, per-wallet limit) and can also mint several copies of one work straight to the creator. Pieces that share a URI are numbered as an edition on their pages.
 
+## Artwork and metadata
+
+A piece's URI is one of:
+
+- `patina:plate/<seed>?n=<name>&c=<collection>`: a generative plate, drawn from the seed the same way everywhere.
+- A link to a metadata document in the usual NFT shape (`name`, `description`, `image`, `attributes`, plus `collection` for Patina), or straight to an image. `https://`, `ipfs://` (also the older `ipfs://ipfs/`) and `ar://` are read, and so are path or subdomain IPFS gateway links. Each IPFS file is asked of several gateways at once (`ipfs.io` alone turns most server requests away), and Arweave's redirects are followed, each hop checked like the first.
+- `data:application/json,…`: the document itself, inline.
+
+Create can also upload: with `PINATA_JWT` set, it shows an "Upload a file" tab. The browser sends the image straight to Pinata on a signed address that lasts two minutes (so it never passes through a function, which Vercel caps at 4.5 MB), then `/api/upload` pins the piece's JSON pointing at it, and the NFT stores `ipfs://<cid>` of that JSON. Images up to 20 MB in PNG, JPEG, GIF, WebP or AVIF. A drop can sell an uploaded image as an edition; a series needs its own metadata per piece, which a URL with `{n}` gives.
+
+To turn it on, create an API key in Pinata that may write files (`org:files:write`; an admin key works too) and set its JWT as `PINATA_JWT`. Optionally set `PINATA_GATEWAY` to the account's dedicated gateway domain (`<name>.mypinata.cloud`): the server then fetches uploaded files from it first, which serves them at once. The uploads route is rate limited per address.
+
+Names written by a piece's creator are cut to 80 characters, wrap even without spaces, and stop after two lines in page titles; Patina's own forms ask for 40 (piece) and 48 (collection).
+
+## Limits on betanet
+
+There is no index to ask "what does this wallet hold" or "list this collection", so the site reads accounts one by one and keeps the reads bounded:
+
+- **240 pieces per collection** (`PIECES_PER_COLLECTION` in `app/src/chain/network.ts`). Collection pages and wallets' holdings read a collection's first 240 pieces. Create stops minting into a collection at 240, and a drop's supply (an open edition included) is capped at the room the collection has left. A collection minted past 240 elsewhere says so on its page.
+- **1,000 accounts per kind** for listings, offers, auctions, collection offers, drops and named collections.
+- **A wallet's holdings** come from its recent history plus every collection the site knows (traded or named), and Create also asks about the collections the browser created. A piece in a collection the site has never seen, which the wallet has not touched in the last day or two, does not show.
+- **History** is about 39 hours, as described under Known gaps.
+
+An indexer with its own storage would lift all four.
+
 ## Auctions
 
 - `create_auction` moves the piece into its auction account at `pda(market, sha256("patina.auction" || nft))`, with a reserve, a minimum raise (`step_bps`) and a length in slots (60 to 20,000,000).
@@ -81,7 +106,7 @@ What the program trusts:
 
 What the site does about input it does not control:
 
-- Piece metadata is fetched by the server only from public HTTPS hosts: no redirects, no private, loopback or link-local addresses (checked after DNS), 2 s timeout, 64 KB cap. Images are shown only from HTTPS or IPFS; the share card inlines them through the same guard.
+- Piece metadata is fetched by the server only from public HTTPS hosts: no private, loopback or link-local addresses (checked after DNS, again on each of up to three redirects), 2 s timeout, 64 KB cap. Images are shown only from HTTPS, IPFS or Arweave; the share card inlines them through the same guard.
 - Names from metadata are stripped of control and direction-override characters and quoted before they reach a wallet approval prompt.
 - Every page is sent with `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `nosniff` and a strict referrer policy. The image optimizer is off.
 - Route handlers are rate limited per client address (`x-vercel-forwarded-for`, then `x-real-ip`, then `x-forwarded-for`; only trustworthy behind Vercel or a proxy that overwrites them). The limiter is in memory, so on a host with many instances it only blunts abuse; the host's own firewall should carry the real limits, including for pages, which read the chain on every cache miss.
@@ -109,7 +134,7 @@ npm run dev            # http://localhost:3000
 npm run dev:https      # passkeys stay inside the wallet iframe; asks to trust a local CA once
 ```
 
-`app/.env.local` holds `THRU_API_KEY` for server-side reads and, optionally, `PATINA_KEEPER_KEY` for settling auctions. Both are only read on the server and never shipped to the browser.
+`app/.env.local` holds `THRU_API_KEY` for server-side reads and, optionally, `PATINA_KEEPER_KEY` for settling auctions and `PINATA_JWT` / `PINATA_GATEWAY` for uploads (see Artwork and metadata). All are only read on the server and never shipped to the browser.
 
 ## Deploying to Vercel
 
@@ -118,6 +143,7 @@ npm run dev:https      # passkeys stay inside the wallet iframe; asks to trust a
    - `THRU_API_KEY`: the Thru API key from `app/.env.local`.
    - `PATINA_KEEPER_KEY`: the keeper's hex private key from `app/.env.local`; it only pays for keeper transactions.
    - `CRON_SECRET`: any long random string, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+   - `PINATA_JWT` and `PINATA_GATEWAY` (optional): turn on uploads in Create.
 3. Deploy. Every push to `main` deploys again.
 
 A serverless host keeps no process running, so the keeper loop from `src/instrumentation.ts` is off there. Instead `/api/keeper` runs one pass (close finished drops, settle closed auctions) for a caller sending `Authorization: Bearer <CRON_SECRET>`:
@@ -130,7 +156,7 @@ Speed on a serverless host:
 - The views that take many chain reads (listings, events, collections, collection and drop pages, piece pages, holdings, the search index) also go to Next's data cache, which every server instance shares, so a fresh instance does not rebuild them from the chain. A trade drops the piece's and the wallet's copies at once; the market-wide views refresh behind the scenes within seconds. Open tabs ask `/api/refresh` when a market event arrives, since only a route handler may clear that cache.
 - Explore, collections, drops and activity are regenerated pages: visitors get a ready copy from the CDN, rebuilt in the background every few seconds.
 - Plates are served as JPEGs from `/plate/<seed>?w=480|720`, drawn on the server by a CPU port of the shader (`src/lib/plate-pixels.ts`) and cached for good; the browser only draws one itself if that image fails. After a deploy, `npm run warm:plates -- https://<site>` has the CDN make every current plate once.
-- Images that pieces point to (https, or IPFS through several public gateways at once) are fetched once by `/media`, resized to 480 or 720 px WebP and cached by the CDN, the way marketplaces run their own image CDN. The route only serves addresses the server signed (with a key derived from `CRON_SECRET`), so it is not an open proxy. If it fails, the browser tries the original address.
+- Images that pieces point to (https, Arweave, or IPFS through several gateways at once) are fetched once by `/media`, resized to 480 or 720 px WebP and cached by the CDN, the way marketplaces run their own image CDN. The route only serves addresses the server signed (with a key derived from `CRON_SECRET`), so it is not an open proxy. If it fails, the browser tries the original address.
 - A page whose chain read fails shows a retry screen (`src/app/error.tsx`) that tries once by itself.
 
 Other things to know there: live updates (`/api/live`) are a server-sent event stream that a function holds for at most five minutes before the browser reconnects; caches and rate limits live in each function instance's memory, so add Vercel Firewall rules for stricter limits; on HTTPS the wallet's passkey prompts stay inside its own frame.

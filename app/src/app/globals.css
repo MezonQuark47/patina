@@ -168,3 +168,19 @@ svg {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* See NameText. */
+.name-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name-text[data-long] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  /* Room for descenders on the last line, which the clip would cut at a display face's tight leading. */
+  line-height: 1.12;
+}

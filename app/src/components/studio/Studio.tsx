@@ -7,13 +7,15 @@ import { decodeNftMint } from "@/chain/accounts";
 import { nftAddress, nftMintAddress } from "@/chain/addresses";
 import { nftInitializeMintIx, nftMintToIx } from "@/chain/instructions";
 import { plateUri } from "@/chain/metadata";
-import { explorer, PROGRAM } from "@/chain/network";
+import { explorer, PIECES_PER_COLLECTION, PROGRAM } from "@/chain/network";
 import { LivePlate } from "@/components/plate/LivePlate";
 import { StepLabel } from "@/components/shell/StepLabel";
 import { short } from "@/lib/format";
+import { MAX_DESCRIPTION, MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "@/lib/upload-rules";
 import { useBatch } from "@/wallet/batch";
 import { useHoldings } from "@/wallet/useHoldings";
 import { creationProof } from "@/wallet/trade";
+import { uploadArtwork, uploadProblem, type UploadStage } from "@/wallet/upload";
 import { useSession, useTx, type TxState } from "@/wallet/useSession";
 import { CollectionDetails } from "./CollectionDetails";
 import { CollectionSettings } from "./CollectionSettings";
@@ -66,17 +68,17 @@ function StatusLine({ state, idle }: { state: TxState; idle?: string }) {
 /** A run of copies is one signing session; past this, open a drop instead. */
 const MAX_COPIES = 20;
 
-export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { msPerSlot: number } | null }) {
+export function Studio({ usdMint, clock, uploads }: { usdMint: string | null; clock: { msPerSlot: number } | null; uploads: boolean }) {
   const { address, thru, signIn } = useSession();
-  const { data, reload } = useHoldings(address);
+  const [names, setNames] = useState<Record<string, string>>(() => (typeof window === "undefined" ? {} : readNames()));
+  const { data, reload } = useHoldings(address, Object.keys(names));
   const collectionTx = useTx();
   const castTx = useTx();
   const copiesRun = useBatch();
 
-  const [names, setNames] = useState<Record<string, string>>(() => (typeof window === "undefined" ? {} : readNames()));
   const [selected, setSelected] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
-  const [mode, setMode] = useState<"plate" | "url">("plate");
+  const [mode, setMode] = useState<"plate" | "url" | "file">("plate");
   const [seed, setSeed] = useState(() => randomHex(12));
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -84,6 +86,21 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
   const [formError, setFormError] = useState<string | null>(null);
   const [purpose, setPurpose] = useState<"mint" | "drop">("mint");
   const [copies, setCopies] = useState("1");
+  const [file, setFile] = useState<File | null>(null);
+  const [description, setDescription] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [uploadStage, setUploadStage] = useState<UploadStage | null>(null);
+  const [uploaded, setUploaded] = useState<{ key: string; uri: string } | null>(null);
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
+  const startOver = () => {
+    setSeed(randomHex(12));
+    setTitle("");
+    setFile(null);
+    setDescription("");
+    setUploaded(null);
+  };
 
   // /studio#drop opens straight on the drop form.
   useEffect(() => {
@@ -99,6 +116,7 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
   );
 
   const current = collections.find((c) => c.address === selected) ?? collections[0] ?? null;
+  const room = current ? Math.max(0, PIECES_PER_COLLECTION - Number(current.nextId)) : 0;
 
   const openCollection = async () => {
     if (!thru || !address || !newName.trim()) return;
@@ -119,20 +137,55 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
     await reload();
   };
 
+  const pickFile = (picked: File | undefined) => {
+    if (!picked) return;
+    const problem = uploadProblem(picked);
+    setFormError(problem);
+    if (!problem) setFile(picked);
+  };
+
+  // A file goes up once: retrying a mint that failed after the upload, or
+  // launching a drop with the same work, reuses the address it got.
+  const fileKey = file ? [file.name, file.size, file.lastModified, title.trim(), description.trim(), current?.label].join("|") : "";
+  const uploadedUri = async () => {
+    if (!file) throw new Error("Pick an image to upload.");
+    if (uploaded?.key === fileKey) return uploaded.uri;
+    try {
+      const uri = await uploadArtwork(
+        file,
+        { name: title.trim() || "Untitled", description: description.trim(), collection: current?.label ?? "" },
+        setUploadStage,
+      );
+      setUploaded({ key: fileKey, uri });
+      return uri;
+    } finally {
+      setUploadStage(null);
+    }
+  };
+
   const castPiece = async () => {
     if (!thru || !address || !current) return;
     const collectionName = current.label;
+    const count = Math.min(MAX_COPIES, Math.max(1, Number(copies) || 1));
+    if (count > room) {
+      setFormError(
+        room
+          ? `${collectionName} has room for ${room} more ${room === 1 ? "piece" : "pieces"}: Patina shows up to ${PIECES_PER_COLLECTION} per collection on betanet.`
+          : `${collectionName} is full: Patina shows up to ${PIECES_PER_COLLECTION} pieces per collection on betanet. Create another collection to keep minting.`,
+      );
+      return;
+    }
+
+    setFormError(null);
     let uri: string;
     try {
-      uri = mode === "plate" ? plateUri(seed, title.trim() || "Untitled", collectionName) : url.trim();
+      uri = mode === "plate" ? plateUri(seed, title.trim() || "Untitled", collectionName) : mode === "file" ? await uploadedUri() : url.trim();
       if (new TextEncoder().encode(uri).length > 256) throw new Error("That URL is longer than the 256 bytes an item can store.");
     } catch (err) {
       setFormError((err as Error).message);
       return;
     }
-    setFormError(null);
 
-    const count = Math.min(MAX_COPIES, Math.max(1, Number(copies) || 1));
     if (count > 1) {
       const made: string[] = [];
       const done = await copiesRun.run(
@@ -157,8 +210,7 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
       );
       if (done.length) {
         setCast(made[0] ?? null);
-        setSeed(randomHex(12));
-        setTitle("");
+        startOver();
         await reload();
       }
       return;
@@ -179,8 +231,7 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
     });
     if (!sig) return;
     setCast(nft);
-    setSeed(randomHex(12));
-    setTitle("");
+    startOver();
     await reload();
   };
 
@@ -235,13 +286,48 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
         <div className={s.preview}>
           {mode === "plate" ? (
             <LivePlate seed={seed} className={s.canvas} />
+          ) : mode === "file" ? (
+            <label
+              className={`${s.canvas} ${s.blank} ${s.pick}`}
+              data-over={dragging || undefined}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                pickFile(e.dataTransfer.files[0]);
+              }}
+            >
+              {preview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview} alt="" />
+              ) : (
+                <span className={s.pickText}>
+                  Drop an image here, or click to choose one
+                  <small>PNG, JPEG, GIF, WebP or AVIF, up to {MAX_UPLOAD_BYTES / 1024 / 1024} MB</small>
+                </span>
+              )}
+              <input
+                type="file"
+                accept={UPLOAD_TYPES.join(",")}
+                onChange={(e) => {
+                  pickFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
           ) : url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={url} alt="" className={s.canvas} />
           ) : (
             <div className={`${s.canvas} ${s.blank}`}>Paste an image URL</div>
           )}
-          <span className={s.hint}>{mode === "plate" ? "Live preview · move your cursor over it" : "Preview"}</span>
+          <span className={s.hint}>
+            {mode === "plate" ? "Live preview · move your cursor over it" : mode === "file" && file ? `${file.name} · click or drop to replace` : "Preview"}
+          </span>
         </div>
 
         <div className={s.controls} id="drop">
@@ -258,8 +344,13 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
             <button role="tab" aria-selected={mode === "plate"} onClick={() => setMode("plate")}>
               Generative artwork
             </button>
+            {uploads && (
+              <button role="tab" aria-selected={mode === "file"} onClick={() => setMode("file")}>
+                Upload a file
+              </button>
+            )}
             <button role="tab" aria-selected={mode === "url"} onClick={() => setMode("url")}>
-              Upload by URL
+              From a URL
             </button>
           </div>
 
@@ -276,6 +367,18 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
                 <button onClick={() => setSeed(randomHex(12))}>Randomize</button>
               </div>
             </div>
+          ) : mode === "file" ? (
+            <label className={s.field}>
+              <span className={s.k}>Description</span>
+              <textarea
+                className={s.area}
+                value={description}
+                maxLength={MAX_DESCRIPTION}
+                rows={3}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Optional. Shown on the item page and anywhere else that reads NFT metadata."
+              />
+            </label>
           ) : (
             <label className={s.field}>
               <span className={s.k}>Image or metadata URL</span>
@@ -283,12 +386,18 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
             </label>
           )}
 
+          {uploadStage && (
+            <p className={s.status} data-stage="submit">
+              {uploadStage === "image" ? "Uploading the image to IPFS" : "Saving its details to IPFS"}
+            </p>
+          )}
+
           {purpose === "drop" ? (
             current ? (
               <LaunchDrop
                 key={current.address}
                 collection={current}
-                artwork={{ mode, seed, title, url }}
+                artwork={{ mode, seed, title, url, upload: uploadedUri }}
                 usdMint={usdMint}
                 clock={clock}
                 onLaunched={reload}
@@ -325,7 +434,7 @@ export function Studio({ usdMint, clock }: { usdMint: string | null; clock: { ms
               <button
                 className={s.cast}
                 onClick={castPiece}
-                disabled={castTx.busy || copiesRun.busy || !current || (mode === "url" && !url.trim())}
+                disabled={castTx.busy || copiesRun.busy || Boolean(uploadStage) || !current || (mode === "url" && !url.trim()) || (mode === "file" && !file)}
               >
                 {Number(copies) > 1 ? `Mint ${Math.min(MAX_COPIES, Number(copies))} copies` : "Mint NFT"}
               </button>

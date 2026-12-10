@@ -103,6 +103,16 @@
   color: var(--text);
 }
 
+.capped {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  font-size: 14px;
+  color: var(--text-2);
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;

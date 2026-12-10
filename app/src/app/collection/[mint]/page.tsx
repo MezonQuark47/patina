@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { getCollectionAnalytics, similarCollections } from "@/chain/explore";
-import { explorer } from "@/chain/network";
+import { explorer, PIECES_PER_COLLECTION } from "@/chain/network";
 import { getActivity, getChainClock, getCollection, getConfig, getVault } from "@/chain/server";
 import { MakeCollectionOffer } from "@/components/collection/CollectionOffers";
 import { currentPrice, PhaseChip, priceLabel, Progress } from "@/components/drop/DropCard";
@@ -15,6 +15,7 @@ import { Avatar } from "@/components/shell/Avatar";
 import { Colophon } from "@/components/shell/Colophon";
 import { Report } from "@/components/shell/Report";
 import { Verified } from "@/components/shell/Verified";
+import { NameText } from "@/components/shell/NameText";
 import { short } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
 import { money, pairText } from "@/lib/price";
@@ -65,7 +66,7 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
             <div className={s.logo}>{cover && <Artwork meta={cover.meta} address={cover.address} alt="" size={320} />}</div>
             <div className={s.titles}>
               <h1 className={s.name}>
-                {detail.name ?? "Untitled collection"}
+                <NameText text={detail.name ?? "Untitled collection"} />
                 {detail.verified && <Verified size={30} title="Verified by Patina" />}
               </h1>
               <p className={s.by}>
@@ -129,6 +130,13 @@ export default async function CollectionPage(props: PageProps<"/collection/[mint
         )}
 
         <Lookalikes verified={detail.verified} lookalikes={lookalikes} />
+
+        {detail.nextId > PIECES_PER_COLLECTION && (
+          <p className={s.capped}>
+            Showing the first {PIECES_PER_COLLECTION} of {detail.minted} pieces. On betanet Patina reads up to {PIECES_PER_COLLECTION} pieces
+            per collection; the rest stay on chain but are not listed here.
+          </p>
+        )}
 
         <div className={s.meta}>
           <ul className={s.badges}>

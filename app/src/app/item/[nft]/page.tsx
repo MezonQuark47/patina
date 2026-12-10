@@ -19,6 +19,7 @@ import { PieceCard, pieceName } from "@/components/piece/PieceCard";
 import { Ago } from "@/components/shell/Ago";
 import { Avatar } from "@/components/shell/Avatar";
 import { Colophon } from "@/components/shell/Colophon";
+import { NameText } from "@/components/shell/NameText";
 import { short, slot } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
 import { LiveRefresh } from "@/live/LiveRefresh";
@@ -194,10 +195,12 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
 
           <div className={s.right}>
             <Link href={`/collection/${piece.mint}`} className={s.coll}>
-              {collectionName}
+              <span className={s.collName}>{collectionName}</span>
               {piece.verified && <Verified size={16} />}
             </Link>
-            <h1 className={s.name}>{name}</h1>
+            <h1 className={s.name}>
+              <NameText text={name} />
+            </h1>
             <div className={s.owner}>
               <span>
                 {seller ? "Listed by" : "Owned by"}{" "}

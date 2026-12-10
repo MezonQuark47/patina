@@ -23,3 +23,10 @@ export const explorer = {
   address: (address: string) => `${EXPLORER_URL}/address/${address}?network=betanet`,
   tx: (signature: string) => `${EXPLORER_URL}/tx/${signature}?network=betanet`,
 };
+
+/**
+ * There is no index to page through, so a collection's pieces are read one
+ * account at a time. On betanet Patina reads, shows and lets you mint up to
+ * this many per collection.
+ */
+export const PIECES_PER_COLLECTION = 240;

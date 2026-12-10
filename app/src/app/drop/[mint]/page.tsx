@@ -17,6 +17,7 @@ import { Avatar } from "@/components/shell/Avatar";
 import { Colophon } from "@/components/shell/Colophon";
 import { Countdown } from "@/components/shell/Countdown";
 import { Verified } from "@/components/shell/Verified";
+import { NameText } from "@/components/shell/NameText";
 import { short } from "@/lib/format";
 import { isAddress } from "@/lib/limit";
 import { LiveRefresh } from "@/live/LiveRefresh";
@@ -101,7 +102,7 @@ export default async function DropPage(props: PageProps<"/drop/[mint]">) {
                 {drop.edition ? "Edition drop" : "Series drop"} · <PhaseChip drop={drop} inline />
               </p>
               <h1>
-                {name}
+                <NameText text={name} />
                 {drop.verified && <Verified size={28} title="Verified by Patina" />}
               </h1>
               <p className={s.by}>

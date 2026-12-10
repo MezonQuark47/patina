@@ -328,6 +328,53 @@
   cursor: default;
 }
 
+/* The drop zone for an uploaded file; the picked image shows whole, not cropped. */
+.pick {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  transition: box-shadow 0.2s var(--ease-out), background-color 0.2s;
+}
+
+.pick:hover,
+.pick:focus-within,
+.pick[data-over] {
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.pick[data-over] {
+  background-color: var(--paper-3);
+}
+
+.pick img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pickText {
+  display: grid;
+  gap: 6px;
+  padding: 0 24px;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.pickText small {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
 .hint {
   position: absolute;
   left: 20px;

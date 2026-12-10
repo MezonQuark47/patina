@@ -41,14 +41,30 @@ export function plateUri(seed: string, name: string, collection: string) {
 }
 
 /**
- * Image addresses come from whoever minted the piece. Only HTTPS (and IPFS
- * through a public gateway) is shown, so a piece cannot load over plain HTTP
- * or smuggle in some other scheme.
+ * Names that fill a whole line of a page's title, uncut, still read as names;
+ * past this they are cut short. Patina's own forms ask for far less, but a
+ * piece minted elsewhere can name itself anything.
+ */
+const NAME_LIMIT = 80;
+
+export function cleanName(value: string | null | undefined): string | null {
+  const text = cleanText(value);
+  if (!text || text.length <= NAME_LIMIT) return text;
+  return `${text.slice(0, NAME_LIMIT - 1).trimEnd()}…`;
+}
+
+/**
+ * Image addresses come from whoever minted the piece. Only HTTPS (and IPFS or
+ * Arweave through a public gateway) is shown, so a piece cannot load over plain
+ * HTTP or smuggle in some other scheme. The server fetches IPFS files from
+ * several gateways, whichever this address names.
  */
 export function safeImage(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const v = value.trim();
-  if (v.startsWith("ipfs://")) return `https://ipfs.io/ipfs/${v.slice(7)}`;
+  // Both ipfs://<cid> and the older ipfs://ipfs/<cid> are in use.
+  if (v.startsWith("ipfs://")) return `https://ipfs.io/ipfs/${v.slice(7).replace(/^ipfs\//, "")}`;
+  if (v.startsWith("ar://")) return `https://arweave.net/${v.slice(5)}`;
   try {
     return new URL(v).protocol === "https:" ? v : null;
   } catch {
@@ -62,8 +78,8 @@ function fromJson(raw: unknown): PieceMeta {
   const str = (v: unknown) => (typeof v === "string" ? cleanText(v) : null);
   return {
     ...emptyMeta,
-    name: str(o.name),
-    collection: str(o.collection) ?? str((o.collection as Record<string, unknown> | undefined)?.name),
+    name: cleanName(str(o.name)),
+    collection: cleanName(str(o.collection) ?? str((o.collection as Record<string, unknown> | undefined)?.name)),
     description: str(o.description),
     image: safeImage(o.image) ?? safeImage(o.image_url),
     attributes: Array.isArray(o.attributes)
@@ -85,7 +101,7 @@ export function parseUri(uri: string): PieceMeta {
   if (value.startsWith("patina:plate/")) {
     const [path, query = ""] = value.slice("patina:plate/".length).split("?");
     const params = new URLSearchParams(query);
-    return { ...emptyMeta, plate: path, name: cleanText(params.get("n"), 120), collection: cleanText(params.get("c"), 120) };
+    return { ...emptyMeta, plate: path, name: cleanName(params.get("n")), collection: cleanName(params.get("c")) };
   }
 
   if (value.startsWith("data:application/json")) {

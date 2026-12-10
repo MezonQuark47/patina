@@ -6,12 +6,16 @@ import { useEffect, useState } from "react";
 import type { CollectionRow } from "@/chain/explore";
 import { Artwork } from "@/components/piece/Artwork";
 import { Avatar } from "@/components/shell/Avatar";
+import { NameText } from "@/components/shell/NameText";
 import { short } from "@/lib/format";
 import { pairText } from "@/lib/price";
 import { Verified } from "@/components/shell/Verified";
 import s from "./Featured.module.css";
 
 const DWELL_MS = 6500;
+
+/** Past this many characters a name no longer fits the card at full size, so it is set a size smaller. */
+const LONG_TITLE = 14;
 
 /** The top collections, one at a time, over a blurred field of their own art. */
 export function Featured({ rows }: { rows: CollectionRow[] }) {
@@ -36,8 +40,8 @@ export function Featured({ rows }: { rows: CollectionRow[] }) {
           </div>
           <div className={s.copy}>
             <p className={s.tag}>Featured collection</p>
-            <h2 className={s.name}>
-              <span>{c.name ?? "Untitled collection"}</span>
+            <h2 className={s.name} data-long={(c.name ?? "Untitled collection").length > LONG_TITLE || undefined}>
+              <NameText text={c.name ?? "Untitled collection"} />
               {c.verified && <Verified size={30} title="Verified by Patina" />}
             </h2>
             {c.authority && (

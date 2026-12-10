@@ -126,12 +126,14 @@
 
 .details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;
 }
 
 .details div {
   display: flex;
+  min-width: 0;
   justify-content: space-between;
   gap: 20px;
   font-size: 14px;
@@ -176,9 +178,17 @@
   align-items: center;
   gap: 6px;
   justify-self: start;
+  max-width: 100%;
   font-size: 15px;
   font-weight: 600;
   color: var(--text-2);
+}
+
+.collName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .coll:hover {
