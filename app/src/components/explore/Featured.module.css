@@ -67,6 +67,9 @@
 }
 
 .name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   margin: 0;
   font-family: var(--font-display), sans-serif;
   font-size: clamp(40px, 4.4vw, 72px);

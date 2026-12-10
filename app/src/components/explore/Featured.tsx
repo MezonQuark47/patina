@@ -37,7 +37,8 @@ export function Featured({ rows }: { rows: CollectionRow[] }) {
           <div className={s.copy}>
             <p className={s.tag}>Featured collection</p>
             <h2 className={s.name}>
-              {c.name ?? "Untitled collection"} {c.verified && <Verified size={30} />}
+              <span>{c.name ?? "Untitled collection"}</span>
+              {c.verified && <Verified size={30} title="Verified by Patina" />}
             </h2>
             {c.authority && (
               <p className={s.by}>
