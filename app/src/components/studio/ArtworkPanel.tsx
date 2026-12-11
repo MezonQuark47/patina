@@ -171,7 +171,7 @@ export function ArtworkPanel({ art, uploads, locked }: { art: ArtworkState; uplo
               <button onClick={() => input.current?.click()}>Replace</button>
             </>
           ) : (
-            <span>Stored on IPFS, so it stays reachable whatever happens to Patina.</span>
+            <span>Saved to IPFS and pinned by Patina. Any IPFS gateway can serve it, and anyone can pin a copy.</span>
           ))}
         {art.mode === "plate" && (
           <>

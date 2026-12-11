@@ -129,7 +129,7 @@ function Frame({ art, uploads, locked, bar, children }: { art: ArtworkState; upl
     <CreateFrame
       step="Launch a drop"
       title="Launch a drop"
-      intro="Collectors mint the pieces themselves from the drop's page, at your price and on your schedule. The money goes straight to you."
+      intro="Collectors mint the pieces themselves from the drop's page, at your price and on your schedule. Each mint pays you directly, less the 2.5% marketplace fee."
       aside={<ArtworkPanel art={art} uploads={uploads} locked={locked} />}
       bar={bar}
     >

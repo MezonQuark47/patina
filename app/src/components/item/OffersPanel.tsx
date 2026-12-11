@@ -349,6 +349,7 @@ export function OffersPanel({
           </div>
           <p className={s.note}>
             Your {currency} is held in escrow until the owner accepts or you cancel. You&apos;re only charged once.
+            {days > 0 && " Once it expires no one can accept it; cancel it to get your money back."}
           </p>
           {currency === "THRUSD" && needsUsdAccount ? (
             <button className={s.cta} onClick={openUsd} disabled={busy}>

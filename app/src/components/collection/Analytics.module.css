@@ -311,3 +311,9 @@
   font-size: 14px;
   color: var(--text-3);
 }
+
+.history {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-3);
+}

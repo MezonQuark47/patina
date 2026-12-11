@@ -15,7 +15,7 @@ const WORDS = ["PATINA", "IN PLAIN\nSIGHT", "BOUND\nTOGETHER", "YOURS\nALONE", "
 const RAIL = ["Patina", "In plain sight", "Bound together", "Yours alone", "Step inside"];
 const STOPS = [0.12, 0.34, 0.56, 0.78];
 
-/** `settled`: transactions the market settled in the last 24 hours, or null when the chain did not answer in time. */
+/** `settled`: market program transactions in the last 24 hours, or null when the chain did not answer in time. */
 export type ChainPulse = { height: string | null; msPerSlot: number; loadedAt: number; settled: number | null };
 
 export function Vitrine({ chain }: { chain: ChainPulse }) {
@@ -162,8 +162,8 @@ export function Vitrine({ chain }: { chain: ChainPulse }) {
             </h1>
             <p className={s.heroText}>
               <span data-rise>
-                Collect and trade NFTs where every listing, offer, bid and sale is recorded on chain: public, permanent and
-                verifiable by anyone.
+                Collect and trade NFTs where every listing, offer, bid and sale is recorded on chain, in public, for anyone
+                to check.
               </span>
             </p>
             <div className={s.heroActions}>
@@ -211,12 +211,12 @@ export function Vitrine({ chain }: { chain: ChainPulse }) {
             <h2 className={s.stepTitle}>Yours alone.</h2>
             <p className={s.stepText}>
               Sign in and sign trades with a passkey on your own device. No seed phrase to store, no browser extension to
-              install, and no one else holding your keys.
+              install, and Patina never sees your keys.
             </p>
             <ul className={s.facts}>
               <li>Passkey wallet</li>
               <li>No seed phrase</li>
-              <li>Self-custody</li>
+              <li>No extension</li>
             </ul>
           </section>
 
@@ -233,7 +233,7 @@ export function Vitrine({ chain }: { chain: ChainPulse }) {
                   <dd>Set by creators</dd>
                 </div>
                 <div>
-                  <dt>Settled, last 24 h</dt>
+                  <dt>Transactions, last 24 h</dt>
                   <dd>
                     <Settled initial={chain.settled} />
                   </dd>
@@ -262,9 +262,9 @@ export function Vitrine({ chain }: { chain: ChainPulse }) {
 }
 
 /**
- * Transactions the market settled in the last day, counting up as new ones
- * land, the way the block height beside it does. Each counts once, however
- * many events it wrote.
+ * Transactions that went through the market program in the last day (sales,
+ * listings, offers, bids, mints alike), counting up as new ones land, the way
+ * the block height beside it does. Each counts once, however many events it wrote.
  */
 function Settled({ initial }: { initial: number | null }) {
   const [count, setCount] = useState(initial);

@@ -232,7 +232,7 @@ function Form({ uploads, initial }: { uploads: boolean; initial: string | null }
       </Section>
 
       {art.mode === "file" ? (
-        <Section title="Details" help="Saved with the image on IPFS, in the format every NFT marketplace reads.">
+        <Section title="Details" help="Saved with the image on IPFS, in the standard metadata format most NFT marketplaces read.">
           <Field label="Description" note="Optional">
             <textarea
               className={c.input}

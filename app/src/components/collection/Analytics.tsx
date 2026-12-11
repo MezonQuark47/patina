@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Analytics as Data, Range, Sale } from "@/chain/analytics";
 import { fromRaw } from "@/chain/amount";
-import type { Currency } from "@/chain/network";
+import { HISTORY_NOTE, type Currency } from "@/chain/network";
 import { Change } from "@/components/explore/Change";
 import s from "./Analytics.module.css";
 
@@ -123,6 +123,7 @@ export function Analytics({ data, asks, names }: { data: Data; asks: Ask[]; name
           </div>
         )}
       </div>
+      {range !== "1d" && <p className={s.history}>{HISTORY_NOTE}</p>}
 
       <dl className={s.stats}>
         <div>

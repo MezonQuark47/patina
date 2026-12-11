@@ -224,7 +224,7 @@ function Settings({ collection, picker, usdMint, onSaved }: { collection: MyColl
         <Field label="Name" help="Shown on the collection page and in search.">
           <input className={c.input} value={name} maxLength={48} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Creator earnings" note={`${(bps / 100).toFixed(1)}%`} help="Paid to you on every resale, in the sale's currency, and enforced on chain.">
+        <Field label="Creator earnings" note={`${(bps / 100).toFixed(1)}%`} help="Paid to you in the sale's currency whenever a piece sells on Patina. Other marketplaces set their own rules.">
           <input type="range" className={c.range} min={0} max={1000} step={50} value={bps} onChange={(e) => setBps(Number(e.target.value))} style={{ "--fill": `${bps / 10}%` } as CSSProperties} />
         </Field>
       </Section>

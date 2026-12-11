@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import type { Range } from "@/chain/analytics";
 import type { CollectionRow } from "@/chain/explore";
+import { HISTORY_NOTE } from "@/chain/network";
 import { Artwork } from "@/components/piece/Artwork";
 import { Verified } from "@/components/shell/Verified";
 import { pairText, type Pair } from "@/lib/price";
@@ -105,6 +106,7 @@ export function CollectionTable({ rows, limit }: { rows: CollectionRow[]; limit?
           ))}
         </div>
       </div>
+      {range !== "1d" && <p className={s.history}>{HISTORY_NOTE}</p>}
 
       <div className={s.wrap} role="table" aria-label="Collections">
         <div className={s.head} role="row">

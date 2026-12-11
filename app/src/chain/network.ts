@@ -30,3 +30,9 @@ export const explorer = {
  * this many per collection.
  */
 export const PIECES_PER_COLLECTION = 240;
+
+/**
+ * Betanet nodes only answer for roughly the last day and a half, so a 7-day,
+ * 30-day or all-time figure is really that window. Shown beside those ranges.
+ */
+export const HISTORY_NOTE = "Betanet keeps about the last day and a half of history, so longer ranges only cover that.";

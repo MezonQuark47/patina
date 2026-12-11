@@ -139,7 +139,7 @@ function OfferForm({ mint, name, market, close }: { mint: string; name: string; 
         <p className={a.title}>Make a collection offer</p>
         <p className={a.note}>
           Offer on any item in {name}. Owners can accept it straight away, and each one who does sells you one item. Your {currency} waits in escrow until then, or until you
-          cancel.
+          cancel. Once it expires no one can accept it; cancel it to get back what&apos;s left.
         </p>
       </div>
       <div className={s.seg} role="radiogroup" aria-label="Currency">
