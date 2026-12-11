@@ -25,23 +25,35 @@ const COLUMNS = [
       { href: "/verify", label: "Get verified" },
     ],
   },
-  {
-    title: "Account",
-    links: [
-      { href: "/vault", label: "My account" },
-      { href: "/vault#watching", label: "Watchlist" },
-      { href: "/vault#offers", label: "Offers" },
-    ],
-  },
 ];
 
-export function Colophon({ large = false }: { large?: boolean }) {
+function MailIcon() {
   return (
-    <footer className={s.foot} data-large={large}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
+      <path d="m4 7 8 6 8-6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function XLogo() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231Zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77Z"
+      />
+    </svg>
+  );
+}
+
+export function Colophon() {
+  return (
+    <footer className={s.foot}>
       <div className={s.top}>
         <div className={s.about}>
           <Link href="/" className={s.brand}>
-            <Mark size={30} />
+            <Mark size={40} />
             <span>Patina</span>
           </Link>
           <p>
@@ -60,14 +72,6 @@ export function Colophon({ large = false }: { large?: boolean }) {
           </nav>
         ))}
         <div className={s.col}>
-          <p className={s.k}>Support</p>
-          <a href={mailto("Patina", "")}>{CONTACT.email}</a>
-          <a href={CONTACT.xUrl} target="_blank" rel="noreferrer">
-            @{CONTACT.x} on X
-          </a>
-          <a href={mailto("Report a problem on Patina", "What happened, and where:\n")}>Report a problem</a>
-        </div>
-        <div className={s.col}>
           <p className={s.k}>Network</p>
           <a href={explorer.address(PROGRAM.market)} target="_blank" rel="noreferrer">
             Market program <span className={s.mono}>{short(PROGRAM.market, 5, 4)}</span>
@@ -75,14 +79,20 @@ export function Colophon({ large = false }: { large?: boolean }) {
           <a href="https://thru.org" target="_blank" rel="noreferrer">
             About Thru
           </a>
-          <span className={s.mono}>Fee 2.5% · THRU / THRUSD</span>
+        </div>
+        <div className={s.col}>
+          <p className={s.k}>Support</p>
+          <div className={s.socials}>
+            <a href={mailto("Patina", "")} className={s.social} aria-label={`Email ${CONTACT.email}`} title={CONTACT.email}>
+              <MailIcon />
+            </a>
+            <a href={CONTACT.xUrl} target="_blank" rel="noreferrer" className={s.social} aria-label={`@${CONTACT.x} on X`} title={`@${CONTACT.x} on X`}>
+              <XLogo />
+            </a>
+          </div>
+          <a href={mailto("Report a problem on Patina", "What happened, and where:\n")}>Report a problem</a>
         </div>
       </div>
-      {large && (
-        <p className={s.word} aria-hidden>
-          Patina
-        </p>
-      )}
       <div className={s.base}>
         <span>Running on Thru betanet. Test tokens have no real-world value.</span>
         <span>© {new Date().getFullYear()} Patina</span>

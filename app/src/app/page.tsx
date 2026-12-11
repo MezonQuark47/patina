@@ -16,7 +16,7 @@ export default async function Home() {
       <main>
         <Vitrine chain={chain} />
       </main>
-      <Colophon large />
+      <Colophon />
     </>
   );
 }
