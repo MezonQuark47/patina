@@ -1660,6 +1660,12 @@ handle_mint_drop( uchar const * data, ulong sz ) {
   tn_pubkey_t const * buyer = addr_at( args->buyer_idx );
   check( tsdk_is_account_authorized_by_idx( args->buyer_idx ), PATINA_ERR_UNAUTHORIZED );
 
+  /* Until the first mint the creator may still change the terms, artwork
+     included. The buyer signs for the drop as they saw it, so a change that
+     lands while they are signing fails their mint instead of charging them
+     for something else. */
+  check( args->opened_slot == drop->opened_slot, PATINA_ERR_TERMS_CHANGED );
+
   /* The buyer signs for the price of the phase they think they are in. */
   int   early = now < drop->public_slot;
   ulong price = early ? drop->allow_price : drop->price;

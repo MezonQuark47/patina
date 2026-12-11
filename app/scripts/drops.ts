@@ -173,7 +173,8 @@ async function main() {
   if (runs("allowlist")) {
     step("allowlist phase: 1 THRUSD, at most 2 per wallet, 5 in all");
     const now = await height();
-    publicAt = now + 90n;
+    // Long enough for the allowlist checks below to land on a slow day; the public section waits it out.
+    publicAt = now + 300n;
     await exec(alice, await dropCall(thru, coll, terms({ startSlot: now, publicSlot: publicAt }), usdPayout));
     let d = await readDrop(thru, mint);
     check(d?.open && d.supply === 5n && d.minted === 0n, "drop open");
@@ -278,8 +279,8 @@ async function main() {
     const now = await height();
     await exec(alice, await dropCall(thru, coll, terms({ startSlot: now, publicSlot: now + 3_000n, walletLimit: 1 }), usdPayout));
     for (const call of await allowlistCalls(thru, mint, [alice.address, bob.address])) await exec(alice, call);
-    const d = (await readDrop(thru, mint))!;
-    const named = { ...d, name: COLLECTION };
+    let d = (await readDrop(thru, mint))!;
+    let named = { ...d, name: COLLECTION };
 
     // Swaps one account of an honest mint call for another, keeping the call otherwise as the site builds it.
     const tampered = async (who: Keys, swap: (p: MintDropParams, nextId: bigint) => MintDropParams, extra: string[] = []) => {
@@ -301,6 +302,7 @@ async function main() {
         receipt: mintReceiptAddress(mint, who.address),
         allowPos: who === bob ? 1 : 0,
         price: d.allowPrice,
+        openedSlot: d.openedSlot,
         nftProof: new Uint8Array(),
       };
       const p = swap(base, state.nextId);
@@ -328,6 +330,14 @@ async function main() {
     await reverts("paying from someone else's dollars", 0x7007, () => tampered(bob, (p) => ({ ...p, payFrom: usdOf(alice) })));
     await reverts("minting another collection through this drop", 0x7024, () => tampered(bob, (p) => ({ ...p, mint: ferry })));
     await revertsAny("a piece address out of order", () => tampered(bob, (p, next) => ({ ...p, nft: nftAddress(mint, next + 1n) })));
+
+    // Bob reads the drop, then alice swaps the artwork before his mint lands; the prices stay the same.
+    const swapped = terms({ startSlot: d.startSlot, publicSlot: d.publicSlot, walletLimit: 1 });
+    await exec(alice, await dropCall(thru, coll, swapped, usdPayout));
+    await reverts("minting on terms the creator changed after the buyer looked", 0x702c, () => tampered(bob, (p) => p));
+    d = (await readDrop(thru, mint))!;
+    named = { ...d, name: COLLECTION };
+    check(d.uri === swapped.uri, "the new terms stand");
 
     await mintAs(bob, "allowlist", 1);
     await reverts("a second mint on someone else's receipt", 0x7024, () => tampered(bob, (p) => ({ ...p, receipt: mintReceiptAddress(mint, alice.address) })));

@@ -2,7 +2,7 @@ abi:
   package: "patina.market"
   name: "Patina Market"
   abi-version: 1
-  package-version: "3.1.0"
+  package-version: "3.2.0"
   description: "Fixed-price NFT listings with optional expiry, escrowed offers on single pieces and whole collections, and timed auctions settled in THRU or THRUSD, with creator royalties. Collections publish a description and links, wallets a public profile, and the config admin marks checked collections as verified. Creators run drops: while one is open the drop account holds the collection's mint authority and mints pieces to buyers at the drop's price, with an optional allowlist phase, per-wallet limit, supply cap or end date, then hands the authority back. Listed and auctioned NFTs are held by their listing or auction account; offer and bid money waits in the market vault."
   imports: []
   options:
@@ -1156,6 +1156,9 @@ types:
           - name: "price"
             field-type:
               primitive: u64
+          - name: "opened_slot"
+            field-type:
+              primitive: u64
           - name: "nft_proof_sz"
             field-type:
               primitive: u32
@@ -2113,4 +2116,8 @@ types:
                   - name: "bad_allowlist"
                     tag-value: 28715
                     comment: "The allowlist write is out of range or the account is not this drop's."
+                    variant-type: { struct: { fields: [] } }
+                  - name: "terms_changed"
+                    tag-value: 28716
+                    comment: "The drop's terms changed after the buyer looked; mint again on the new ones."
                     variant-type: { struct: { fields: [] } }

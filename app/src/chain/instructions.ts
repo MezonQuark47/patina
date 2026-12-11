@@ -656,6 +656,8 @@ export type MintDropParams = {
   /** The buyer's place in the allowlist; only read before the public sale. */
   allowPos: number;
   price: bigint;
+  /** The drop's opened_slot as the buyer saw it; the mint fails if the terms changed since. */
+  openedSlot: bigint;
   nftProof: Uint8Array;
   /** Only when the drop limits mints per wallet and this wallet has no receipt yet. */
   receiptProof?: Uint8Array;
@@ -681,6 +683,7 @@ export function mintDropIx(at: IndexOf, p: MintDropParams) {
     .set_receipt_idx(at(p.receipt))
     .set_allow_pos(p.allowPos)
     .set_price(p.price)
+    .set_opened_slot(p.openedSlot)
     .set_nft_proof_sz(p.nftProof.length)
     .proof()
     .write(proof)

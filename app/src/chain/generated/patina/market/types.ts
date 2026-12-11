@@ -8107,6 +8107,20 @@ export class MarketError_error_bad_allowlist_Inner {
 
 }
 
+export class MarketError_error_terms_changed_Inner {
+  private view: DataView;
+
+  private constructor(private buffer: Uint8Array) {
+    this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  static __tnCreateView(buffer: Uint8Array, opts?: { fieldContext?: Record<string, number | bigint> }): MarketError_error_terms_changed_Inner {
+    if (!buffer || buffer.length === undefined) throw new Error("MarketError_error_terms_changed_Inner.__tnCreateView requires a Uint8Array");
+    return new MarketError_error_terms_changed_Inner(new Uint8Array(buffer));
+  }
+
+}
+
 export class MarketError_error_Inner {
   private view: DataView;
   private __tnFieldContext: Record<string, number | bigint> | null = null;
@@ -8166,6 +8180,7 @@ export class MarketError_error_Inner {
       if (__tnTagEquals(tag, 28713)) descriptor = { name: "wallet_limit", tag: 28713, payloadSize: 0 };
       if (__tnTagEquals(tag, 28714)) descriptor = { name: "drop_locked", tag: 28714, payloadSize: 0 };
       if (__tnTagEquals(tag, 28715)) descriptor = { name: "bad_allowlist", tag: 28715, payloadSize: 0 };
+      if (__tnTagEquals(tag, 28716)) descriptor = { name: "terms_changed", tag: 28716, payloadSize: 0 };
     }
     return new MarketError_error_Inner(new Uint8Array(buffer), descriptor, opts?.fieldContext);
   }
@@ -8391,6 +8406,11 @@ export class MarketError_error_Inner {
   asBadAllowlist(): MarketError_error_bad_allowlist_Inner | null {
     if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28715)) return null;
     return MarketError_error_bad_allowlist_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
+  }
+
+  asTermsChanged(): MarketError_error_terms_changed_Inner | null {
+    if (!this.descriptor || !__tnTagEquals(this.descriptor.tag, 28716)) return null;
+    return MarketError_error_terms_changed_Inner.__tnCreateView(new Uint8Array(this.buffer), { fieldContext: this.__tnFieldContext ?? undefined });
   }
 
 }
@@ -8719,6 +8739,13 @@ export class MarketError {
       payloadType: "MarketError::error::bad_allowlist",
       createPayloadBuilder: () => null,
     },
+    {
+      name: "terms_changed",
+      tag: 28716,
+      payloadSize: 0,
+      payloadType: "MarketError::error::terms_changed",
+      createPayloadBuilder: () => null,
+    },
   ] as const);
 
   get_code(): bigint {
@@ -8840,6 +8867,7 @@ switch ((x2) as bigint | null) {
   case 28713n: t3 = 0; break;
   case 28714n: t3 = 0; break;
   case 28715n: t3 = 0; break;
+  case 28716n: t3 = 0; break;
   default: return null;
 }
 if (t3 === null || c + t3 > b.length) return null; c += t3;
@@ -9211,6 +9239,14 @@ export class MarketErrorBuilder {
     return this;
   }
 
+  select_terms_changed(payload: Uint8Array | { build(): Uint8Array }): this {
+    const bytes = payload instanceof Uint8Array ? payload : payload.build();
+    if (bytes.length !== 0) throw new Error("select_terms_changed expects 0 bytes");
+    this.tag = 28716n;
+    this.payload = new Uint8Array(bytes);
+    return this;
+  }
+
   build(): Uint8Array {
     if (this.tag === null || !this.payload) throw new Error("MarketError builder missing variant");
     const buffer = new Uint8Array(8 + this.payload.length);
@@ -9242,7 +9278,7 @@ __tnRegisterDynamicValidate("MarketError", (buffer) => { const result = MarketEr
 
 const __tn_ir_MintDropArgs = {
   typeName: "MintDropArgs",
-  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "field", param: "proof.proof_sz" }, right: { op: "const", value: 1n } } } } }
+  root: { op: "align", alignment: 1, node: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "add", left: { op: "align", alignment: 1, node: { op: "const", value: 1n } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 2n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 8n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "const", value: 4n } } }, right: { op: "align", alignment: 1, node: { op: "mul", left: { op: "field", param: "proof.proof_sz" }, right: { op: "const", value: 1n } } } } }
 } as const;
 
 export class MintDropArgs {
@@ -9329,10 +9365,10 @@ export class MintDropArgs {
   ] as const);
 
   private static __tnExtractParams(view: DataView, buffer: Uint8Array): { params: MintDropArgs.Params; derived: Record<string, bigint> | null } | null {
-    if (buffer.length < 45) {
+    if (buffer.length < 53) {
       return null;
     }
-    const __tnParam_proof_proof_sz = __tnToBigInt(view.getUint32(41, true));
+    const __tnParam_proof_proof_sz = __tnToBigInt(view.getUint32(49, true));
     const __tnExtractedParams = MintDropArgs.Params.fromValues({
       proof_proof_sz: __tnParam_proof_proof_sz,
     });
@@ -9609,13 +9645,31 @@ export class MintDropArgs {
     this.set_price(value);
   }
 
-  get_nft_proof_sz(): number {
+  get_opened_slot(): bigint {
     const offset = 37;
+    return this.view.getBigUint64(offset, true); /* little-endian */
+  }
+
+  set_opened_slot(value: bigint): void {
+    const offset = 37;
+    this.view.setBigUint64(offset, value, true); /* little-endian */
+  }
+
+  get opened_slot(): bigint {
+    return this.get_opened_slot();
+  }
+
+  set opened_slot(value: bigint) {
+    this.set_opened_slot(value);
+  }
+
+  get_nft_proof_sz(): number {
+    const offset = 45;
     return this.view.getUint32(offset, true); /* little-endian */
   }
 
   set_nft_proof_sz(value: number): void {
-    const offset = 37;
+    const offset = 45;
     this.view.setUint32(offset, value, true); /* little-endian */
   }
 
@@ -9628,12 +9682,12 @@ export class MintDropArgs {
   }
 
   get_proof_sz(): number {
-    const offset = 41;
+    const offset = 49;
     return this.view.getUint32(offset, true); /* little-endian */
   }
 
   set_proof_sz(value: number): void {
-    const offset = 41;
+    const offset = 49;
     this.view.setUint32(offset, value, true); /* little-endian */
   }
 
@@ -9650,7 +9704,7 @@ export class MintDropArgs {
   }
 
   get_proof_at(index: number): number {
-    const offset = 45;
+    const offset = 53;
     return this.view.getUint8(offset + index * 1);
   }
 
@@ -9664,7 +9718,7 @@ export class MintDropArgs {
   }
 
   set_proof_at(index: number, value: number): void {
-    const offset = 45;
+    const offset = 53;
     this.view.setUint8((offset + index * 1), value);
   }
 
@@ -9818,7 +9872,7 @@ export class MintDropArgsBuilder {
   private __tnFamWriter_proof?: __TnFamWriterResult<MintDropArgsBuilder>;
 
   constructor() {
-    this.buffer = new Uint8Array(45);
+    this.buffer = new Uint8Array(53);
     this.view = new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength);
   }
 
@@ -9919,14 +9973,21 @@ export class MintDropArgsBuilder {
     return this;
   }
 
+  set_opened_slot(value: bigint): this {
+    const cast = __tnToBigInt(value);
+    this.view.setBigUint64(37, cast, true);
+    this.__tnInvalidate();
+    return this;
+  }
+
   set_nft_proof_sz(value: number): this {
-    this.view.setUint32(37, value, true);
+    this.view.setUint32(45, value, true);
     this.__tnInvalidate();
     return this;
   }
 
   set_proof_sz(value: number): this {
-    this.view.setUint32(41, value, true);
+    this.view.setUint32(49, value, true);
     this.__tnInvalidate();
     return this;
   }
@@ -20114,22 +20175,23 @@ if (c + 2 > b.length) return null; const x191 = __tnU64(__tnToBigInt(v.getUint16
 if (c + 2 > b.length) return null; const x192 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
 if (c + 4 > b.length) return null; const x193 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
 if (c + 8 > b.length) return null; const x194 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
-if (c + 4 > b.length) return null; const x195 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 8 > b.length) return null; const x195 = __tnU64(__tnToBigInt(v.getBigUint64(c, true))); c += 8;
 if (c + 4 > b.length) return null; const x196 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-const n197 = x196; if (n197 === null || n197 < 0n) return null;
-if (BigInt(c) + n197 * 1n > BigInt(b.length)) return null; c += Number(n197 * 1n);
+if (c + 4 > b.length) return null; const x197 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const n198 = x197; if (n198 === null || n198 < 0n) return null;
+if (BigInt(c) + n198 * 1n > BigInt(b.length)) return null; c += Number(n198 * 1n);
 void s179;
 return c; })(b.subarray(c)); break;
-  case 24n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s198 = c;
-if (c + 2 > b.length) return null; const x199 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
+  case 24n: t3 = ((b: Uint8Array): number | null => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let c = 0; void v; const s199 = c;
 if (c + 2 > b.length) return null; const x200 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
-if (c + 4 > b.length) return null; const x201 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+if (c + 2 > b.length) return null; const x201 = __tnU64(__tnToBigInt(v.getUint16(c, true))); c += 2;
 if (c + 4 > b.length) return null; const x202 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
 if (c + 4 > b.length) return null; const x203 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
 if (c + 4 > b.length) return null; const x204 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
-const n205 = x204; if (n205 === null || n205 < 0n) return null;
-if (BigInt(c) + n205 * 1n > BigInt(b.length)) return null; c += Number(n205 * 1n);
-void s198;
+if (c + 4 > b.length) return null; const x205 = __tnU64(__tnToBigInt(v.getUint32(c, true))); c += 4;
+const n206 = x205; if (n206 === null || n206 < 0n) return null;
+if (BigInt(c) + n206 * 1n > BigInt(b.length)) return null; c += Number(n206 * 1n);
+void s199;
 return c; })(b.subarray(c)); break;
   default: return null;
 }

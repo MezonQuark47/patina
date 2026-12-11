@@ -150,6 +150,7 @@
 #define PATINA_ERR_WALLET_LIMIT      (0x7029UL)
 #define PATINA_ERR_DROP_LOCKED       (0x702AUL)
 #define PATINA_ERR_BAD_ALLOWLIST     (0x702BUL)
+#define PATINA_ERR_TERMS_CHANGED    (0x702CUL)
 
 typedef struct __attribute__(( packed )) {
   uchar       account_type;
@@ -666,8 +667,10 @@ typedef struct __attribute__(( packed )) {
 
 /* nft is the piece about to be minted, pda(nft, sha256(mint || next_id)).
    allowlist is read only before public_slot, at allow_pos; receipt is only
-   touched when the drop limits mints per wallet. proof holds the piece's
-   creation proof (nft_proof_sz bytes), then the receipt's if it is new. */
+   touched when the drop limits mints per wallet. opened_slot is the drop's
+   as the buyer saw it: set_drop stamps a new one whenever the terms change.
+   proof holds the piece's creation proof (nft_proof_sz bytes), then the
+   receipt's if it is new. */
 typedef struct __attribute__(( packed )) {
   uchar  tag;
   uchar  currency;
@@ -685,6 +688,7 @@ typedef struct __attribute__(( packed )) {
   ushort receipt_idx;
   uint   allow_pos;
   ulong  price;
+  ulong  opened_slot;
   uint   nft_proof_sz;
   uint   proof_sz;
 } patina_mint_drop_args_t;

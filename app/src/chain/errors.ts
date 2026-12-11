@@ -42,4 +42,5 @@ export const MARKET_ERRORS: Record<number, string> = {
   0x7029: "This wallet has minted as many as the drop allows.",
   0x702a: "Someone has already minted from this drop, so its terms can no longer change. You can still end it.",
   0x702b: "The allowlist is too long, or it belongs to a different drop.",
+  0x702c: "The creator changed this drop's terms while you were minting, so nothing was charged. Check the new terms and mint again.",
 };

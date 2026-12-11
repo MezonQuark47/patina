@@ -82,6 +82,11 @@ export function MintPanel({ drop, config }: { drop: DropView; config: TradeConfi
           if (fresh.supply && fresh.minted >= fresh.supply) return "Sold out.";
           const height = BigInt((await thru.blocks.getBlockHeight()).finalized);
           const phase = height < fresh.publicSlot ? "allowlist" : "public";
+          // The creator can still change the terms until the first mint: mint only on the ones this page shows.
+          if (fresh.openedSlot !== BigInt(drop.openedSlot)) {
+            moved = true;
+            return "The creator changed this drop's terms. The page has been refreshed; check them and mint again.";
+          }
           // Never charge a price the button did not show: if the public sale began meanwhile, stop and refresh.
           if (phase !== shown) {
             moved = true;

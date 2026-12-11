@@ -792,7 +792,8 @@ export type MintPhase = "allowlist" | "public";
 /**
  * Mints the collection's next piece to `buyer`. The piece's address depends on
  * how many came before it, so build this right before sending; if someone
- * mints first, the call fails and a fresh one picks the next number.
+ * mints first, the call fails and a fresh one picks the next number. The call
+ * carries the drop's opened_slot, so it only goes through on the terms in `drop`.
  */
 export async function mintCall(
   thru: Thru,
@@ -844,6 +845,7 @@ export async function mintCall(
         receipt,
         allowPos,
         price,
+        openedSlot: drop.openedSlot,
         nftProof: await creationProof(thru, nft),
         receiptProof: newReceipt ? await creationProof(thru, receipt) : undefined,
       }),
