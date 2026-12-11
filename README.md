@@ -1,6 +1,6 @@
 # Patina
 
-An NFT market on [Thru](https://thru.org). Pieces are listed in THRU or THRUSD, held by a per-piece listing account while on sale, and settled in one transaction: payment to the seller, a 2.5% fee to the treasury, the creator's royalty, and the piece to the buyer. Anyone can also make an escrowed offer on any piece, listed or not, and owners can put a piece up for a timed auction instead of a fixed price. Creators can sell new work through drops, which mint each piece to the collector who pays for it.
+An NFT market on [Thru](https://thru.org). Pieces are listed in THRU or THRUSD, held by a per-piece listing account while on sale, and settled in one transaction: payment to the seller, a 2.5% fee to the treasury, the creator's earnings, and the piece to the buyer. Anyone can also make an escrowed offer on any piece, listed or not, and owners can put a piece up for a timed auction instead of a fixed price. Creators can sell new work through drops, which mint each piece to the collector who pays for it.
 
 Runs on **betanet**. Live at [patinaa.vercel.app](https://patinaa.vercel.app); the source is at [github.com/MezonQuark47/patina](https://github.com/MezonQuark47/patina).
 
@@ -116,7 +116,7 @@ What the site does about input it does not control:
 - Piece metadata is fetched by the server only from public HTTPS hosts: no private, loopback or link-local addresses (checked after DNS, again on each of up to three redirects), 2 s timeout, 64 KB cap. Images are shown only from HTTPS, IPFS or Arweave; the share card inlines them through the same guard.
 - Names from metadata are stripped of control and direction-override characters and quoted before they reach a wallet approval prompt.
 - Every page is sent with `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `nosniff` and a strict referrer policy. The image optimizer is off.
-- Route handlers are rate limited per client address (`x-vercel-forwarded-for`, then `x-real-ip`, then `x-forwarded-for`; only trustworthy behind Vercel or a proxy that overwrites them). The limiter is in memory, so on a host with many instances it only blunts abuse; the host's own firewall should carry the real limits, including for pages, which read the chain on every cache miss.
+- Route handlers are rate limited per client address (`x-vercel-forwarded-for`, then `x-real-ip`, then `x-forwarded-for`; only trustworthy behind Vercel or a proxy that overwrites them). With a Redis REST store connected (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or the `KV_REST_API_URL` and `KV_REST_API_TOKEN` that Vercel's Upstash integration sets) every instance counts against the same numbers; without one, or when it does not answer within 0.8 s, each instance counts in memory, which on a host with many instances only blunts abuse. The two image routes also have a site-wide hourly ceiling and draw at most two images at a time per instance. Pages are not limited; the host's firewall should cover them, since they read the chain on every cache miss.
 - `/api/refresh` can be called by anyone; it always drops the caches for the pieces it names, but the market-wide views at most once every two seconds.
 - Amounts above 2^64 − 1 raw units are refused before they reach an encoder, since the encoders would wrap them.
 
@@ -153,6 +153,8 @@ npm run dev:https      # passkeys stay inside the wallet iframe; asks to trust a
    - `PATINA_KEEPER_KEY`: the keeper's hex private key from `app/.env.local`; it only pays for keeper transactions.
    - `CRON_SECRET`: any long random string, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
    - `PINATA_JWT` and `PINATA_GATEWAY` (optional): turn on uploads in Create.
+   - A Redis store for rate limits (optional, recommended): add Upstash for Redis from the Vercel Marketplace and connect it to the project, which sets its REST address and token. Without it each instance limits on its own.
+   - `NEXT_PUBLIC_SITE_URL` (optional): the public address for the sitemap and robots.txt when it is not the Vercel production domain, e.g. a custom domain.
 3. Deploy. Every push to `main` deploys again.
 
 A serverless host keeps no process running, so the keeper loop from `src/instrumentation.ts` is off there. Instead `/api/keeper` runs one pass (close finished drops, settle closed auctions) for a caller sending `Authorization: Bearer <CRON_SECRET>`:
@@ -164,11 +166,11 @@ Speed on a serverless host:
 
 - The views that take many chain reads (listings, events, collections, collection and drop pages, piece pages, holdings, the search index) also go to Next's data cache, which every server instance shares, so a fresh instance does not rebuild them from the chain. A trade drops the piece's and the wallet's copies at once; the market-wide views refresh behind the scenes within seconds. Open tabs ask `/api/refresh` when a market event arrives, since only a route handler may clear that cache.
 - Explore, collections, drops and activity are regenerated pages: visitors get a ready copy from the CDN, rebuilt in the background every few seconds.
-- Plates are served as JPEGs from `/plate/<seed>?w=480|720`, drawn on the server by a CPU port of the shader (`src/lib/plate-pixels.ts`) and cached for good; the browser only draws one itself if that image fails. After a deploy, `npm run warm:plates -- https://<site>` has the CDN make every current plate once.
-- Images that pieces point to (https, Arweave, or IPFS through several gateways at once) are fetched once by `/media`, resized to 480 or 720 px WebP and cached by the CDN, the way marketplaces run their own image CDN. The route only serves addresses the server signed (with a key derived from `CRON_SECRET`), so it is not an open proxy. If it fails, the browser tries the original address.
+- Plates are served as JPEGs from `/plate/<seed>?sig=<sig>&w=480|720`, drawn on the server by a CPU port of the shader (`src/lib/plate-pixels.ts`) and cached for good. The server signs the plate address of every piece it reads (with the same key as `/media`) and only draws signed seeds, at exactly that address, so nobody can make it draw made-up seeds or skip the CDN by adding to the query string. The browser draws a plate itself when it has no signed address (previews in Create) or the image fails. After a deploy, `npm run warm:plates -- https://<site>` takes the signed addresses from the site's own pieces API and has the CDN make every current plate once.
+- Images that pieces point to (https, Arweave, or IPFS through several gateways at once) are fetched once by `/media`, resized to 480 or 720 px WebP and cached by the CDN, the way marketplaces run their own image CDN. The route only serves addresses the server signed (with a key derived from `MEDIA_SECRET`, else `CRON_SECRET`), at exactly that address, so it is not an open proxy and the CDN cannot be skipped. It decodes at most 40 million pixels and 120 animation frames and gives up after 15 s. If it fails, the browser tries the original address.
 - A page whose chain read fails shows a retry screen (`src/app/error.tsx`) that tries once by itself.
 
-Other things to know there: live updates (`/api/live`) are a server-sent event stream that a function holds for at most five minutes before the browser reconnects; caches and rate limits live in each function instance's memory, so add Vercel Firewall rules for stricter limits; on HTTPS the wallet's passkey prompts stay inside its own frame.
+Other things to know there: live updates (`/api/live`) are a server-sent event stream that a function holds for at most five minutes before the browser reconnects; caches live in each function instance's memory, and so do rate limits unless a Redis store is connected (above); Vercel Firewall rules can add stricter limits; on HTTPS the wallet's passkey prompts stay inside its own frame.
 
 ## Program
 

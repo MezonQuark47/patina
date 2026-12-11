@@ -16,13 +16,13 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
 
   if (body?.kind === "file") {
-    if (!allow(req, "upload", 10, TEN_MINUTES)) return tooMany();
+    if (!(await allow(req, "upload", 10, TEN_MINUTES))) return tooMany();
     const url = await signedUploadUrl();
     return url ? Response.json({ url }, { headers: { "cache-control": "no-store" } }) : fail("Pinata did not answer. Try again in a moment.", 502);
   }
 
   if (body?.kind === "metadata") {
-    if (!allow(req, "upload-meta", 20, TEN_MINUTES)) return tooMany();
+    if (!(await allow(req, "upload-meta", 20, TEN_MINUTES))) return tooMany();
     const cid = typeof body.image === "string" ? body.image.match(/^ipfs:\/\/([^/?#]+)$/)?.[1] : null;
     if (!cid || !CID.test(cid)) return fail("The image address is not an IPFS address.", 400);
     const name = cleanName(body.name) ?? "Untitled";

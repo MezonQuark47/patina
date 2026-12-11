@@ -5,6 +5,8 @@ import { createThruClient } from "@thru/sdk/client";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { decodeAddress, encodeAddress, encodeSignature } from "@thru/sdk/helpers";
 
+import { platePath } from "@/lib/media";
+
 import {
   AUCTION_SIZE,
   COLL_OFFER_SIZE,
@@ -242,7 +244,8 @@ async function loadPiece(address: string, known?: Raw | null): Promise<Piece | n
     getCollectionProfile(nft.mint).catch(() => null),
     getCollectionInfo(nft.mint).catch(() => null),
   ]);
-  const meta = profile?.name ? { ...resolved, collection: profile.name } : resolved;
+  const named = profile?.name ? { ...resolved, collection: profile.name } : resolved;
+  const meta = { ...named, plateSrc: platePath(named.plate ?? address) };
   return {
     address,
     mint: nft.mint,
@@ -1272,7 +1275,7 @@ async function dropView(address: string, d: Drop, c: Clock | null, height: strin
     uri: d.uri,
     firstId: d.firstId.toString(),
     openedSlot: d.openedSlot.toString(),
-    preview: profile?.name ? { ...shown, collection: profile.name } : shown,
+    preview: { ...(profile?.name ? { ...shown, collection: profile.name } : shown), plateSrc: platePath(shown.plate ?? d.mint) },
     nextNumber: (nextId + 1n).toString(),
   };
 }

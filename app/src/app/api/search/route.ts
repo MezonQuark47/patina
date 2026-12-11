@@ -4,7 +4,7 @@ import { allow, isAddress, tooMany } from "@/lib/limit";
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
 
 export async function GET(req: Request) {
-  if (!allow(req, "search", 90)) return tooMany();
+  if (!(await allow(req, "search", 90))) return tooMany();
   const raw = (new URL(req.url).searchParams.get("q") ?? "").trim();
   const q = norm(raw).slice(0, 80);
   if (q.length < 2) return Response.json({ collections: [], items: [], account: null });

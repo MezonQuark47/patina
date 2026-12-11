@@ -7,7 +7,7 @@ const MAX_REMEMBERED = 20;
 export async function GET(req: Request, ctx: RouteContext<"/api/holdings/[owner]">) {
   const { owner } = await ctx.params;
   if (!isAddress(owner)) return Response.json({ error: "Not a Thru address" }, { status: 400 });
-  if (!allow(req, "holdings", 30)) return tooMany();
+  if (!(await allow(req, "holdings", 30))) return tooMany();
   const remembered = (new URL(req.url).searchParams.get("mints") ?? "").split(",").filter(isAddress).slice(0, MAX_REMEMBERED);
 
   try {

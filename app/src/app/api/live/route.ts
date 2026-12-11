@@ -9,7 +9,7 @@ const encoder = new TextEncoder();
 
 /** Market events as server-sent events, straight off the chain subscription. */
 export async function GET(req: Request) {
-  if (!allow(req, "live", 30)) return tooMany();
+  if (!(await allow(req, "live", 30))) return tooMany();
 
   let send: (text: string) => void = () => {};
   const unsubscribe = subscribe((row) => send(`id: ${row.id}\ndata: ${JSON.stringify(row)}\n\n`));

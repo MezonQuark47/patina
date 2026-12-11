@@ -7,6 +7,8 @@ export type PieceMeta = {
   media?: string | null;
   /** Seed for a generative plate when the piece has no image of its own. */
   plate: string | null;
+  /** The plate route's signed address for this piece's plate, set on the server; add &w=. */
+  plateSrc?: string | null;
   json: string | null;
   attributes: { type: string; value: string }[];
 };

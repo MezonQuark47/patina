@@ -30,5 +30,5 @@ export function Artwork({ meta, address, size = 640, alt }: { meta: PieceMeta; a
       />
     );
   }
-  return <PlateImage className={s.art} seed={meta.plate ?? address} size={size} alt={alt} />;
+  return <PlateImage className={s.art} seed={meta.plate ?? address} src={meta.plateSrc} size={size} alt={alt} />;
 }

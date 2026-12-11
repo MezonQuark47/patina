@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { PLATE_SEED, plateWidth } from "@/lib/plate-sizes";
+import { plateWidth } from "@/lib/plate-sizes";
 import { createPlateRenderer, seedFrom, type PlateRenderer } from "./renderer";
 
 let shared: { canvas: HTMLCanvasElement; renderer: PlateRenderer } | null = null;
@@ -58,18 +58,31 @@ function enqueue(job: () => void) {
 }
 
 /**
- * Plates come from the server as JPEGs (made once, then cached by the CDN and
- * the browser), so they show with the page. If that image cannot load, the
- * plate is drawn here on the GPU as before.
+ * A piece's plate comes from the server as a JPEG (made once, then cached by
+ * the CDN and the browser), so it shows with the page. `src` is the signed
+ * address the server gave the piece; without one (a preview in Create, say),
+ * or if that image cannot load, the plate is drawn here on the GPU.
  */
-export function PlateImage({ seed, alt, size = 640, className }: { seed: string; alt: string; size?: number; className?: string }) {
-  const [failed, setFailed] = useState(!PLATE_SEED.test(seed));
+export function PlateImage({
+  seed,
+  src,
+  alt,
+  size = 640,
+  className,
+}: {
+  seed: string;
+  src?: string | null;
+  alt: string;
+  size?: number;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
 
-  if (!failed) {
+  if (src && !failed) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={`/plate/${seed}?w=${plateWidth(size)}`}
+        src={`${src}&w=${plateWidth(size)}`}
         alt={alt}
         className={className}
         draggable={false}
