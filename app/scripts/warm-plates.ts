@@ -6,13 +6,14 @@
  *   npm run warm:plates -- https://patinaa.vercel.app
  *
  * The plate route only draws addresses the site signed with its own key, so
- * the addresses come from the site's pieces API rather than from this machine.
+ * they are read off the site's own pages: every page in its sitemap, each
+ * collection page carrying all of that collection's pieces. Nothing here
+ * touches the chain, whose account listing is rationed.
  */
-import { getCollectionPieces, getCollections } from "../src/chain/server";
 import { PLATE_WIDTHS } from "../src/lib/plate-sizes";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const BATCH = 24;
+const PLATE = /\/plate\/[A-Za-z0-9_-]{1,64}\?sig=[A-Za-z0-9_-]+/g;
 
 /** A request the site turned away for load is asked again once it says it is free. */
 async function get(url: string, tries = 6): Promise<Response | null> {
@@ -25,22 +26,28 @@ async function get(url: string, tries = 6): Promise<Response | null> {
   return null;
 }
 
+async function text(url: string) {
+  const res = await get(url);
+  if (!res?.ok) {
+    console.log(`  could not read ${url} (${res?.status ?? "no answer"})`);
+    return "";
+  }
+  return res.text();
+}
+
 async function main() {
   const site = (process.argv[2] ?? "").replace(/\/$/, "");
   if (!/^https?:\/\//.test(site)) throw new Error("Pass the site's address, e.g. https://patinaa.vercel.app");
 
-  const addresses = new Set<string>();
-  for (const c of await getCollections()) for (const p of await getCollectionPieces(c.address)) addresses.add(p.address);
+  const sitemap = await text(`${site}/sitemap.xml`);
+  // The sitemap names the production domain; read the same paths from the address given.
+  const pages = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => `${site}${new URL(m[1]).pathname}`);
+  if (!pages.length) throw new Error(`No pages in ${site}/sitemap.xml`);
 
   const plates = new Set<string>();
-  const ids = [...addresses];
-  for (let i = 0; i < ids.length; i += BATCH) {
-    const res = await get(`${site}/api/pieces?ids=${ids.slice(i, i + BATCH).join(",")}`);
-    const pieces = res?.ok ? ((await res.json()) as { meta?: { plateSrc?: string | null } }[]) : [];
-    for (const p of pieces) if (p?.meta?.plateSrc) plates.add(p.meta.plateSrc);
-  }
+  for (const page of pages) for (const path of (await text(page)).match(PLATE) ?? []) plates.add(path);
   const urls = [...plates].flatMap((src) => PLATE_WIDTHS.map((w) => `${site}${src}&w=${w}`));
-  console.log(`${addresses.size} pieces, ${plates.size} plates, ${urls.length} images`);
+  console.log(`${pages.length} pages, ${plates.size} plates, ${urls.length} images`);
 
   let done = 0;
   let failed = 0;

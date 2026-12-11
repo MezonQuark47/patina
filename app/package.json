@@ -22,7 +22,7 @@
     "verify": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/verify.ts",
     "drops": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/drops.ts",
     "seed:drops": "tsx --tsconfig tsconfig.json --env-file=.env.local scripts/seed-drops.ts",
-    "warm:plates": "tsx --conditions=react-server --tsconfig tsconfig.json --env-file=.env.local scripts/warm-plates.ts"
+    "warm:plates": "tsx --tsconfig tsconfig.json scripts/warm-plates.ts"
   },
   "dependencies": {
     "@thru/programs": "^0.5.5",
