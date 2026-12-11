@@ -11,6 +11,7 @@ import { PROGRAM, type Currency } from "@/chain/network";
 import type { CollectionOfferView, OfferView } from "@/chain/server";
 import { Until } from "@/components/shell/Ago";
 import { Avatar } from "@/components/shell/Avatar";
+import { Select } from "@/components/shell/Select";
 import { short } from "@/lib/format";
 import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
 import { useSession, useTx } from "@/wallet/useSession";
@@ -337,13 +338,14 @@ export function OffersPanel({
               }}
               aria-label={`Offer in ${currency}`}
             />
-            <select className={s.select} value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Offer expiry">
-              {EXPIRY.map((e) => (
-                <option key={e.days} value={e.days}>
-                  {e.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              label="Offer expiry"
+              className={s.select}
+              size="lg"
+              value={days}
+              onChange={setDays}
+              options={EXPIRY.map((e) => ({ value: e.days, label: e.label }))}
+            />
           </div>
           <p className={s.note}>
             Your {currency} is held in escrow until the owner accepts or you cancel. You&apos;re only charged once.

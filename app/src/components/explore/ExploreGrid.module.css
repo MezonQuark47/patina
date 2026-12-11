@@ -15,7 +15,6 @@
 }
 
 .filterBtn,
-.sort select,
 .search input {
   height: 42px;
   border: 1px solid var(--line);
@@ -56,22 +55,24 @@
   outline: 0;
 }
 
-.search input:focus,
-.sort select:focus {
+.search input:focus {
   border-color: var(--line-2);
   background: #fff;
 }
 
-.sort select {
-  padding: 0 36px 0 14px;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%23101113' stroke-width='1.6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  outline: 0;
+/* The sort menu keeps one width whichever order is chosen, so the toolbar doesn't shift. */
+.sort {
+  flex: none;
+  width: 212px;
+}
+
+.sortTrigger {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.sortTrigger:hover,
+.sortTrigger[aria-expanded="true"] {
+  background: #fff;
 }
 
 .density {

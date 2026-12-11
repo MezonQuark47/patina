@@ -8,6 +8,7 @@ import { Popover } from "@/components/shell/Popover";
 import { useSession } from "@/wallet/useSession";
 import { useFollowed } from "@/wallet/useFollowed";
 import a from "@/components/shell/actions.module.css";
+import { Select } from "@/components/shell/Select";
 
 /**
  * Follow a collection, optionally with a price alert. Alerts are matched in the
@@ -92,11 +93,7 @@ function FollowForm({ mint, name, currencies, close }: { mint: string; name: str
             placeholder="Any price"
             aria-invalid={Boolean(error)}
           />
-          <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)} aria-label="Currency">
-            {choices.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          <Select label="Currency" value={currency} onChange={setCurrency} options={choices.map((c) => ({ value: c, label: c }))} />
         </div>
       </label>
       {error && <p className={a.error}>{error}</p>}

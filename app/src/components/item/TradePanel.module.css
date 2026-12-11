@@ -235,12 +235,3 @@
   color: var(--text-2);
 }
 
-.duration select {
-  height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
-  font: inherit;
-  color: var(--text);
-}

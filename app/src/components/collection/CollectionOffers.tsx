@@ -17,6 +17,7 @@ import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
 import { useSession, useTx } from "@/wallet/useSession";
 import { cancelCollectionOfferCall, collectionOfferCall, type Vault } from "@/wallet/trade";
 import a from "@/components/shell/actions.module.css";
+import { Select } from "@/components/shell/Select";
 import s from "./CollectionOffers.module.css";
 
 export type MarketBits = { usdMint: string | null; vault: Vault | null; clock: { height: string; msPerSlot: number } | null };
@@ -166,16 +167,10 @@ function OfferForm({ mint, name, market, close }: { mint: string; name: string; 
           <input inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, "").slice(0, 2))} aria-invalid={!quantity} />
         </label>
       </div>
-      <label className={a.field}>
+      <div className={a.field}>
         <span>Expires</span>
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-          {DURATIONS.map((d) => (
-            <option key={d.days} value={d.days}>
-              {d.label}
-            </option>
-          ))}
-        </select>
-      </label>
+        <Select label="Expires" value={days} onChange={setDays} options={DURATIONS.map((d) => ({ value: d.days, label: d.label }))} />
+      </div>
       {total !== null && (
         <p className={s.total}>
           <span>Held in escrow</span>

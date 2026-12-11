@@ -8,6 +8,7 @@ import type { ActivityRow, CollectionDetail, CollectionItem } from "@/chain/serv
 import { ActivityList } from "@/components/activity/ActivityList";
 import { PieceCard } from "@/components/piece/PieceCard";
 import { Avatar } from "@/components/shell/Avatar";
+import { Select } from "@/components/shell/Select";
 import { short } from "@/lib/format";
 import { pairText } from "@/lib/price";
 import { Analytics } from "./Analytics";
@@ -168,15 +169,20 @@ export function CollectionView({
                 <span className="sr-only">Search this collection</span>
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or token ID" />
               </label>
-              <label className={s.sort}>
-                <span className="sr-only">Sort by</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                  <option value="low">Price: low to high</option>
-                  <option value="high">Price: high to low</option>
-                  <option value="rarity">Rarity: rarest first</option>
-                  <option value="number">Token ID</option>
-                </select>
-              </label>
+              <div className={s.sort}>
+                <Select
+                  label="Sort by"
+                  className={s.sortTrigger}
+                  value={sort}
+                  onChange={setSort}
+                  options={[
+                    { value: "low", label: "Price: low to high" },
+                    { value: "high", label: "Price: high to low" },
+                    { value: "rarity", label: "Rarity: rarest first" },
+                    { value: "number", label: "Token ID" },
+                  ]}
+                />
+              </div>
             </div>
             <Sweep items={detail.items} />
             {items.length ? (

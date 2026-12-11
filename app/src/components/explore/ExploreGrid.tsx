@@ -7,6 +7,7 @@ import { DECIMALS, type Currency } from "@/chain/network";
 import type { AuctionView, ListingView, Piece } from "@/chain/server";
 import { PieceCard } from "@/components/piece/PieceCard";
 import { Verified } from "@/components/shell/Verified";
+import { Select } from "@/components/shell/Select";
 import s from "./ExploreGrid.module.css";
 
 type Status = "buy" | "auction";
@@ -157,15 +158,20 @@ export function ExploreGrid({ listings, auctions }: { listings: ListingView[]; a
           <span className="sr-only">Search items</span>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or token ID" />
         </label>
-        <label className={s.sort}>
-          <span className="sr-only">Sort by</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-            <option value="recent">Recently listed</option>
-            <option value="low">Price: low to high</option>
-            <option value="high">Price: high to low</option>
-            <option value="ending">Ending soon</option>
-          </select>
-        </label>
+        <div className={s.sort}>
+          <Select
+            label="Sort by"
+            className={s.sortTrigger}
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: "recent", label: "Recently listed" },
+              { value: "low", label: "Price: low to high" },
+              { value: "high", label: "Price: high to low" },
+              { value: "ending", label: "Ending soon" },
+            ]}
+          />
+        </div>
         <div className={s.density} role="radiogroup" aria-label="Card size">
           {(["large", "small"] as const).map((d) => (
             <button key={d} role="radio" aria-checked={density === d} onClick={() => setDensity(d)} aria-label={d === "large" ? "Large cards" : "Small cards"}>

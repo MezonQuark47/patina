@@ -52,9 +52,7 @@
 }
 
 .field input,
-.field textarea,
-.field select,
-.priceRow select {
+.field textarea {
   width: 100%;
   min-height: 40px;
   padding: 9px 12px;
@@ -72,8 +70,7 @@
 }
 
 .field input:focus,
-.field textarea:focus,
-.field select:focus {
+.field textarea:focus {
   border-color: var(--line-2);
 }
 
@@ -83,7 +80,7 @@
 
 .priceRow {
   display: grid;
-  grid-template-columns: 1fr 104px;
+  grid-template-columns: 1fr 128px;
   gap: 8px;
 }
 

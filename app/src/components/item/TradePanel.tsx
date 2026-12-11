@@ -8,6 +8,7 @@ import { explorer, type Currency } from "@/chain/network";
 import type { PieceMeta } from "@/chain/metadata";
 import { AddToCart } from "@/components/cart/AddToCart";
 import { Until } from "@/components/shell/Ago";
+import { Select } from "@/components/shell/Select";
 import { short } from "@/lib/format";
 import { buyCall, listCall, repriceCall, withdrawCall, type TradeConfig, type TradeRoyalty } from "@/wallet/trade";
 import { openUsdAccountCall, useUsdAccount } from "@/wallet/usd";
@@ -215,17 +216,17 @@ export function TradePanel({
   };
 
   const durationField = (
-    <label className={s.duration}>
+    <div className={s.duration}>
       <span>Listing ends after</span>
-      <select value={days} onChange={(e) => setDays(Number(e.target.value))} disabled={busy}>
-        {keeps && <option value={-1}>Keep the current end date</option>}
-        {DURATIONS.map((d) => (
-          <option key={d.days} value={d.days}>
-            {d.label}
-          </option>
-        ))}
-      </select>
-    </label>
+      <Select
+        label="Listing ends after"
+        size="sm"
+        value={days}
+        onChange={setDays}
+        disabled={busy}
+        options={[...(keeps ? [{ value: -1, label: "Keep the current end date" }] : []), ...DURATIONS.map((d) => ({ value: d.days, label: d.label }))]}
+      />
+    </div>
   );
 
   const cartButton = open && listing && (

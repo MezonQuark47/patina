@@ -9,6 +9,7 @@ import { Popover } from "@/components/shell/Popover";
 import { profileCall } from "@/wallet/trade";
 import { useSession, useTx } from "@/wallet/useSession";
 import a from "@/components/shell/actions.module.css";
+import { Select } from "@/components/shell/Select";
 
 const bytes = (v: string) => new TextEncoder().encode(v.trim()).length;
 
@@ -71,17 +72,15 @@ function Form({ address, profile, pieces, close }: { address: string; profile: W
         <span>Bio</span>
         <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="A line or two about you" />
       </label>
-      <label className={a.field}>
+      <div className={a.field}>
         <span>Profile picture</span>
-        <select value={avatar} onChange={(e) => setAvatar(e.target.value)}>
-          <option value="">Colour from my address</option>
-          {pieces.map((p) => (
-            <option key={p.address} value={p.address}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
+        <Select
+          label="Profile picture"
+          value={avatar}
+          onChange={setAvatar}
+          options={[{ value: "", label: "Colour from my address" }, ...pieces.map((p) => ({ value: p.address, label: p.name }))]}
+        />
+      </div>
       <label className={a.field}>
         <span>Website</span>
         <input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" />

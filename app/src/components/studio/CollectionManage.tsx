@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type CSSProperties } from "react";
 
 import type { CollectionInfo } from "@/chain/accounts";
 import { PIECES_PER_COLLECTION } from "@/chain/network";
@@ -225,7 +225,7 @@ function Settings({ collection, picker, usdMint, onSaved }: { collection: MyColl
           <input className={c.input} value={name} maxLength={48} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Creator earnings" note={`${(bps / 100).toFixed(1)}%`} help="Paid to you on every resale, in the sale's currency, and enforced on chain.">
-          <input type="range" className={c.range} min={0} max={1000} step={50} value={bps} onChange={(e) => setBps(Number(e.target.value))} />
+          <input type="range" className={c.range} min={0} max={1000} step={50} value={bps} onChange={(e) => setBps(Number(e.target.value))} style={{ "--fill": `${bps / 10}%` } as CSSProperties} />
         </Field>
       </Section>
 

@@ -8,6 +8,7 @@ import type { Drop } from "@/chain/accounts";
 import type { DropTerms } from "@/chain/instructions";
 import { plateTemplate } from "@/chain/metadata";
 import { PIECES_PER_COLLECTION, type Currency } from "@/chain/network";
+import { Select } from "@/components/shell/Select";
 import { parseAddresses } from "@/lib/address";
 import { useBatch, type Step } from "@/wallet/batch";
 import { allowlistCalls, dropCall, openUsdAccountCall, readAllowlist, readDrop } from "@/wallet/trade";
@@ -41,8 +42,26 @@ const RUNS = [
 
 type Clock = { msPerSlot: number } | null;
 
-/** "2025-06-01T18:30" in the browser's own time zone, for a datetime-local input. */
-const localInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+const pad = (n: number) => String(n).padStart(2, "0");
+const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const HALF_HOUR = 30 * 60_000;
+/** "2025-06-01T18:30" in the browser's own time zone, on a half hour. */
+const localInput = (ms: number) => {
+  const d = new Date(Math.ceil(ms / HALF_HOUR) * HALF_HOUR);
+  return `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+/** A drop can be scheduled up to a month ahead, on any half hour. */
+const DAYS_AHEAD = 30;
+const TIMES = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 ? "30" : "00"}`);
+
+function dayOptions() {
+  const now = new Date();
+  return Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    return { value: dayKey(d), label };
+  });
+}
 
 const STEP_LABELS = (updating: boolean): Record<string, string> => ({
   usd: "Open a THRUSD account for payouts",
@@ -361,16 +380,34 @@ function Editor({
 
   const startField = (
     <Field label="Starts">
-      <select className={c.input} value={start} onChange={(e) => setStart(e.target.value as typeof start)}>
-        {existing && <option value="keep">As it is now</option>}
-        <option value="now">Right away</option>
-        <option value="later">At a set time</option>
-      </select>
+      <Select
+        label="Starts"
+        size="lg"
+        value={start}
+        onChange={setStart}
+        options={[
+          ...(existing ? [{ value: "keep" as const, label: "As it is now" }] : []),
+          { value: "now" as const, label: "Right away" },
+          { value: "later" as const, label: "At a set time" },
+        ]}
+      />
     </Field>
   );
+  const [startDay, startClock] = startAt.split("T");
+  const now = new Date();
+  const passed = (t: string) => startDay === dayKey(now) && t <= `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const startTime = later && (
-    <Field label="Start time" help="In your own time zone.">
-      <input type="datetime-local" className={c.input} value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+    <Field as="div" label="Start time" help={`In your own time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`}>
+      <div className={c.row}>
+        <Select label="Start day" size="lg" value={startDay} onChange={(d) => setStartAt(`${d}T${startClock}`)} options={dayOptions()} />
+        <Select
+          label="Start time"
+          size="lg"
+          value={startClock}
+          onChange={(t) => setStartAt(`${startDay}T${t}`)}
+          options={TIMES.map((t) => ({ value: t, label: t, disabled: passed(t) }))}
+        />
+      </div>
     </Field>
   );
 
@@ -467,14 +504,16 @@ function Editor({
                   </div>
                 </Field>
                 <Field label="Lasts">
-                  <select className={c.input} value={allowMs} onChange={(e) => setAllowMs(Number(e.target.value))}>
-                    {existing && existing.publicSlot > existing.startSlot && <option value={KEEP}>As long as it is now</option>}
-                    {ALLOW_WINDOWS.map((w) => (
-                      <option key={w.ms} value={w.ms}>
-                        {w.label}
-                      </option>
-                    ))}
-                  </select>
+                  <Select
+                    label="Allowlist stage lasts"
+                    size="lg"
+                    value={allowMs}
+                    onChange={setAllowMs}
+                    options={[
+                      ...(existing && existing.publicSlot > existing.startSlot ? [{ value: KEEP, label: "As long as it is now" }] : []),
+                      ...ALLOW_WINDOWS.map((w) => ({ value: w.ms, label: w.label })),
+                    ]}
+                  />
                 </Field>
               </div>
               {startField}
@@ -503,24 +542,32 @@ function Editor({
                 </div>
               </Field>
               <Field label="Currency" help={withList ? "Both stages use it." : undefined}>
-                <select className={c.input} value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
-                  <option value="THRUSD">THRUSD</option>
-                  <option value="THRU">THRU</option>
-                </select>
+                <Select
+                  label="Currency"
+                  size="lg"
+                  value={currency}
+                  onChange={setCurrency}
+                  options={[
+                    { value: "THRUSD" as Currency, label: "THRUSD" },
+                    { value: "THRU" as Currency, label: "THRU" },
+                  ]}
+                />
               </Field>
             </div>
             {!withList && startField}
             {!withList && startTime}
             <div className={c.row}>
               <Field label="Runs">
-                <select className={c.input} value={runMs} onChange={(e) => setRunMs(Number(e.target.value))}>
-                  {existing && <option value={KEEP}>As long as it is now</option>}
-                  {RUNS.map((r) => (
-                    <option key={r.ms} value={r.ms} disabled={open && !r.ms}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  label="Runs"
+                  size="lg"
+                  value={runMs}
+                  onChange={setRunMs}
+                  options={[
+                    ...(existing ? [{ value: KEEP, label: "As long as it is now" }] : []),
+                    ...RUNS.map((r) => ({ value: r.ms, label: r.label, disabled: open && !r.ms, hint: open && !r.ms ? "An open edition needs an end" : undefined })),
+                  ]}
+                />
               </Field>
               <Field label="Per wallet" help="0 for no limit. Counts across both stages.">
                 <input className={c.input} value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ""))} inputMode="numeric" />

@@ -10,6 +10,7 @@ import { useHoldings } from "@/wallet/useHoldings";
 import { useSession } from "@/wallet/useSession";
 import { readInfo } from "@/wallet/trade";
 import a from "@/components/shell/actions.module.css";
+import { Select } from "@/components/shell/Select";
 import s from "./Apply.module.css";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -103,16 +104,15 @@ export function Apply() {
         setSent(true);
       }}
     >
-      <label className={a.field}>
+      <div className={a.field}>
         <span>Collection</span>
-        <select value={chosen.address} onChange={(e) => setPicked(e.target.value)}>
-          {collections.map((c) => (
-            <option key={c.address} value={c.address}>
-              {c.name ?? "Untitled collection"} · {short(c.address, 4, 4)}
-            </option>
-          ))}
-        </select>
-      </label>
+        <Select
+          label="Collection"
+          value={chosen.address}
+          onChange={setPicked}
+          options={collections.map((c) => ({ value: c.address, label: c.name ?? "Untitled collection", hint: short(c.address, 4, 4) }))}
+        />
+      </div>
 
       {info?.verified ? (
         <p className={s.done}>This collection is already verified.</p>

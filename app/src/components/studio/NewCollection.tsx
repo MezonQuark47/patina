@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { nftMintAddress } from "@/chain/addresses";
 import { nftInitializeMintIx } from "@/chain/instructions";
@@ -162,7 +162,7 @@ function Form({ usdMint, next }: { usdMint: string | null; next: "mint" | "drop"
           note={`${(bps / 100).toFixed(1)}%`}
           help="Paid to you on every resale, in the sale's currency, and enforced on chain. You can change it later."
         >
-          <input type="range" className={c.range} min={0} max={1000} step={50} value={bps} onChange={(e) => setBps(Number(e.target.value))} />
+          <input type="range" className={c.range} min={0} max={1000} step={50} value={bps} onChange={(e) => setBps(Number(e.target.value))} style={{ "--fill": `${bps / 10}%` } as CSSProperties} />
         </Field>
         <Field label="Description" note="Optional" help="A sentence or two for the collection page. Website and social links go in its settings.">
           <textarea className={c.input} rows={3} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="What the collection is about" />
