@@ -334,3 +334,8 @@
   display: flex;
   gap: 10px;
 }
+
+/* The result stays on one line with its equals sign. */
+.sum {
+  white-space: nowrap;
+}

@@ -1,0 +1,36 @@
+.gate {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  padding: 100px var(--gutter);
+}
+
+.gate p {
+  margin: 0;
+  max-width: 30ch;
+  font-family: var(--font-display), sans-serif;
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.gate button {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--text);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  transition: background-color 0.2s;
+}
+
+.gate button:hover {
+  background: #2a2b2f;
+}
+
+.wait {
+  margin: 0;
+  padding: 100px var(--gutter);
+  color: var(--text-3);
+}

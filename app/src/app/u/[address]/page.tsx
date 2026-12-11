@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { explorer } from "@/chain/network";
-import { getProfile, getWalletProfile, pieceOf } from "@/chain/server";
+import { getConfig, getProfile, getWalletProfile, pieceOf } from "@/chain/server";
 import { EditProfile } from "@/components/profile/EditProfile";
 import { Artwork } from "@/components/piece/Artwork";
 import { ProfileView } from "@/components/profile/ProfileView";
@@ -25,7 +25,7 @@ export async function generateMetadata(props: PageProps<"/u/[address]">): Promis
 export default async function ProfilePage(props: PageProps<"/u/[address]">) {
   const { address } = await props.params;
   if (!isAddress(address)) notFound();
-  const [profile, card] = await Promise.all([getProfile(address), getWalletProfile(address).catch(() => null)]);
+  const [profile, card, config] = await Promise.all([getProfile(address), getWalletProfile(address).catch(() => null), getConfig().catch(() => null)]);
   // A profile picture only shows while the wallet still holds that piece (in hand or on its own listing).
   const owned = new Set([...profile.held.map((p) => p.address), ...profile.listed.map((l) => l.nft)]);
   const avatar = card?.avatar && owned.has(card.avatar) ? await pieceOf(card.avatar).catch(() => null) : null;
@@ -90,7 +90,7 @@ export default async function ProfilePage(props: PageProps<"/u/[address]">) {
             </dl>
           </div>
         </header>
-        <ProfileView address={address} profile={profile} />
+        <ProfileView address={address} profile={profile} usdMint={config?.usdMint ?? null} />
       </main>
       <Colophon />
     </>

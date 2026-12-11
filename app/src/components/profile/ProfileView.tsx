@@ -6,32 +6,32 @@ import { useState } from "react";
 import type { Profile } from "@/chain/server";
 import { ActivityList } from "@/components/activity/ActivityList";
 import { PieceCard } from "@/components/piece/PieceCard";
+import { OwnerView } from "@/components/vault/Vault";
 import { useSession } from "@/wallet/useSession";
 import s from "./ProfileView.module.css";
 
 type Tab = "collected" | "listed" | "created" | "activity";
 
-export function ProfileView({ address, profile }: { address: string; profile: Profile }) {
+export function ProfileView({ address, profile, usdMint }: { address: string; profile: Profile; usdMint: string | null }) {
   const { address: me } = useSession();
+  if (me === address) return <OwnerView address={address} usdMint={usdMint} activity={profile.activity} />;
+  return <PublicView address={address} profile={profile} />;
+}
+
+function PublicView({ address, profile }: { address: string; profile: Profile }) {
   const selling = profile.auctions.filter((a) => a.seller === address);
   const listedCount = profile.listed.length + selling.length;
   const [tab, setTab] = useState<Tab>(profile.held.length || !listedCount ? "collected" : "listed");
 
   const tabs: [Tab, string, number][] = [
     ["collected", "Collected", profile.held.length],
-    ["listed", "Listed", listedCount],
+    ["listed", "Listings", listedCount],
     ["created", "Created", profile.collections.length],
     ["activity", "Activity", profile.activity.length],
   ];
 
   return (
     <section className={s.view}>
-      {me === address && (
-        <p className={s.you}>
-          This is your public profile. Manage listings, offers and balances in <Link href="/vault">My account</Link>.
-        </p>
-      )}
-
       <div className={s.tabs} role="tablist">
         {tabs.map(([key, label, n]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>

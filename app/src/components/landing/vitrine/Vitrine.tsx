@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { motion, reducedMotion } from "@/components/landing/motion";
 import { BlockClock } from "@/components/shell/BlockClock";
+import { useLive } from "@/live/LiveProvider";
 import { useLenis } from "../lenis";
 import { Magnetic } from "../Magnetic";
 import { Vitrine as Scene, type Shape } from "./glass";
@@ -14,7 +15,8 @@ const WORDS = ["PATINA", "IN PLAIN\nSIGHT", "BOUND\nTOGETHER", "YOURS\nALONE", "
 const RAIL = ["Patina", "In plain sight", "Bound together", "Yours alone", "Step inside"];
 const STOPS = [0.12, 0.34, 0.56, 0.78];
 
-export type ChainPulse = { height: string | null; msPerSlot: number; loadedAt: number };
+/** `settled`: transactions the market settled in the last 24 hours, or null when the chain did not answer in time. */
+export type ChainPulse = { height: string | null; msPerSlot: number; loadedAt: number; settled: number | null };
 
 export function Vitrine({ chain }: { chain: ChainPulse }) {
   const root = useRef<HTMLDivElement>(null);
@@ -197,7 +199,10 @@ export function Vitrine({ chain }: { chain: ChainPulse }) {
               of it settles, or none of it does.
             </p>
             <p className={s.equation}>
-              NFT <i>+</i> payment <i>+</i> creator earnings <i>+</i> fee <i>=</i> <b>1 transaction</b>
+              NFT <i>+</i> payment <i>+</i> creator earnings <i>+</i> fee{" "}
+              <span className={s.sum}>
+                <i>=</i> <b>1 transaction</b>
+              </span>
             </p>
           </section>
 
@@ -228,8 +233,10 @@ export function Vitrine({ chain }: { chain: ChainPulse }) {
                   <dd>Set by creators</dd>
                 </div>
                 <div>
-                  <dt>Settlement</dt>
-                  <dd>1 transaction</dd>
+                  <dt>Settled, last 24 h</dt>
+                  <dd>
+                    <Settled initial={chain.settled} />
+                  </dd>
                 </div>
                 <div>
                   <dt>Thru block</dt>
@@ -252,4 +259,21 @@ export function Vitrine({ chain }: { chain: ChainPulse }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Transactions the market settled in the last day, counting up as new ones
+ * land, the way the block height beside it does. Each counts once, however
+ * many events it wrote.
+ */
+function Settled({ initial }: { initial: number | null }) {
+  const [count, setCount] = useState(initial);
+  const seen = useRef(new Set<string>());
+  useLive((row) => {
+    if (!row.signature || seen.current.has(row.signature)) return;
+    seen.current.add(row.signature);
+    setCount((n) => (n ?? 0) + 1);
+  });
+  if (count === null) return <>—</>;
+  return <>{`${count.toLocaleString("en-US")} ${count === 1 ? "transaction" : "transactions"}`}</>;
 }

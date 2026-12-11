@@ -1,40 +1,3 @@
-.vault {
-  display: grid;
-  gap: 0;
-  padding: 0 var(--gutter) 120px;
-}
-
-.gate {
-  padding: 100px var(--gutter);
-  display: grid;
-  justify-items: start;
-  gap: 20px;
-}
-
-.gate p {
-  margin: 0;
-  max-width: 30ch;
-  font-family: var(--font-display), sans-serif;
-  font-size: 30px;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-
-.gate button {
-  height: 44px;
-  padding: 0 20px;
-  border-radius: 12px;
-  background: var(--text);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  transition: background-color 0.2s;
-}
-
-.gate button:hover {
-  background: #2a2b2f;
-}
-
 .ledger {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -106,50 +69,6 @@
   color: var(--up);
 }
 
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 36px 0 28px;
-  border-bottom: 1px solid var(--line);
-}
-
-.tabs button {
-  position: relative;
-  padding: 12px 14px 14px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-3);
-  transition: color 0.2s;
-}
-
-.tabs button:hover {
-  color: var(--text-2);
-}
-
-.tabs button[aria-selected="true"] {
-  color: var(--text);
-}
-
-.tabs button[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--text);
-}
-
-.tabs sup {
-  margin-left: 2px;
-  font-family: var(--font-mono), monospace;
-  font-size: 12px;
-  font-weight: 500;
-  vertical-align: baseline;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -179,7 +98,8 @@
   letter-spacing: -0.02em;
 }
 
-.empty a {
+.empty a,
+.empty button {
   display: inline-flex;
   align-items: center;
   height: 40px;
@@ -193,7 +113,8 @@
   transition: border-color 0.2s;
 }
 
-.empty a:hover {
+.empty a:hover,
+.empty button:hover {
   border-color: var(--line-2);
 }
 
@@ -249,4 +170,48 @@
 
 .hide:hover {
   background: #fff;
+}
+
+
+/* ---------- Watchlist: followed collections, then watched items ---------- */
+
+.watching {
+  display: grid;
+  gap: 40px;
+}
+
+.part {
+  display: grid;
+  gap: 16px;
+}
+
+.partHead {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.partHead span {
+  margin-left: 4px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.follows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.follows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
 }

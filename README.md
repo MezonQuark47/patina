@@ -16,7 +16,7 @@ Runs on **betanet**.
 ```
 programs/market     C program for the Thru VM, plus its ABI
 programs/abi/vendor ABIs of the core programs we call (nft, token, wallet, eoa)
-app                 Next.js site: landing, market, piece pages, studio, vault
+app                 Next.js site: landing, market, piece pages, studio, profiles
 app/src/chain       addresses, instruction encoders, account decoders, server reads
 app/scripts         betanet scripts: e2e runs, demo seeding, config changes
 ```
@@ -91,7 +91,7 @@ An indexer with its own storage would lift all four.
 Nobody other than the bidder, seller and creator should be able to stall an auction, so money leaving the vault for someone who is not signing never depends on one particular account of theirs:
 
 - A THRUSD refund, payout or royalty may land on any THRUSD account the party owns. Closing the account a bid came from therefore cannot make the bidder impossible to outbid; whoever outbids or settles opens a fresh account for them if they have none (anyone can).
-- THRU goes to the party's own account. If that account is gone or cannot take native transfers, it waits in the party's claim at `pda(market, sha256("patina.claim" || owner))` instead, and the vault page offers to withdraw it. An unpayable THRU royalty stays with the seller.
+- THRU goes to the party's own account. If that account is gone or cannot take native transfers, it waits in the party's claim at `pda(market, sha256("patina.claim" || owner))` instead, and the owner's profile offers to withdraw it. An unpayable THRU royalty stays with the seller.
 - A collection's mint authority can move or burn any piece it issued, including one in escrow. If the piece leaves an auction before settlement, settling refunds the winning bid in full; a listing whose piece is gone can still be withdrawn.
 
 With `PATINA_KEEPER_KEY` (a hex private key) in `app/.env.local`, the running server closes finished drops and settles closed auctions that hold a bid every twenty seconds, ten at a time; `src/instrumentation.ts` starts the loop and the key only pays for the transactions (and for opening a THRUSD account when a party has none). Unsold auctions are left to their sellers, so a flood of empty auctions cannot run the keeper's costs up. `npm run settle` runs one pass by hand. On a host without a long-running process, call that pass from a scheduled job instead.
@@ -124,7 +124,9 @@ What the site does about input it does not control:
 
 The cart lives in the browser. Checkout re-reads every listing first, flags pieces that sold or changed price, and checks both balances. With more than one piece the wallet is asked once for a fifteen-minute signing session; each purchase then goes through in turn, is checked again right before it is sent, and the session is revoked when the run ends. If the wallet cannot open a session, every step asks for its own approval.
 
-A collection page can sweep its floor into the cart, and the vault lists or withdraws a selection of pieces the same way.
+A collection page can sweep its floor into the cart, and your profile lists or withdraws a selection of pieces the same way.
+
+There is no separate account page: your profile is it, as on other marketplaces. Visitors see what you collected, list and created, and your activity; you also see your balances, offers, auctions, watchlist (followed collections and watched items) and hidden items there. `/vault` still works and forwards to your profile.
 
 ## Creating accounts
 

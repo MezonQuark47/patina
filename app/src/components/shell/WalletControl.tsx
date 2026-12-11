@@ -72,10 +72,10 @@ export function WalletControl() {
           <Link href={`/u/${address}`} className={s.item} onClick={close}>
             Profile
           </Link>
-          <Link href="/vault" className={s.item} onClick={close}>
-            My account
+          <Link href={`/u/${address}#offers`} className={s.item} onClick={close}>
+            Offers
           </Link>
-          <Link href="/vault#watching" className={s.item} onClick={close}>
+          <Link href={`/u/${address}#watching`} className={s.item} onClick={close}>
             Watchlist
           </Link>
           <Link href="/studio" className={s.item} onClick={close}>
