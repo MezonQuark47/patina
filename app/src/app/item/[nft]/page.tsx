@@ -116,7 +116,7 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
               <h2 className={s.h2}>Description</h2>
               {collection && (
                 <p className={s.byline}>
-                  By{" "}
+                  By
                   <Link href={`/u/${collection.creator}`}>
                     <Avatar address={collection.creator} size={18} /> {short(collection.creator)}
                   </Link>
@@ -202,8 +202,8 @@ export default async function ItemPage(props: PageProps<"/item/[nft]">) {
               <NameText text={name} />
             </h1>
             <div className={s.owner}>
-              <span>
-                {seller ? "Listed by" : "Owned by"}{" "}
+              <span className={s.ownedBy}>
+                {seller ? "Listed by" : "Owned by"}
                 <Link href={`/u/${owner}`}>
                   <Avatar address={owner} size={20} /> {short(owner)}
                 </Link>

@@ -52,6 +52,10 @@
   text-align: right;
 }
 
+.headRow span:nth-child(3) {
+  padding-right: 28px;
+}
+
 .row {
   min-height: 68px;
   border-bottom: 1px solid var(--line);
@@ -150,7 +154,9 @@
   white-space: nowrap;
 }
 
+/* Right-aligned against the next column, so it keeps some air before who did it. */
 .price {
+  padding-right: 28px;
   font-family: var(--font-mono), monospace;
   font-size: 14px;
   font-weight: 600;

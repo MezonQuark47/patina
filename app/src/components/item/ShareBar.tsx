@@ -16,11 +16,8 @@ export function ShareBar({ address, name }: { address: string; name: string }) {
     setTimeout(() => setCopied(false), 1600);
   };
 
-  const tweet = () => {
-    const text = encodeURIComponent(`${name}, on Patina`);
-    const url = encodeURIComponent(window.location.href);
-    window.open(`https://x.com/intent/post?text=${text}&url=${url}`, "_blank", "noopener,noreferrer,width=560,height=520");
-  };
+  const text = encodeURIComponent(`${name}, on Patina`);
+  const intent = `https://x.com/intent/post?text=${text}`;
 
   return (
     <div className={s.bar}>
@@ -33,9 +30,18 @@ export function ShareBar({ address, name }: { address: string; name: string }) {
       <button className={s.btn} onClick={copy}>
         {copied ? "Link copied" : "Copy link"}
       </button>
-      <button className={s.btn} onClick={tweet}>
+      {/* A plain link opens X in a new tab; the page's own address is added as it opens. */}
+      <a
+        className={s.btn}
+        href={intent}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => {
+          e.currentTarget.href = `${intent}&url=${encodeURIComponent(window.location.href)}`;
+        }}
+      >
         Share on X
-      </button>
+      </a>
     </div>
   );
 }

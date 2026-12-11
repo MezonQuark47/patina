@@ -226,12 +226,18 @@
   font-weight: 600;
 }
 
+/* The label on the left, a menu as wide as its options on the right. */
 .duration {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   font-size: 13px;
   color: var(--text-2);
 }
 
+
+.durationPick {
+  width: auto;
+  min-width: 176px;
+}

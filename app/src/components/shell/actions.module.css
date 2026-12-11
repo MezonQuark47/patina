@@ -78,6 +78,13 @@
   border-color: var(--down);
 }
 
+.field [role="combobox"],
+.priceRow [role="combobox"] {
+  height: 40px;
+  border-radius: 10px;
+  font-size: inherit;
+}
+
 .priceRow {
   display: grid;
   grid-template-columns: 1fr 128px;

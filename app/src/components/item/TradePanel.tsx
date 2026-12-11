@@ -220,6 +220,7 @@ export function TradePanel({
       <span>Listing ends after</span>
       <Select
         label="Listing ends after"
+        className={s.durationPick}
         size="sm"
         value={days}
         onChange={setDays}

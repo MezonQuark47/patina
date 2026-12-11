@@ -134,7 +134,10 @@
   border-color: var(--text);
 }
 
+/* Sits beside the amount; as wide as its longest option, not the row. */
 .select {
+  flex: none;
+  width: 132px;
   height: 48px;
   font-size: 13px;
 }

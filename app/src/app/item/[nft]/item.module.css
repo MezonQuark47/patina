@@ -104,7 +104,11 @@
   font-weight: 500;
 }
 
+/* Text beside an avatar sits on the avatar's middle, not its bottom edge. */
 .byline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   font-size: 14px;
   color: var(--text-2);
@@ -213,11 +217,16 @@
   color: var(--text-2);
 }
 
+.ownedBy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .owner a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: 4px;
   font-weight: 600;
   color: var(--text);
 }
